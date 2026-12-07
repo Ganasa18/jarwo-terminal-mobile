@@ -1,0 +1,34 @@
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.buildDir = "../build"
+subprojects {
+    plugins.withId("com.android.library") {
+        android.externalNativeBuild.cmake.version = "3.22.1"
+    }
+    // Match the app's plugin versions in settings.gradle. Transitive plugins
+    // can otherwise load older Kotlin compilers or a second Android plugin.
+    buildscript.configurations.configureEach {
+        resolutionStrategy.eachDependency { dependency ->
+            if (dependency.requested.group == "org.jetbrains.kotlin") {
+                dependency.useVersion "2.1.0"
+            }
+            if (dependency.requested.group == "com.android.tools.build" &&
+                dependency.requested.name == "gradle") {
+                dependency.useVersion "8.9.1"
+            }
+        }
+    }
+    project.buildDir = "${rootProject.buildDir}/${project.name}"
+}
+subprojects {
+    project.evaluationDependsOn(":app")
+}
+
+tasks.register("clean", Delete) {
+    delete rootProject.buildDir
+}

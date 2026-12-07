@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<title>Jarwo Terminal mobile — mockup</title>
+<!-- Remote HP (Flutter) for Jarwo Terminal; sample data. Needs tokens.css + jarwo.png beside it
+     (same as jt-mockup.html). ?theme=dark|light -->
+<link rel="stylesheet" href="tokens.css" />
+<script>document.documentElement.dataset.theme = new URLSearchParams(location.search).get("theme") || "dark";</script>
+<style>
+  :root { --bg: #f4f4f7; --card: #fff; --line: rgb(0 0 0 / .08); --term-bg: #fbfbfc; --term-text: #23232b; --term-dim: #74747f;
+    --busy: #3f7fb0; --ask: #a8741a; --mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace; }
+  :root[data-theme="dark"] { --bg: #0c0c0f; --card: #17171c; --line: rgb(255 255 255 / .08); --term-bg: #08080a; --term-text: #d6d6de; --term-dim: #7c7c88;
+    --busy: #7fb7e0; --ask: #d9a54a; }
+  html, body { width: 1720px; height: 960px; margin: 0; font-family: var(--font); color: var(--text); }
+  body { background: color-mix(in srgb, var(--bg) 70%, #3a3a46); display: flex; gap: 34px; justify-content: center; align-items: center; }
+  :root[data-theme="light"] body { background: #d9d9e2; }
+
+  .phone { position: relative; width: 390px; height: 844px; border-radius: 52px; padding: 12px; background: #1b1b1f; box-shadow: 0 30px 70px rgb(0 0 0 / .45), inset 0 0 0 2px #333; }
+  .scr { position: relative; width: 100%; height: 100%; border-radius: 42px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; }
+  .cap { position: absolute; top: -48px; left: 0; right: 0; text-align: center; color: rgb(255 255 255 / .75); font-size: 13px; font-weight: 600; }
+  :root[data-theme="light"] .cap { color: #3a3a46; }
+  .sb { display: flex; justify-content: space-between; align-items: center; height: 50px; padding: 0 30px 0 34px; font-size: 14px; font-weight: 600; flex: none; }
+  .sb .r { display: flex; gap: 6px; align-items: center; font-size: 12px; }
+  .island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 112px; height: 32px; border-radius: 20px; background: #000; }
+  .home-ind { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 130px; height: 5px; border-radius: 3px; background: var(--text); opacity: .5; }
+  .icon { width: 16px; height: 16px; flex: none; }
+  .body { flex: 1; min-height: 0; overflow: hidden; padding: 0 18px; }
+
+  /* shared bits */
+  .ag { width: 20px; height: 20px; flex: none; border-radius: 6px; display: inline-grid; place-items: center; font: 700 9px/1 var(--mono); color: #fff; }
+  .ag.sm { width: 15px; height: 15px; font-size: 7px; border-radius: 4px; }
+  .cl { background: #d9775a; } .cx { background: #e6e6ea; color: #111; } .oc { background: #49b386; } .pi { background: #7b93f5; } .gm { background: #4b8cf5; } .ps { background: #5b7fb8; }
+  :root[data-theme="light"] .cx { box-shadow: inset 0 0 0 1px rgb(0 0 0 / .25); }
+  .st { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .st.busy { background: var(--busy); } .st.ask { background: var(--ask); } .st.done { background: var(--ok); } .st.idle { border: 1.5px solid var(--text-muted); }
+  .sec { margin: 13px 4px 6px; font-size: 11px; letter-spacing: .06em; color: var(--text-muted); font-weight: 600; display: flex; justify-content: space-between; }
+  .sec span:last-child { letter-spacing: 0; font-weight: 500; }
+  .card { background: var(--card); border-radius: 18px; border: 1px solid var(--line); }
+  .row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+  .row + .row { border-top: 1px solid var(--line); }
+  .chev { margin-left: auto; color: var(--text-muted); }
+  .muted { color: var(--text-muted); }
+  .btn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 42px; border-radius: 14px; font-weight: 600; font-size: 14px; background: var(--card); border: 1px solid var(--line); }
+  .btn.pri { background: var(--accent); color: var(--accent-text); border: 0; }
+
+  /* 1. home */
+  .top { display: flex; align-items: center; gap: 10px; padding: 6px 4px 0; }
+  .top img { width: 36px; height: 24px; object-fit: cover; border-radius: 6px; background: var(--face-bg); }
+  .top b { font-size: 17px; }
+  .top .icon { margin-left: auto; width: 20px; height: 20px; color: var(--text-muted); }
+  h1 { font-size: 24px; margin: 10px 4px 10px; letter-spacing: -.01em; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stat { padding: 10px 12px; }
+  .stat .icon { color: var(--text-muted); }
+  .stat b { display: block; font-size: 18px; margin-top: 6px; white-space: nowrap; }
+  .stat small { color: var(--text-muted); font-size: 11px; }
+  .pc { width: 38px; height: 38px; border-radius: 11px; background: color-mix(in srgb, var(--text) 7%, transparent); display: grid; place-items: center; flex: none; }
+  .pc .icon { width: 20px; height: 20px; }
+  .l2 { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .l2 b { font-size: 14.5px; font-weight: 600; }
+  .l2 small { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; }
+  .okdot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+  .ses .l2 b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+  .ses .ask { color: var(--ask); font-weight: 600; } .ses .busy { color: var(--busy); }
+  .chain { display: inline-flex; gap: 2px; align-items: center; }
+  .pill { margin-left: auto; padding: 3px 9px; border-radius: 10px; font-size: 11px; font-weight: 600; background: color-mix(in srgb, var(--ask) 20%, transparent); color: var(--ask); white-space: nowrap; }
+  .use { display: grid; grid-template-columns: 20px 1fr; gap: 5px 10px; align-items: center; padding: 9px 14px; }
+  .use + .use { border-top: 1px solid var(--line); }
+  .use .nm { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; }
+  .use .nm small { font-weight: 400; color: var(--text-muted); }
+  .bars { grid-column: 2; display: grid; grid-template-columns: auto 1fr auto auto 1fr auto; gap: 6px; align-items: center; font-size: 10.5px; color: var(--text-muted); }
+  .bar { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--text) 12%, transparent); }
+  .bar i { display: block; height: 100%; border-radius: 3px; background: var(--ok); }
+  .bar i.w { background: var(--warn); }
+  .qa { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  /* 2. session */
+  .nav { display: flex; align-items: center; gap: 10px; padding: 4px 16px 10px; flex: none; }
+  .nav .back { font-size: 22px; color: var(--text-muted); }
+  .nav .l2 b { font-size: 15px; }
+  .nav .more { margin-left: auto; color: var(--text-muted); font-size: 20px; }
+  .seg { display: flex; margin: 0 16px 10px; padding: 3px; border-radius: 11px; background: color-mix(in srgb, var(--text) 7%, transparent); flex: none; }
+  .seg span { flex: 1; text-align: center; padding: 6px; border-radius: 8px; font-size: 12.5px; color: var(--text-muted); }
+  .seg span.on { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / .2); }
+  .term { flex: 1; min-height: 0; margin: 0 10px; padding: 10px 11px; border-radius: 14px; background: var(--term-bg); border: 1px solid var(--line); font: 10.6px/1.5 var(--mono); color: var(--term-text); white-space: pre; overflow: hidden; }
+  .d { color: var(--term-dim); } .g { color: #6cc28f; } .r_ { color: #e27878; } .y { color: #d9b45a; } .b { color: #7fb7e0; } .o { color: #d9775a; } .w { font-weight: 700; }
+  :root[data-theme="light"] .g { color: #2f8a55; } :root[data-theme="light"] .y { color: #946c12; } :root[data-theme="light"] .b { color: #2d6c9c; }
+  .ask-card { margin: 10px 10px 0; padding: 12px 14px; border-radius: 16px; background: var(--card); border: 1px solid color-mix(in srgb, var(--ask) 55%, transparent); flex: none; }
+  .ask-card .h { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ask); font-weight: 600; }
+  .ask-card code { display: block; margin: 8px 0 10px; padding: 8px 10px; border-radius: 10px; background: var(--term-bg); font: 11.5px var(--mono); color: var(--term-text); }
+  .ask-card .btns { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .ask-card .btns .btn { height: 38px; font-size: 12.5px; border-radius: 11px; }
+  .keys { display: flex; gap: 6px; padding: 10px 10px 0; flex: none; }
+  .keys span { flex: 1; text-align: center; padding: 7px 0; border-radius: 9px; background: var(--card); border: 1px solid var(--line); font: 600 11px var(--mono); color: var(--text-muted); }
+  .input { display: flex; align-items: center; gap: 8px; margin: 8px 10px 26px; padding: 6px 6px 6px 14px; border-radius: 22px; background: var(--card); border: 1px solid var(--line); flex: none; }
+  .input > span:first-child { flex: 1; color: var(--text-muted); font-size: 13.5px; }
+  .send { width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--accent-text); display: grid; place-items: center; font-weight: 700; }
+  .mic { width: 34px; height: 34px; display: grid; place-items: center; color: var(--text-muted); }
+
+  /* 3+4. sheets */
+  .dim { position: absolute; inset: 0; background: rgb(0 0 0 / .5); }
+  .ghost { opacity: .5; filter: blur(.4px); }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 26px 26px 42px 42px; background: var(--bg); border-top: 1px solid var(--line); padding: 8px 16px 30px; }
+  .grab { width: 38px; height: 5px; border-radius: 3px; background: var(--text-muted); opacity: .4; margin: 0 auto 12px; }
+  .sheet h2 { font-size: 18px; margin: 0 4px 2px; }
+  .sheet .sub { font-size: 12px; color: var(--text-muted); margin: 0 4px 12px; }
+  .opt { display: flex; align-items: center; gap: 12px; padding: 11px 14px; }
+  .opt + .opt { border-top: 1px solid var(--line); }
+  .opt.sel { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+  .opt .rt { margin-left: auto; padding: 2px 8px; border-radius: 8px; border: 1px solid var(--line); font-size: 10.5px; color: var(--text-muted); white-space: nowrap; }
+  .opt .rt.nvm { color: var(--ok-text); border-color: color-mix(in srgb, var(--ok) 50%, transparent); }
+  .opt .lo { color: var(--ask); }
+  .opt .li { color: var(--ok-text); }
+  .opt.off { opacity: .45; }
+  .field { display: flex; align-items: center; gap: 10px; padding: 12px 14px; font-size: 13px; }
+  .field + .field { border-top: 1px solid var(--line); }
+  .field .v { margin-left: auto; color: var(--text-muted); }
+  .tg { width: 36px; height: 21px; border-radius: 11px; background: var(--accent); position: relative; margin-left: auto; flex: none; }
+  .tg::after { content: ""; position: absolute; right: 2px; top: 2px; width: 17px; height: 17px; border-radius: 50%; background: #fff; }
+  .tg.offt { background: color-mix(in srgb, var(--text) 25%, transparent); } .tg.offt::after { right: auto; left: 2px; }
+  .prompt { margin-top: 10px; padding: 12px 14px; min-height: 64px; font-size: 13px; color: var(--text-muted); }
+  .pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .pick > span { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 2px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); font-size: 11.5px; }
+  .pick > span.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--card)); font-weight: 600; }
+  .pick > span.off { opacity: .4; }
+  .ck { display: flex; align-items: center; gap: 10px; padding: 9px 14px; font-size: 12.5px; }
+  .ck + .ck { border-top: 1px solid var(--line); }
+  .ck i { width: 18px; height: 18px; border-radius: 6px; background: var(--accent); color: var(--accent-text); display: grid; place-items: center; font-style: normal; font-size: 11px; flex: none; }
+  .ck small { display: block; color: var(--text-muted); font-size: 11px; }
+  .ck .sz { margin-left: auto; color: var(--text-muted); font-size: 11px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-pc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></g></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></g></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 4 4-4 4M12 16h7"/></g></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2 2"/></g></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h12M12 6l6 6-6 6M20 5v14"/></g></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><path d="M14 14h2v2M18 18h2v2M14 20h2"/></g></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+</svg>
+
+<!-- ============ 1. Beranda ============ -->
+<div class="phone"><div class="cap">1 · Beranda</div><div class="scr">
+  <div class="island"></div>
+  <div class="sb"><span>12:14</span><span class="r">5G ▮▮▮ 73</span></div>
+  <div class="body">
+    <div class="top"><img src="jarwo.png" alt="" /><b>Jarwo Terminal</b><svg class="icon"><use href="#i-gear"/></svg></div>
+    <h1>Halo lagi</h1>
+    <div class="stats">
+      <div class="card stat"><svg class="icon"><use href="#i-term"/></svg><b>148</b><small>Sesi dijalankan</small></div>
+      <div class="card stat"><svg class="icon"><use href="#i-clock"/></svg><b>61 jam</b><small>Waktu agen</small></div>
+      <div class="card stat"><svg class="icon"><use href="#i-hand"/></svg><b>23</b><small>Pindah agen</small></div>
+    </div>
+    <div class="sec"><span>PC</span></div>
+    <div class="card"><div class="row"><span class="pc"><svg class="icon"><use href="#i-pc"/></svg></span>
+      <span class="l2"><b>PC-OWNER</b><small><span class="okdot"></span>Tersambung lewat Tailscale · 6 sesi</small></span><span class="chev">›</span></div></div>
+    <div class="sec"><span>SEDANG JALAN</span><span>3 dari 6 · semua agen ›</span></div>
+    <div class="card ses">
+      <div class="row"><span class="st ask"></span><span class="l2"><b>Rapikan coding_batch</b><small><span class="ag sm cx">CX</span><span class="ask">minta izin · cargo test</span></small></span><span class="pill">Jawab</span></div>
+      <div class="row"><span class="st busy"></span><span class="l2"><b>Native dlmodule dan backup</b><small><span class="chain"><span class="ag sm pi">π</span>›<span class="ag sm cl">CC</span></span><span class="busy">bekerja · Edit backup.rs</span></small></span><span class="chev">›</span></div>
+      <div class="row"><span class="st idle"></span><span class="l2"><b>Review hook relay</b><small><span class="chain"><span class="ag sm cl">CC</span>›<span class="ag sm oc">OC</span></span>menunggu · node 20.18</small></span><span class="chev">›</span></div>
+    </div>
+    <div class="sec"><span>PEMAKAIAN</span><span>dari PC</span></div>
+    <div class="card">
+      <div class="use"><span class="ag cl">CC</span><span class="nm">Claude Code <small>Claude Max</small></span>
+        <span class="bars">5j<span class="bar"><i class="w" style="width:78%"></i></span>78%<span>mg</span><span class="bar"><i class="w" style="width:94%"></i></span>94%</span></div>
+      <div class="use"><span class="ag cx">CX</span><span class="nm">Codex <small>ChatGPT Pro</small></span>
+        <span class="bars">5j<span class="bar"><i style="width:31%"></i></span>31%<span>mg</span><span class="bar"><i style="width:22%"></i></span>22%</span></div>
+      <div class="use"><span class="ag oc">OC</span><span class="nm">OpenCode <small>3 provider · Rp 41rb bln ini</small></span></div>
+    </div>
+    <div class="sec"><span>AKSI CEPAT</span></div>
+    <div class="qa"><span class="btn"><svg class="icon"><use href="#i-qr"/></svg>Pasangkan PC</span><span class="btn pri"><svg class="icon"><use href="#i-plus"/></svg>Sesi baru</span></div>
+  </div>
+  <div class="home-ind"></div>
+</div></div>
+
+<!-- ============ 2. Sesi ============ -->
+<div class="phone"><div class="cap">2 · Sesi (stream dari PC)</div><div class="scr">
+  <div class="island"></div>
+  <div class="sb"><span>12:15</span><span class="r">5G ▮▮▮ 73</span></div>
+  <div class="nav"><span class="back">‹</span><span class="ag cx">CX</span><span class="l2"><b>Rapikan coding_batch</b><small>Codex · refactor/batch-io · PC-OWNER</small></span><span class="more">⋯</span></div>
+  <div class="seg"><span class="on">Terminal</span><span>Ringkasan</span><span>File (3)</span></div>
+<pre class="term"><span class="d">model:</span> gpt-5.6 medium
+<span class="d">dir:</span>   D:\Dev\protocogent\apps\jarwo-buddy
+
+<span class="d">›</span> pecah coding_batch_io jadi modul
+  snapshot dan apply, jaga tes hijau
+
+<span class="b">•</span> Explored
+  <span class="d">└ Read coding_batch_io.rs,</span>
+  <span class="d">  coding_batch.rs</span>
+<span class="b">•</span> Edited src/coding_batch/snapshot.rs
+  <span class="g">(+182</span> <span class="r_">-0)</span>
+<span class="b">•</span> Edited src/coding_batch/apply.rs
+  <span class="g">(+96</span> <span class="r_">-141)</span>
+
+<span class="y w">Allow command?</span>
+  <span class="w">$ cargo test -p jarwo-buddy</span>
+  <span class="w">  coding_batch</span></pre>
+  <div class="ask-card"><div class="h"><span class="st ask"></span>Codex minta izin menjalankan perintah</div>
+    <code>cargo test -p jarwo-buddy coding_batch</code>
+    <div class="btns"><span class="btn pri">Izinkan</span><span class="btn">Selalu</span><span class="btn">Tolak</span></div></div>
+  <div class="keys"><span>Esc</span><span>Tab</span><span>↑</span><span>↓</span><span>Ctrl C</span><span>⇧Tab</span></div>
+  <div class="input"><span>Kirim ke Codex…</span><span class="mic">🎙</span><span class="send">↑</span></div>
+  <div class="home-ind"></div>
+</div></div>
+
+<!-- ============ 3. Sesi baru ============ -->
+<div class="phone"><div class="cap">3 · Sesi baru (agen dari pindai PC)</div><div class="scr">
+  <div class="island"></div>
+  <div class="sb"><span>12:16</span><span class="r">5G ▮▮▮ 73</span></div>
+  <div class="body ghost">
+    <div class="top"><img src="jarwo.png" alt="" /><b>Jarwo Terminal</b></div>
+    <h1>Halo lagi</h1>
+  </div>
+  <div class="dim"></div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <h2>Sesi baru di PC-OWNER</h2>
+    <div class="sub">CLI yang terpasang di PC · login memakai akun PC</div>
+    <div class="card">
+      <div class="opt"><span class="ag cl">CC</span><span class="l2"><b>Claude Code</b><small>2.4.12 · <span class="li">✓ Claude Max</span></small></span><span class="rt">native</span></div>
+      <div class="opt sel"><span class="ag cx">CX</span><span class="l2"><b>Codex</b><small>0.162.0 · <span class="li">✓ ChatGPT Pro</span></small></span><span class="rt">node 22.11</span></div>
+      <div class="opt"><span class="ag oc">OC</span><span class="l2"><b>OpenCode</b><small>1.8.4 · <span class="li">✓ 3 provider</span></small></span><span class="rt nvm">node 20.18 · nvm</span></div>
+      <div class="opt"><span class="ag oc">OC</span><span class="l2"><b>OpenCode</b><small>1.9.0-beta · <span class="li">✓ 3 provider</span></small></span><span class="rt nvm">node 22.11 · nvm</span></div>
+      <div class="opt"><span class="ag pi">π</span><span class="l2"><b>Pi</b><small>0.31.2 · <span class="lo">belum login di PC</span></small></span><span class="rt">node 22.11</span></div>
+      <div class="opt"><span class="ag gm">GM</span><span class="l2"><b>Gemini CLI</b><small>0.19.1 · <span class="li">✓ akun Google</span></small></span><span class="rt">node 22.11</span></div>
+      <div class="opt"><span class="ag ps">PS</span><span class="l2"><b>PowerShell</b><small>7.5</small></span><span class="rt">—</span></div>
+    </div>
+    <div class="card" style="margin-top:10px">
+      <div class="field">Proyek<span class="v">protocogent ›</span></div>
+      <div class="field">Bawa konteks dari sesi terpilih<span class="tg offt"></span></div>
+    </div>
+    <div class="card prompt">Pesan pertama (opsional)…</div>
+    <div class="btn pri" style="margin-top:12px">Mulai di Codex</div>
+  </div>
+  <div class="home-ind"></div>
+</div></div>
+
+<!-- ============ 4. Pindah agen ============ -->
+<div class="phone"><div class="cap">4 · Lanjutkan di agen lain</div><div class="scr">
+  <div class="island"></div>
+  <div class="sb"><span>12:17</span><span class="r">5G ▮▮▮ 73</span></div>
+  <div class="nav ghost"><span class="back">‹</span><span class="ag cl">CC</span><span class="l2"><b>Native dlmodule dan backup</b><small>Claude Code · feat/dlmodule</small></span></div>
+  <div class="dim"></div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <h2>Lanjutkan di agen lain</h2>
+    <div class="sub">Dari Claude Code · 34 giliran — agen baru membaca ringkasan + transkrip lengkap</div>
+    <div class="pick">
+      <span class="off"><span class="ag cl">CC</span>Claude</span>
+      <span><span class="ag cx">CX</span>Codex</span>
+      <span class="on"><span class="ag oc">OC</span>OpenCode</span>
+      <span><span class="ag pi">π</span>Pi</span>
+    </div>
+    <div class="card" style="margin-top:10px">
+      <div class="field">Runtime<span class="v">node 20.18.1 · nvm ›</span></div>
+    </div>
+    <div class="sec"><span>YANG DIBAWA</span></div>
+    <div class="card">
+      <div class="ck"><i>✓</i><span>Ringkasan tujuan &amp; keputusan</span></div>
+      <div class="ck"><i>✓</i><span>Giliran terakhir</span><span class="sz">6 KB</span></div>
+      <div class="ck"><i>✓</i><span>File disentuh + diff</span><span class="sz">3 file</span></div>
+      <div class="ck"><i>✓</i><span>TODO terbuka</span><span class="sz">2</span></div>
+      <div class="ck"><i>✓</i><span>Transkrip lengkap<small>semua giliran + hasil tool</small></span><span class="sz">412 KB</span></div>
+    </div>
+    <div class="card" style="margin-top:10px">
+      <div class="field">Lihat & edit ringkasan<span class="v">›</span></div>
+      <div class="field">Sesi asal<span class="v">Biarkan jalan ›</span></div>
+    </div>
+    <div class="btn pri" style="margin-top:12px">Mulai di OpenCode</div>
+  </div>
+  <div class="home-ind"></div>
+</div></div>
+</body>
+</html>

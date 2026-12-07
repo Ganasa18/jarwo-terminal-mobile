@@ -1,0 +1,565 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+
+import '../l10n/interface_language.dart';
+
+class PendingImage {
+  const PendingImage(this.name, this.mime, this.bytes);
+
+  final String name, mime;
+  final Uint8List bytes;
+}
+
+const terminalKeys = [
+  ('Esc', '\x1b'),
+  ('Tab', '\t'),
+  ('↑', '\x1b[A'),
+  ('↓', '\x1b[B'),
+  ('Ctrl C', '\x03'),
+  ('⇧Tab', '\x1b[Z'),
+  ('Enter', '\r'),
+];
+
+/// The message box, laid out like Claude Code's: attachments and text on
+/// top; below them +, the model picker, and one round button that sends, or
+/// interrupts the agent while it works.
+class Composer extends StatelessWidget {
+  const Composer({
+    super.key,
+    required this.controller,
+    required this.focus,
+    required this.images,
+    required this.hint,
+    required this.enabled,
+    required this.sending,
+    required this.busy,
+    required this.chips,
+    required this.model,
+    required this.onModel,
+    required this.showKeys,
+    required this.onAdd,
+    required this.onRemoveImage,
+    required this.onSend,
+    required this.onInterrupt,
+    required this.onKey,
+    required this.onChanged,
+  });
+
+  final TextEditingController controller;
+  final FocusNode focus;
+  final List<PendingImage> images;
+  final String hint;
+  final bool enabled, sending, busy, showKeys;
+  final List<String> chips;
+  final String model;
+  final VoidCallback? onModel;
+  final VoidCallback onAdd, onSend, onInterrupt, onChanged;
+  final void Function(int index) onRemoveImage;
+  final void Function(String data) onKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final hasMessage = controller.text.trim().isNotEmpty || images.isNotEmpty;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (chips.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [for (final chip in chips) _Chip(chip)],
+            ),
+          ),
+        Container(
+          margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: scheme.surface,
+            border: Border.all(color: scheme.outlineVariant),
+            borderRadius: BorderRadius.circular(26),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (images.isNotEmpty)
+                SizedBox(
+                  height: 76,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.fromLTRB(8, 10, 8, 4),
+                    children: [
+                      for (var i = 0; i < images.length; i++)
+                        _Thumb(
+                          images[i],
+                          onRemove: sending ? null : () => onRemoveImage(i),
+                        ),
+                      if (images.length < maxImages)
+                        _AddTile(onTap: enabled && !sending ? onAdd : null),
+                    ],
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+                child: TextField(
+                  controller: controller,
+                  focusNode: focus,
+                  enabled: enabled && !sending,
+                  minLines: 1,
+                  maxLines: 6,
+                  textCapitalization: TextCapitalization.sentences,
+                  onChanged: (_) => onChanged(),
+                  style: const TextStyle(fontSize: 16),
+                  // Theme sets filled + enabledBorder globally; the box
+                  // already draws the outline, so strip them here.
+                  decoration:
+                      InputDecoration.collapsed(
+                        hintText: hint,
+                        filled: false,
+                      ).copyWith(
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        disabledBorder: InputBorder.none,
+                      ),
+                ),
+              ),
+              Row(
+                children: [
+                  IconButton.filledTonal(
+                    tooltip: context.uiText(
+                      'Lampiran dan tombol terminal',
+                      'Attachments and terminal keys',
+                    ),
+                    onPressed: enabled && !sending ? onAdd : null,
+                    icon: const Icon(Icons.add, size: 24),
+                  ),
+                  if (model.isNotEmpty || onModel != null) ...[
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: _ModelButton(
+                        model.isEmpty ? 'Model' : model,
+                        onTap: onModel,
+                      ),
+                    ),
+                  ],
+                  const Spacer(),
+                  Padding(
+                    padding: const EdgeInsets.all(3),
+                    child: hasMessage || !busy
+                        ? IconButton.filled(
+                            tooltip: context.uiText('Kirim', 'Send'),
+                            onPressed: enabled && hasMessage && !sending
+                                ? onSend
+                                : null,
+                            icon: sending
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.arrow_upward),
+                          )
+                        : IconButton.filledTonal(
+                            tooltip: context.uiText(
+                              'Interupsi agen (Esc)',
+                              'Interrupt agent (Esc)',
+                            ),
+                            onPressed: enabled ? onInterrupt : null,
+                            icon: const Icon(Icons.stop_rounded),
+                          ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        if (showKeys) TerminalKeyBar(enabled: enabled, onKey: onKey),
+      ],
+    );
+  }
+}
+
+const maxImages = 4;
+
+/// Accessory keys that a phone keyboard does not expose reliably. The
+/// terminal itself owns normal text input; this bar is not another editor.
+class TerminalKeyBar extends StatelessWidget {
+  const TerminalKeyBar({super.key, required this.enabled, required this.onKey});
+
+  final bool enabled;
+  final void Function(String data) onKey;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    label: context.uiText('Tombol terminal', 'Terminal keys'),
+    child: SizedBox(
+      height: 52,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+        children: [
+          for (final key in terminalKeys)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: KeyButton(
+                key.$1,
+                onTap: enabled ? () => onKey(key.$2) : null,
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+class KeyButton extends StatelessWidget {
+  const KeyButton(this.label, {super.key, required this.onTap});
+
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surface,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(9),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 12.5,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  const _Chip(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: Border.all(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(99),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+      ),
+    );
+  }
+}
+
+class _ModelButton extends StatelessWidget {
+  const _ModelButton(this.label, {required this.onTap});
+
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = onTap == null
+        ? scheme.onSurface.withValues(alpha: .5)
+        : scheme.onSurface;
+    return Material(
+      color: scheme.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(99),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(99),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 14, color: color),
+                ),
+              ),
+              const SizedBox(width: 2),
+              Icon(Icons.expand_more, size: 18, color: color),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Thumb extends StatelessWidget {
+  const _Thumb(this.image, {required this.onRemove});
+
+  final PendingImage image;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(right: 10),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.memory(
+              image.bytes,
+              width: 58,
+              height: 58,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => Container(
+                width: 58,
+                height: 58,
+                color: scheme.surfaceContainerHighest,
+                child: const Icon(Icons.image_outlined),
+              ),
+            ),
+          ),
+          Positioned(
+            top: -7,
+            right: -7,
+            child: Material(
+              color: scheme.surfaceContainerHighest,
+              shape: CircleBorder(
+                side: BorderSide(color: scheme.outlineVariant),
+              ),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: onRemove,
+                child: const Padding(
+                  padding: EdgeInsets.all(3),
+                  child: Icon(Icons.close, size: 14),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AddTile extends StatelessWidget {
+  const _AddTile({required this.onTap});
+
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: 58,
+        height: 58,
+        decoration: BoxDecoration(
+          border: Border.all(color: scheme.outlineVariant, width: 1.5),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Icon(Icons.add, color: scheme.onSurfaceVariant),
+      ),
+    );
+  }
+}
+
+/// The + sheet: photos, terminal keys and the other views of the session.
+Future<void> showAddSheet(
+  BuildContext context, {
+  required bool canAttach,
+  required String attachNote,
+  required void Function(String method) onImage,
+  required void Function(String data) onKey,
+  required List<(int, IconData, String)> views,
+  required int currentView,
+  required void Function(int view) onView,
+}) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  showDragHandle: true,
+  builder: (sheetContext) {
+    void close(VoidCallback action) {
+      Navigator.pop(sheetContext);
+      action();
+    }
+
+    Widget label(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 11.5,
+          letterSpacing: .6,
+          fontWeight: FontWeight.w700,
+          color: Theme.of(sheetContext).colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
+                sheetContext.uiText('Tambahkan ke pesan', 'Add to message'),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            if (attachNote.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+                child: Text(attachNote, style: const TextStyle(fontSize: 12)),
+              ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                for (final (method, icon, id, en) in const [
+                  (
+                    'takePhoto',
+                    Icons.photo_camera_outlined,
+                    'Kamera',
+                    'Camera',
+                  ),
+                  (
+                    'pickImages',
+                    Icons.photo_library_outlined,
+                    'Galeri',
+                    'Gallery',
+                  ),
+                  (
+                    'pasteImage',
+                    Icons.content_paste_outlined,
+                    'Tempel',
+                    'Paste',
+                  ),
+                ]) ...[
+                  if (method != 'takePhoto') const SizedBox(width: 8),
+                  Expanded(
+                    child: _Tile(
+                      icon,
+                      sheetContext.uiText(id, en),
+                      onTap: canAttach
+                          ? () => close(() => onImage(method))
+                          : null,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            label(sheetContext.uiText('TOMBOL TERMINAL', 'TERMINAL KEYS')),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final key in terminalKeys)
+                  KeyButton(key.$1, onTap: () => onKey(key.$2)),
+              ],
+            ),
+            label(sheetContext.uiText('TAMPILAN', 'VIEWS')),
+            Row(
+              children: [
+                for (var i = 0; i < views.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(
+                    child: _Tile(
+                      views[i].$2,
+                      views[i].$3,
+                      selected: views[i].$1 == currentView,
+                      onTap: () => close(() => onView(views[i].$1)),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  },
+);
+
+class _Tile extends StatelessWidget {
+  const _Tile(
+    this.icon,
+    this.label, {
+    required this.onTap,
+    this.selected = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = onTap == null
+        ? scheme.onSurface.withValues(alpha: .38)
+        : scheme.onSurface;
+    return Material(
+      color: selected
+          ? scheme.primary.withValues(alpha: .18)
+          : scheme.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Column(
+            children: [
+              Icon(icon, color: color),
+              const SizedBox(height: 6),
+              Text(label, style: TextStyle(fontSize: 12.5, color: color)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

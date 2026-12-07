@@ -1,0 +1,181 @@
+import 'permissions.dart';
+
+export 'permissions.dart';
+
+typedef Json = Map<String, dynamic>;
+
+String text(Json json, String key, [String fallback = '']) =>
+    json[key] is String ? json[key] as String : fallback;
+int number(Json json, String key) => (json[key] as num?)?.toInt() ?? 0;
+List<Json> objects(Object? value) =>
+    value is List ? value.whereType<Json>().toList(growable: false) : const [];
+
+class TerminalSession {
+  TerminalSession.fromJson(Json j)
+    : id = text(j, 'id'),
+      title = text(j, 'title', 'Terminal'),
+      agent = text(j, 'agent'),
+      cwd = text(j, 'cwd'),
+      workspace = text(j, 'workspace'),
+      branch = text(j, 'branch'),
+      status = text(j, 'state', 'idle'),
+      detail = text(j, 'detail'),
+      alive = j['alive'] == true,
+      startedMs = number(j, 'started_ms'),
+      lastMs = number(j, 'last_ms'),
+      turns = number(j, 'turns'),
+      chain = List.unmodifiable(
+        (j['chain'] as List? ?? []).whereType<String>(),
+      );
+  final String id, title, agent, cwd, workspace, branch, status, detail;
+  final bool alive;
+  final int startedMs, lastMs, turns;
+  final List<String> chain;
+
+  String get projectName {
+    final name = workspace.trim();
+    if (name.isNotEmpty) return name;
+    return cwd
+            .trim()
+            .split(RegExp(r'[\\/]'))
+            .where((part) => part.isNotEmpty)
+            .lastOrNull ??
+        '';
+  }
+
+  String get statusLabel => switch (status) {
+    'busy' => 'bekerja',
+    'ask' => 'minta izin',
+    'done' => 'selesai',
+    _ => alive ? 'menunggu' : 'terputus',
+  };
+}
+
+class AgentProfile {
+  AgentProfile.fromJson(Json j)
+    : id = text(j, 'id'),
+      name = text(j, 'name'),
+      short = text(j, 'short', '>_'),
+      color = text(j, 'color', '#899cac'),
+      version = text(j, 'version'),
+      runtime = text(j, 'runtime'),
+      nvm = j['nvm'] == true,
+      enabled = j['enabled'] == true,
+      found = j['found'] == true,
+      login = j['login'] is Json
+          ? Map.unmodifiable(j['login'] as Json)
+          : const {};
+  final String id, name, short, color, version, runtime;
+  final bool nvm, enabled, found;
+  final Json login;
+}
+
+class Workspace {
+  Workspace.fromJson(Json j)
+    : name = text(j, 'name'),
+      path = text(j, 'path'),
+      branch = text(j, 'branch');
+  final String name, path, branch;
+}
+
+enum ConnectionPhase {
+  unpaired,
+  connecting,
+  authenticating,
+  connected,
+  reconnecting,
+}
+
+class TerminalState {
+  const TerminalState({
+    this.phase = ConnectionPhase.unpaired,
+    this.pc = '',
+    this.device = '',
+    this.url = '',
+    this.error,
+    this.sessions = const [],
+    this.answeredSessions = const {},
+    this.agents = const [],
+    this.workspaces = const [],
+    this.capabilities = const {},
+    this.usage = const [],
+    this.permissions = const [],
+    this.answeringPermissions = const {},
+  });
+  final ConnectionPhase phase;
+  final String pc, device, url;
+  final String? error;
+  final List<TerminalSession> sessions;
+  final Set<String> answeredSessions;
+
+  bool hasFinishedReply(TerminalSession session) =>
+      session.alive &&
+      session.status == 'idle' &&
+      answeredSessions.contains(session.id);
+
+  bool isFinished(TerminalSession session) =>
+      !session.alive || session.status == 'done' || hasFinishedReply(session);
+  final List<AgentProfile> agents;
+  final List<Workspace> workspaces;
+  final Set<String> capabilities;
+  final List<Json> usage;
+  final List<AgentPermission> permissions;
+  final Set<String> answeringPermissions;
+  AgentPermission? permissionFor(String id) {
+    for (final p in permissions) {
+      if (p.sessionId == id) return p;
+    }
+    return null;
+  }
+
+  bool get connected => phase == ConnectionPhase.connected;
+  TerminalSession? session(String id) {
+    for (final s in sessions) {
+      if (s.id == id) return s;
+    }
+    return null;
+  }
+
+  AgentProfile? agent(String id) {
+    for (final a in agents) {
+      if (a.id == id) return a;
+    }
+    return null;
+  }
+
+  TerminalState copy({
+    ConnectionPhase? phase,
+    String? pc,
+    String? device,
+    String? url,
+    String? error,
+    List<TerminalSession>? sessions,
+    Set<String>? answeredSessions,
+    List<AgentProfile>? agents,
+    List<Workspace>? workspaces,
+    Set<String>? capabilities,
+    List<Json>? usage,
+    List<AgentPermission>? permissions,
+    Set<String>? answeringPermissions,
+  }) => TerminalState(
+    phase: phase ?? this.phase,
+    pc: pc ?? this.pc,
+    device: device ?? this.device,
+    url: url ?? this.url,
+    error: error,
+    sessions: sessions ?? this.sessions,
+    answeredSessions: answeredSessions ?? this.answeredSessions,
+    agents: agents ?? this.agents,
+    workspaces: workspaces ?? this.workspaces,
+    capabilities: capabilities ?? this.capabilities,
+    usage: usage ?? this.usage,
+    permissions: permissions ?? this.permissions,
+    answeringPermissions: answeringPermissions ?? this.answeringPermissions,
+  );
+}
+
+class TerminalChunk {
+  const TerminalChunk(this.id, this.data, {this.snapshot = false});
+  final String id, data;
+  final bool snapshot;
+}

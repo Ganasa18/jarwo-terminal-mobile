@@ -1,0 +1,229 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import '../bloc/terminal_cubit.dart';
+import '../l10n/interface_language.dart';
+import '../theme/terminal_theme.dart';
+
+class AgentBadge extends StatelessWidget {
+  const AgentBadge({super.key, this.profile, required this.id, this.size = 24});
+  final AgentProfile? profile;
+  final String id;
+  final double size;
+  @override
+  Widget build(BuildContext context) {
+    final hex = profile?.color.replaceFirst('#', '');
+    final color = Color(
+      hex == null
+          ? 0xff899cac
+          : int.tryParse('ff$hex', radix: 16) ?? 0xff899cac,
+    );
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        profile?.short ?? id.substring(0, id.length.clamp(0, 2)).toUpperCase(),
+        style: TextStyle(
+          fontFamily: 'monospace',
+          fontWeight: FontWeight.w700,
+          fontSize: size * .4,
+          color: color.computeLuminance() > .5 ? Colors.black : Colors.white,
+        ),
+      ),
+    );
+  }
+}
+
+class StatusDot extends StatelessWidget {
+  const StatusDot(this.status, {super.key});
+  final String status;
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 8,
+    height: 8,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: status == 'idle' ? Colors.transparent : JarwoColors.status(status),
+      border: Border.all(color: JarwoColors.status(status)),
+    ),
+  );
+}
+
+class SectionLabel extends StatelessWidget {
+  const SectionLabel(this.title, {super.key, this.trailing});
+  final String title;
+  final String? trailing;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: TextStyle(
+              fontSize: 11,
+              letterSpacing: .7,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        if (trailing != null)
+          Text(trailing!, style: const TextStyle(fontSize: 11)),
+      ],
+    ),
+  );
+}
+
+class EmptyMessage extends StatelessWidget {
+  const EmptyMessage(this.message, {super.key, this.icon = Icons.terminal});
+  final String message;
+  final IconData icon;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(24),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, color: Theme.of(context).colorScheme.onSurfaceVariant),
+        const SizedBox(height: 12),
+        Text(message, textAlign: TextAlign.center),
+      ],
+    ),
+  );
+}
+
+/// Local text for known mobile errors. Preserve other details from the PC.
+String uiErrorText(BuildContext context, Object error) {
+  if (error is TimeoutException) {
+    return context.uiText(
+      'Waktu tunggu habis. Coba lagi.',
+      'The request timed out. Try again.',
+    );
+  }
+  final message = switch (error) {
+    StateError(:final message) => message.toString(),
+    FormatException(:final message) => message,
+    ArgumentError(:final message) when message is String => message,
+    _ => error.toString(),
+  };
+  final english = switch (message) {
+    'Penyimpanan aman tidak bisa dibuka. Coba lagi.' =>
+      'Could not open secure storage. Try again.',
+    'Koneksi ke PC terputus.' ||
+    'Koneksi terputus.' => 'Lost the connection to your PC.',
+    'PC belum menjawab. Coba lagi.' => 'Your PC has not responded. Try again.',
+    'PC tidak terjangkau. Periksa Tailscale dan Remote HP di Buddy.' =>
+      'Could not reach your PC. Check Tailscale and Remote HP in Buddy.',
+    'PC mengirim pesan yang tidak valid.' => 'Your PC sent an invalid message.',
+    'Terjadi kesalahan di PC.' => 'An error occurred on your PC.',
+    'PC terputus. Tunggu hingga tersambung kembali.' =>
+      'Your PC is disconnected. Wait for it to reconnect.',
+    'Koneksi terputus. Periksa hasil di PC sebelum mencoba lagi.' =>
+      'Connection lost. Check the result on your PC before trying again.',
+    'Permintaan izin tidak aktif. Muat ulang status dari PC.' =>
+      'This permission request is no longer active. Refresh the PC status.',
+    'Izin sudah dijawab atau kedaluwarsa.' =>
+      'This permission request has been answered or has expired.',
+    'Gunakan alamat wss:// dari Remote HP di Buddy.' =>
+      'Use the wss:// address from Remote HP in Buddy.',
+    'Kode harus berisi 8 digit.' => 'The code must contain 8 digits.',
+    'QR bukan pairing Jarwo Terminal.' =>
+      'This QR code is not a Jarwo Terminal pairing code.',
+    'Token pairing kosong.' => 'The pairing token is empty.',
+    'Pesan maksimal 64 KB.' => 'The maximum message size is 64 KB.',
+    'Urutan tombol tidak valid.' => 'The key sequence is invalid.',
+    'Teks belum terlihat di PC. Periksa tab Terminal sebelum kirim ulang.' =>
+      'Your text has not appeared on the PC. Check the Terminal tab before resending.',
+    _ => null,
+  };
+  return english == null ? message : context.uiText(message, english);
+}
+
+void showFailure(BuildContext context, Object error) {
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(uiErrorText(context, error))));
+}
+
+class ConnectionBanner extends StatelessWidget {
+  const ConnectionBanner(this.state, {super.key});
+  final TerminalState state;
+  @override
+  Widget build(BuildContext context) {
+    if (state.connected) return const SizedBox.shrink();
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            const Icon(Icons.cloud_off_outlined, size: 18),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                state.error == null
+                    ? context.uiText(
+                        'Menyambungkan ke PC…',
+                        'Connecting to your PC…',
+                      )
+                    : uiErrorText(context, state.error!),
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Asks first, then removes the session from the PC (stopping it if needed).
+Future<bool> confirmForgetSession(
+  BuildContext context,
+  TerminalCubit client,
+  TerminalSession session,
+) async {
+  final confirm = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(dialogContext.uiText('Hapus sesi?', 'Delete session?')),
+      content: Text(
+        session.alive
+            ? dialogContext.uiText(
+                'Proses CLI di PC akan dihentikan lalu sesi dihapus dari daftar. Riwayat percakapan CLI tetap tersimpan di PC.',
+                'The CLI process will stop and the session will be removed from the list. The CLI conversation history will stay on your PC.',
+              )
+            : dialogContext.uiText(
+                'Sesi dihapus dari daftar di PC dan HP. Riwayat percakapan CLI tetap tersimpan di PC.',
+                'The session will be removed from your PC and phone lists. The CLI conversation history will stay on your PC.',
+              ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: Text(dialogContext.uiText('Batal', 'Cancel')),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: Text(dialogContext.uiText('Hapus', 'Delete')),
+        ),
+      ],
+    ),
+  );
+  if (confirm != true || !context.mounted) return false;
+  try {
+    await client.forgetSession(session.id);
+    return true;
+  } on Object catch (error) {
+    if (context.mounted) showFailure(context, error);
+    return false;
+  }
+}

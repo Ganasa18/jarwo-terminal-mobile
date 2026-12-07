@@ -1,0 +1,909 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:xterm/xterm.dart' hide TerminalState;
+
+import '../bloc/terminal_cubit.dart';
+import '../domain/chat.dart';
+import '../domain/conpty.dart';
+import '../domain/prompt_submit.dart';
+import '../domain/session_review.dart';
+import '../infrastructure/draft_store.dart';
+import '../l10n/interface_language.dart';
+import '../theme/terminal_theme.dart';
+import 'chat_view.dart';
+import 'composer.dart';
+import 'design_card.dart';
+import 'design_feed.dart';
+import 'handoff_sheet.dart';
+import 'hook_permission_card.dart';
+import 'menu_card.dart';
+import 'phone_images.dart';
+import 'screen_reader.dart';
+import 'session_chrome.dart';
+import 'session_document.dart';
+import 'widgets.dart';
+
+class SessionPage extends StatefulWidget {
+  const SessionPage({
+    super.key,
+    required this.id,
+    this.initialPrompt = '',
+    this.sendInitialPrompt = false,
+  });
+
+  final String id, initialPrompt;
+  final bool sendInitialPrompt;
+
+  @override
+  State<SessionPage> createState() => _SessionPageState();
+}
+
+final double _cellWidth =
+    (TextPainter(
+      text: const TextSpan(
+        text: 'MMMMMMMMMM',
+        style: TextStyle(fontFamily: 'monospace', fontSize: 13),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout()).width /
+    10;
+
+const _chatView = 0, _terminalView = 1, _summaryView = 2, _filesView = 3;
+
+/// Unsent text and pictures per session, kept while the app runs so leaving
+/// a session does not throw the message away. The text is also written to
+/// [DraftStore], so it outlives the app.
+final _drafts = <String, (String, List<PendingImage>)>{};
+
+class _QueuedMessage {
+  const _QueuedMessage(
+    this.message,
+    this.imageCount,
+    this.payload,
+    this.occurrence,
+  );
+
+  final String message, payload;
+  final int imageCount, occurrence;
+
+  String label(BuildContext context) => message.isNotEmpty
+      ? message
+      : context.uiText(
+          '$imageCount gambar',
+          '$imageCount ${imageCount == 1 ? 'image' : 'images'}',
+        );
+}
+
+class _SessionPageState extends State<SessionPage> {
+  final _terminal = Terminal(maxLines: 4000, reflowEnabled: false);
+  final _message = TextEditingController();
+  final _focus = FocusNode();
+  late final TerminalCubit _client;
+  late final ChatImages _chatImages;
+  late final DesignFeed _designs;
+  late final _designActions = DesignActions(
+    fill: (text) => setState(() {
+      _message.text = text;
+      _focus.requestFocus();
+    }),
+    send: (text) {
+      _message.text = text;
+      return _send();
+    },
+  );
+  StreamSubscription<TerminalChunk>? _subscription;
+  Timer? _screenTimer, _pollTimer, _soonTimer, _draftTimer;
+  bool _initialHandled = false, _readingOutput = false;
+  bool _commandPending = false, _sending = false, _loading = false;
+  int _tab = _chatView, _cols = 80, _rows = fallbackRows, _sent = 0;
+  String? _markdown;
+  Object? _loadError;
+  Json? _files;
+  bool _summaryTruncated = false;
+  int _documentGeneration = 0;
+  final List<PendingImage> _images = [];
+
+  /// The CLI's transcript, when Buddy can read it; otherwise the screen.
+  List<ChatItem>? _transcript;
+  String _version = '';
+  bool _polling = false, _pollAgain = false, _transcriptTimedOut = false;
+  List<ChatItem> _screenItems = const [];
+  ScreenInfo _info = const ScreenInfo();
+  bool _screenStatusCurrent = false;
+  bool _latestChunkIsSnapshot = false;
+
+  /// Messages sent from this phone, to tell them apart on a CLI's screen.
+  final List<String> _sentTexts = [];
+
+  /// Sent while the agent worked: the CLI holds them until its turn ends.
+  /// Kept per session past this page, so leaving and coming back still
+  /// shows what is waiting.
+  static final Map<String, List<_QueuedMessage>> _queues = {};
+  List<_QueuedMessage> get _queued => _queues.putIfAbsent(widget.id, () => []);
+
+  List<ChatItem> _readScreenItems() =>
+      markSent(readScreen(_terminal), _sentTexts);
+
+  bool _isBusy(TerminalSession? session) =>
+      session?.alive == true &&
+      (session?.status == 'busy' ||
+          _screenStatusCurrent && _info.status.isNotEmpty);
+
+  String _promptText(String value) => value.replaceAll('\r\n', '\n').trim();
+
+  int _transcriptOccurrences(String payload) =>
+      _transcript
+          ?.where(
+            (item) =>
+                item.kind == ChatKind.user && _promptText(item.text) == payload,
+          )
+          .length ??
+      0;
+
+  // An existing copy or an agent quoting the message cannot confirm a send.
+  int _nextOccurrence(String payload) {
+    var previous = _transcriptOccurrences(payload);
+    for (final pending in _queued) {
+      if (pending.payload == payload) {
+        previous = max(previous, pending.occurrence);
+      }
+    }
+    return previous + 1;
+  }
+
+  void _reconcileQueue() {
+    if (_transcript == null) return;
+    _queued.removeWhere(
+      (pending) =>
+          _transcriptOccurrences(pending.payload) >= pending.occurrence,
+    );
+  }
+
+  /// Last model the screen named; the banner scrolls away, the model stays.
+  String _model = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _client = context.read<TerminalCubit>();
+    _chatImages = ChatImages(_fetchImage);
+    _designs = DesignFeed(_client, widget.id, () {
+      if (mounted) setState(() {});
+    });
+    final draft = _drafts[widget.id];
+    _message.text = widget.sendInitialPrompt
+        ? ''
+        : widget.initialPrompt.isNotEmpty
+        ? widget.initialPrompt
+        : draft?.$1 ?? '';
+    if (draft != null) _images.addAll(draft.$2);
+    if (draft == null && _message.text.isEmpty && !widget.sendInitialPrompt) {
+      unawaited(
+        DraftStore.read(widget.id).then((text) {
+          if (mounted && text.isNotEmpty && _message.text.isEmpty) {
+            setState(() => _message.text = text);
+          }
+        }, onError: (Object _) {}),
+      );
+    }
+    _message.addListener(() {
+      _draftTimer?.cancel();
+      _draftTimer = Timer(const Duration(milliseconds: 600), _saveDraft);
+    });
+    _focus.addListener(() => setState(() {}));
+    _terminal.resize(hostCols, _rows);
+    _terminal.onOutput = (data) {
+      if (!_readingOutput && _client.state.connected)
+        _input(keyboardInput(data));
+    };
+    _subscription = _client.output
+        .where((c) => c.id == widget.id)
+        .listen(_onChunk);
+    _client.attach(widget.id);
+    _pollTimer = Timer.periodic(
+      const Duration(seconds: 3),
+      (_) => unawaited(_poll()),
+    );
+    unawaited(_poll());
+  }
+
+  void _saveDraft() => unawaited(
+    DraftStore.write(widget.id, _message.text).catchError((Object _) {}),
+  );
+
+  @override
+  void dispose() {
+    if (_message.text.trim().isEmpty && _images.isEmpty) {
+      _drafts.remove(widget.id);
+    } else {
+      _drafts[widget.id] = (_message.text, List.of(_images));
+    }
+    if (_draftTimer?.isActive ?? false) _saveDraft();
+    _draftTimer?.cancel();
+    _client.detach(widget.id);
+    _designs.dispose();
+    unawaited(_subscription?.cancel());
+    _screenTimer?.cancel();
+    _pollTimer?.cancel();
+    _soonTimer?.cancel();
+    _terminal.onOutput = null;
+    _message.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _onChunk(TerminalChunk chunk) {
+    _screenStatusCurrent = true;
+    _latestChunkIsSnapshot = chunk.snapshot;
+    _readingOutput = true;
+    try {
+      final data = terminalSafe(chunk.data);
+      final rows = conptyRows(data);
+      if (chunk.snapshot) {
+        _terminal.write('\x1bc');
+        _rows = rows ?? _rows;
+        _terminal.resize(hostCols, _rows);
+      } else if (rows != null && rows > _rows) {
+        _rows = rows;
+        _terminal.resize(hostCols, _rows);
+      }
+      _terminal.write(data);
+    } finally {
+      _readingOutput = false;
+    }
+    final cols = max(80, (usedColumns(_terminal) + 9) ~/ 10 * 10);
+    if (cols != _cols && mounted) setState(() => _cols = cols);
+    if (chunk.snapshot && !_initialHandled) {
+      _initialHandled = true;
+      if (widget.sendInitialPrompt && widget.initialPrompt.isNotEmpty) {
+        unawaited(_submit(widget.initialPrompt).catchError((Object _) {}));
+      }
+    }
+    _readScreenSoon();
+    // New output usually means a new transcript line: fetch it shortly.
+    _soonTimer ??= Timer(const Duration(milliseconds: 900), () {
+      _soonTimer = null;
+      unawaited(_poll(followUp: true));
+    });
+  }
+
+  void _readScreenSoon() {
+    if (_screenTimer?.isActive ?? false) return;
+    _screenTimer = Timer(const Duration(milliseconds: 150), () {
+      if (!mounted) return;
+      setState(() {
+        _info = readScreenInfo(_terminal);
+        if (_info.model.isNotEmpty) _model = _info.model;
+        if (_transcript == null) _screenItems = _readScreenItems();
+      });
+      final agent = _client.state.session(widget.id)?.agent ?? '';
+      if ((agent == 'codex' || agent.startsWith('codex-')) &&
+          _info.completedTurn.isNotEmpty) {
+        _client.observeTerminalCompletion(
+          widget.id,
+          _info.completedTurn,
+          snapshot: _latestChunkIsSnapshot,
+        );
+      }
+    });
+  }
+
+  Future<void> _poll({bool followUp = false}) async {
+    final state = _client.state;
+    if (!mounted ||
+        (_tab != _chatView && _tab != _summaryView && _queued.isEmpty) ||
+        !state.connected ||
+        !state.capabilities.contains('transcript')) {
+      return;
+    }
+    if (_polling) {
+      // The in-flight response may have been read before the latest output.
+      _pollAgain |= followUp;
+      return;
+    }
+    _polling = true;
+    try {
+      final frame = await _client.request('transcript', {
+        'id': widget.id,
+        'after': _version,
+      }, Duration(seconds: _transcriptTimedOut ? 30 : 10));
+      _transcriptTimedOut = false;
+      if (!mounted || frame['unchanged'] == true) return;
+      final items = transcriptItems(frame);
+      setState(() {
+        _version = text(frame, 'version');
+        if (text(frame, 'source') == 'jsonl' && items.isNotEmpty) {
+          _transcript = items;
+          _reconcileQueue();
+        } else {
+          _transcript = null;
+          _screenItems = _readScreenItems();
+        }
+      });
+    } on TimeoutException {
+      // A slow transfer of a full transcript may need the normal RPC deadline.
+      _transcriptTimedOut = true;
+    } on Object {
+      // A missed poll is retried on the next tick; the screen stays shown.
+    } finally {
+      _polling = false;
+      if (_pollAgain) {
+        _pollAgain = false;
+        unawaited(_poll());
+      }
+    }
+  }
+
+  Future<Uint8List?> _fetchImage(String path) async {
+    if (!_client.state.capabilities.contains('image')) return null;
+    final frame = await _client.request('image', {
+      'path': path,
+    }, const Duration(minutes: 1));
+    final data = text(frame, 'data');
+    return data.isEmpty ? null : base64Decode(data);
+  }
+
+  void _input(String data) {
+    try {
+      _client.sendInput(widget.id, data);
+    } on Object catch (error) {
+      showFailure(context, error);
+    }
+  }
+
+  /// CLIs that turn on bracketed paste for their prompt. The mode itself may
+  /// have scrolled out of Buddy's output ring, so it is not read from there.
+  static const _pasteAware = {
+    'claude',
+    'codex',
+    'pi',
+    'opencode',
+    'gemini',
+    'cursor',
+  };
+
+  /// Types a message and submits it. Typed in one burst, a TUI takes the
+  /// text as a paste and the Enter inside it as a new line, so the message
+  /// would pile up unsent: the text goes as a bracketed paste (or on one
+  /// line), and Enter follows on its own.
+  /// [askConfirmed]: the owner chose to send although Buddy still says the
+  /// agent asks (a hook's `ask` outlives a request declined in the CLI).
+  Future<void> _submit(String message, {bool askConfirmed = false}) async {
+    final language = context.interfaceLanguage;
+    bool asking() =>
+        !askConfirmed && _client.state.session(widget.id)?.status == 'ask';
+    if (_client.state.permissionFor(widget.id) != null ||
+        asking() ||
+        _info.menu != null) {
+      throw StateError(
+        language.text(
+          'Jawab dulu pertanyaan agen sebelum mengirim pesan.',
+          'Answer the agent’s question before sending a message.',
+        ),
+      );
+    }
+    if (!message.startsWith('/')) {
+      _sentTexts.add(message);
+      if (_sentTexts.length > 50) _sentTexts.removeAt(0);
+    }
+    final agent = _client.state.session(widget.id)?.agent ?? '';
+    final paste =
+        _terminal.bracketedPasteMode ||
+        _pasteAware.any((id) => agent == id || agent.startsWith('$id-'));
+    await submitPrompt(
+      input: paste
+          ? '\x1b[200~$message\x1b[201~'
+          : message.replaceAll(RegExp(r'\s*\n\s*'), ' '),
+      write: (data) => _client.sendInput(widget.id, data),
+      output: _client.output
+          .where((chunk) => chunk.id == widget.id && !chunk.snapshot)
+          .map((_) {}),
+      echoed: () => promptIsVisible(_terminal, message),
+      checkAllowed: () {
+        if (!mounted) {
+          throw StateError(
+            language.text(
+              'Halaman sesi sudah ditutup.',
+              'The session page has closed.',
+            ),
+          );
+        }
+        if (_client.state.permissionFor(widget.id) != null ||
+            asking() ||
+            readScreenInfo(_terminal).menu != null) {
+          throw StateError(
+            language.text(
+              'Agen meminta jawaban. Jawab pertanyaan dahulu untuk mengirim pesan.',
+              'Answer the agent’s question to send your message.',
+            ),
+          );
+        }
+      },
+    );
+  }
+
+  Future<void> _send() async {
+    final message = _message.text.trim();
+    final images = List.of(_images);
+    if ((message.isEmpty && images.isEmpty) || _sending) return;
+    final language = context.interfaceLanguage;
+    // An open prompt reads keys: the Enter after the message would answer
+    // it (Pi's gate takes Enter as approve) without the owner choosing.
+    if (_info.menu != null || _client.state.permissionFor(widget.id) != null) {
+      showFailure(
+        context,
+        language.text(
+          'Jawab dulu pertanyaan di atas, lalu kirim lagi.',
+          'Answer the question above, then try sending again.',
+        ),
+      );
+      return;
+    }
+    // Buddy says the agent asks, but no question is shown here: it may be
+    // stale (declined in the CLI with directions) or one this phone cannot
+    // read. The owner decides; Enter is never sent into it unasked.
+    final askConfirmed = _client.state.session(widget.id)?.status == 'ask';
+    if (askConfirmed && !await _confirmAsking()) return;
+    if (!mounted) return;
+    setState(() => _sending = true);
+    try {
+      final lines = <String>[];
+      for (final image in images) {
+        final result = await _client.request('upload', {
+          'id': widget.id,
+          'name': image.name,
+          'mime': image.mime,
+          'data': base64Encode(image.bytes),
+        }, const Duration(minutes: 2));
+        final path = text(result, 'path');
+        if (path.isEmpty) {
+          throw StateError(
+            language.text(
+              'Buddy tidak mengembalikan path gambar.',
+              'Buddy did not return an image path.',
+            ),
+          );
+        }
+        _chatImages.keep(path, image.bytes);
+        lines.add(attachmentText(path));
+      }
+      final payload = [if (message.isNotEmpty) message, ...lines].join('\n\n');
+      final queue = _isBusy(_client.state.session(widget.id));
+      final queuedPayload = _promptText(payload);
+      final occurrence = queue ? _nextOccurrence(queuedPayload) : 0;
+      await _submit(payload, askConfirmed: askConfirmed);
+      _message.clear();
+      if (mounted) {
+        setState(() {
+          if (queue) {
+            _queued.add(
+              _QueuedMessage(message, images.length, queuedPayload, occurrence),
+            );
+            _reconcileQueue();
+          }
+          _images.clear();
+          _sent++;
+        });
+      }
+      _soonTimer ??= Timer(const Duration(milliseconds: 600), () {
+        _soonTimer = null;
+        unawaited(_poll(followUp: true));
+      });
+    } on Object catch (error) {
+      if (mounted) showFailure(context, error);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _pickImage(String method) async {
+    final room = maxImages - _images.length;
+    if (room <= 0) {
+      showFailure(
+        context,
+        context.uiText(
+          'Maksimal $maxImages gambar per pesan.',
+          'You can attach up to $maxImages images per message.',
+        ),
+      );
+      return;
+    }
+    try {
+      final picked = await pickPhoneImages(
+        method,
+        room,
+        context.interfaceLanguage,
+      );
+      if (picked == null || !mounted) return;
+      setState(() => _images.addAll(picked.$1));
+      if (picked.$2 > room) {
+        showFailure(
+          context,
+          context.uiText(
+            'Hanya $room gambar ditambahkan (maks $maxImages).',
+            'Added $room ${room == 1 ? 'image' : 'images'} (limit $maxImages).',
+          ),
+        );
+      }
+    } on Object catch (error) {
+      if (mounted) showFailure(context, error);
+    }
+  }
+
+  Future<void> _load(int tab) async {
+    final generation = ++_documentGeneration;
+    setState(() {
+      _tab = tab;
+      _loadError = null;
+      _loading = false;
+    });
+    if (tab == _chatView || tab == _summaryView) {
+      unawaited(_poll(followUp: true));
+    }
+    if (tab < _summaryView) return;
+    final capability = tab == _summaryView ? 'summary' : 'files';
+    if (!_client.state.capabilities.contains(capability)) return;
+    setState(() => _loading = true);
+    try {
+      final result = await _client.request(capability, {'id': widget.id});
+      if (mounted && generation == _documentGeneration) {
+        setState(() {
+          if (tab == _summaryView) {
+            _markdown = text(result, 'markdown');
+            _summaryTruncated = result['truncated'] == true;
+          } else {
+            _files = result;
+          }
+        });
+      }
+    } on Object catch (error) {
+      if (mounted && generation == _documentGeneration)
+        setState(() => _loadError = error);
+    } finally {
+      if (mounted && generation == _documentGeneration)
+        setState(() => _loading = false);
+    }
+  }
+
+  Future<bool> _confirmAsking() async {
+    final choice = await confirmAsking(context);
+    if (choice == 'terminal' && mounted) unawaited(_load(_terminalView));
+    return choice == 'send';
+  }
+
+  Future<void> _process(String command) async {
+    if (command == 'stop' && !await confirmStop(context)) return;
+    if (!mounted) return;
+    setState(() => _commandPending = true);
+    try {
+      if (_client.state.capabilities.contains('rpc')) {
+        await _client.request(command, {'id': widget.id});
+      } else {
+        _client.send({'type': command, 'id': widget.id});
+      }
+    } on Object catch (error) {
+      if (mounted) showFailure(context, error);
+    } finally {
+      if (mounted) setState(() => _commandPending = false);
+    }
+  }
+
+  /// Answers a CLI menu the way a person would: move the cursor, then Enter.
+  void _choose(ScreenMenu menu, int index) {
+    if (menu.keys case final keys?) return _keys(keys[index]);
+    final steps = index - menu.selected;
+    final move = steps >= 0 ? '\x1b[B' * steps : '\x1b[A' * -steps;
+    _keys('$move\r');
+  }
+
+  Future<void> _keyQueue = Future.value();
+
+  /// Types [data] one key at a time. Sent in one write, `↓↓⏎` reaches a TUI
+  /// as one unknown sequence and the menu does not move: a person's keys
+  /// come apart, so these do too. Queued, so two taps never interleave.
+  void _keys(String data) {
+    final keys = RegExp(
+      r'\x1b\[[0-9;]*[A-Za-z~]|\x1b|[\s\S]',
+    ).allMatches(data).map((m) => m[0]!).toList();
+    if (_client.state.capabilities.contains('keys')) {
+      try {
+        _client.sendKeys(widget.id, keys);
+      } on Object catch (error) {
+        if (mounted) showFailure(context, error);
+      }
+      return;
+    }
+    _keyQueue = _keyQueue.then((_) async {
+      for (final key in keys) {
+        if (!mounted) return;
+        _input(key);
+        await Future<void>.delayed(const Duration(milliseconds: 45));
+      }
+    });
+  }
+
+  List<(int, IconData, String)> _views(TerminalState state) => [
+    (
+      _chatView,
+      Icons.chat_bubble_outline,
+      context.uiText('Percakapan', 'Chat'),
+    ),
+    (_terminalView, Icons.terminal, 'Terminal'),
+    if (state.capabilities.contains('summary') ||
+        state.capabilities.contains('transcript'))
+      (_summaryView, Icons.subject, context.uiText('Ringkasan', 'Summary')),
+    if (state.capabilities.contains('files'))
+      (
+        _filesView,
+        Icons.insert_drive_file_outlined,
+        context.uiText('File', 'Files'),
+      ),
+  ];
+
+  void _openAddSheet(TerminalState state, bool writable) {
+    final canUpload = state.capabilities.contains('upload');
+    unawaited(
+      showAddSheet(
+        context,
+        canAttach: writable && canUpload && Platform.isAndroid,
+        attachNote: !canUpload
+            ? context.uiText(
+                'Lampiran memerlukan Buddy PC terbaru.',
+                'Attachments require the latest Buddy for PC.',
+              )
+            : !Platform.isAndroid
+            ? context.uiText(
+                'Lampiran gambar tersedia di Android.',
+                'Image attachments are available on Android.',
+              )
+            : '',
+        onImage: (method) => unawaited(_pickImage(method)),
+        onKey: _input,
+        views: _views(state),
+        currentView: _tab,
+        onView: (view) => unawaited(_load(view)),
+      ),
+    );
+  }
+
+  @override
+  Widget build(
+    BuildContext context,
+  ) => BlocConsumer<TerminalCubit, TerminalState>(
+    listenWhen: (previous, current) =>
+        previous.session(widget.id)?.status != 'idle' &&
+        current.session(widget.id)?.status == 'idle',
+    listener: (context, state) {
+      setState(() {
+        // A working line can stay on the screen after the PC reports idle.
+        _screenStatusCurrent = false;
+        _reconcileQueue();
+      });
+      unawaited(_poll(followUp: true));
+    },
+    builder: (context, state) {
+      final session = state.session(widget.id);
+      if (session == null) {
+        return Scaffold(
+          appBar: AppBar(),
+          body: Center(
+            child: Text(
+              context.uiText(
+                'Sesi tidak ditemukan di PC.',
+                'Session not found on the PC.',
+              ),
+            ),
+          ),
+        );
+      }
+      final writable = state.connected && session.alive;
+      final profile = state.agent(session.agent);
+      final agentName = profile?.name.isNotEmpty == true
+          ? profile!.name
+          : session.agent;
+      // Buddy's status lags and not every CLI reports one: a working
+      // line on screen counts too, so the stop button is there.
+      final busy = _isBusy(session);
+      final menu = _info.menu;
+      final permission = state.permissionFor(widget.id);
+      final chips = [
+        if (_info.context.isNotEmpty)
+          context.uiText(_info.context, _info.contextEnglish),
+        if (session.branch.isNotEmpty) session.branch,
+      ];
+
+      return Scaffold(
+        appBar: _appBar(state, session, agentName, busy),
+        body: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              ConnectionBanner(state),
+              Expanded(
+                child: switch (_tab) {
+                  _chatView => Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 760),
+                      child: ChatView(
+                        items: _transcript ?? _screenItems,
+                        images: _chatImages,
+                        busy: busy,
+                        status: _info.status,
+                        elapsed: _info.elapsed,
+                        empty: context.uiText(
+                          'Menunggu percakapan dari PC…',
+                          'Waiting for chat from the PC…',
+                        ),
+                        sent: _sent,
+                        cwd: session.cwd,
+                        special: (item) => _designs.card(
+                          item,
+                          _transcript ?? _screenItems,
+                          _chatImages,
+                          _designActions,
+                        ),
+                      ),
+                    ),
+                  ),
+                  _terminalView => _terminalPane(writable),
+                  _ => _document(state),
+                },
+              ),
+              if (_tab == _chatView) ...[
+                if (permission != null && permission.options.isNotEmpty)
+                  HookPermissionCard(
+                    key: ValueKey(permission.permissionId),
+                    permission: permission,
+                    agentName: agentName,
+                  )
+                else if (menu != null && writable)
+                  MenuCard(
+                    menu: menu,
+                    agentName: agentName,
+                    asking: session.status == 'ask',
+                    detail: session.detail,
+                    onChoose: (i) => _choose(menu, i),
+                    onKey: _keys,
+                  )
+                else if (session.status == 'ask')
+                  AskHint(
+                    detail: session.detail,
+                    onOpenTerminal: () => unawaited(_load(_terminalView)),
+                  ),
+                for (final queued in _queued) QueuedRow(queued.label(context)),
+                Composer(
+                  controller: _message,
+                  focus: _focus,
+                  images: _images,
+                  hint: !writable
+                      ? context.uiText('Sesi tidak aktif', 'Session inactive')
+                      : menu != null ||
+                            permission != null ||
+                            session.status == 'ask'
+                      ? context.uiText(
+                          'Jawab pertanyaan di atas dulu',
+                          'Answer the question above first',
+                        )
+                      : busy
+                      ? context.uiText(
+                          'Antre pesan ke $agentName…',
+                          'Queue a message for $agentName…',
+                        )
+                      : context.uiText(
+                          'Kirim pesan ke $agentName…',
+                          'Send a message to $agentName…',
+                        ),
+                  enabled: writable,
+                  sending: _sending,
+                  busy: busy,
+                  chips: chips,
+                  model: _model,
+                  // Slash commands must arrive as keystrokes, not pasted
+                  // text, or Codex can read `/model` as a model name.
+                  onModel: writable && !busy && menu == null
+                      ? () => _keys('/model\r')
+                      : null,
+                  showKeys: _focus.hasFocus,
+                  onAdd: () => _openAddSheet(state, writable),
+                  onRemoveImage: (i) => setState(() => _images.removeAt(i)),
+                  onSend: () => unawaited(_send()),
+                  onInterrupt: () => _input('\x1b'),
+                  onKey: _input,
+                  onChanged: () => setState(() {}),
+                ),
+              ] else if (_tab == _terminalView)
+                TerminalKeyBar(enabled: writable, onKey: _input),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+
+  PreferredSizeWidget _appBar(
+    TerminalState state,
+    TerminalSession session,
+    String agentName,
+    bool busy,
+  ) => sessionAppBar(
+    context,
+    state: state,
+    session: session,
+    agentName: agentName,
+    busy: busy,
+    pending: _commandPending,
+    views: _views(state),
+    tab: _tab,
+    onAction: (value) {
+      if (value.startsWith('view:')) {
+        unawaited(_load(int.parse(value.substring(5))));
+      } else if (value == 'handoff') {
+        showHandoff(context, session);
+      } else if (value == 'forget') {
+        unawaited(
+          confirmForgetSession(context, _client, session).then((done) {
+            if (done && mounted) Navigator.of(context).pop();
+          }),
+        );
+      } else {
+        unawaited(_process(value));
+      }
+    },
+  );
+
+  Widget _terminalPane(bool writable) => LayoutBuilder(
+    builder: (context, constraints) => SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: SizedBox(
+        width: max(constraints.maxWidth, _cols * _cellWidth + 8),
+        height: constraints.maxHeight,
+        child: TerminalView(
+          _terminal,
+          autoResize: false,
+          readOnly: !writable,
+          hardwareKeyboardOnly: false,
+          textStyle: const TerminalStyle(fontSize: 13, fontFamily: 'monospace'),
+          theme: ansiTheme(Theme.of(context).brightness),
+          backgroundOpacity: 1,
+        ),
+      ),
+    ),
+  );
+
+  Widget _document(TerminalState state) => SessionDocument(
+    summary: _tab == _summaryView,
+    sessionId: widget.id,
+    items: _transcript ?? _screenItems,
+    markdown: _markdown ?? '',
+    truncated: _summaryTruncated,
+    files: _files?['changes'] as List? ?? [],
+    capabilities: state.capabilities,
+    loading: _loading,
+    error: _loadError == null ? null : uiErrorText(context, _loadError!),
+    onRetry: () => unawaited(_load(_tab)),
+    onDraft: (path, proceed) {
+      if (!mounted) return;
+      setState(() {
+        _message.text = reviewDraft(
+          _message.text,
+          path: path,
+          proceed: proceed,
+        );
+        _message.selection = TextSelection.collapsed(
+          offset: _message.text.length,
+        );
+        _tab = _chatView;
+      });
+      unawaited(_poll(followUp: true));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focus.requestFocus();
+      });
+    },
+  );
+}

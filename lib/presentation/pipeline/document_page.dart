@@ -1,0 +1,98 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+
+import '../../bloc/pipeline_cubit.dart';
+import '../../infrastructure/pipeline_api.dart';
+import '../../l10n/interface_language.dart';
+import '../code_view.dart';
+import '../widgets.dart';
+
+Future<void> openDocument(BuildContext context, String name, String file) =>
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => DocumentPage(
+          api: context.read<PipelineCubit>().api,
+          root: context.read<PipelineCubit>().state.root,
+          name: name,
+          file: file,
+        ),
+      ),
+    );
+
+/// A blueprint document (PRD.md, USER_FLOW.md…) read from the PC.
+class DocumentPage extends StatefulWidget {
+  const DocumentPage({
+    super.key,
+    required this.api,
+    required this.root,
+    required this.name,
+    required this.file,
+  });
+  final PipelineApi api;
+  final String root, name, file;
+
+  @override
+  State<DocumentPage> createState() => _DocumentPageState();
+}
+
+class _DocumentPageState extends State<DocumentPage> {
+  late Future<String> _text = _load();
+
+  Future<String> _load() =>
+      widget.api.document(widget.root, widget.name, widget.file);
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(widget.file),
+      actions: [
+        IconButton(
+          tooltip: context.uiText('Muat ulang', 'Reload'),
+          onPressed: () => setState(() => _text = _load()),
+          icon: const Icon(Icons.refresh),
+        ),
+      ],
+    ),
+    body: FutureBuilder<String>(
+      future: _text,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snap.hasError) {
+          return EmptyMessage(
+            uiErrorText(context, snap.error!),
+            icon: Icons.error_outline,
+          );
+        }
+        final text = snap.data ?? '';
+        if (text.trim().isEmpty) {
+          return EmptyMessage(
+            context.uiText('Dokumen kosong.', 'The document is empty.'),
+            icon: Icons.description_outlined,
+          );
+        }
+        return SelectionArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
+            children: [
+              MarkdownBody(
+                data: text,
+                softLineBreak: true,
+                builders: {'pre': MarkdownCodeBuilder()},
+                styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)),
+              ),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+}
+
+/// Opens [file] without waiting for it; for buttons.
+void readDocument(BuildContext context, String name, String file) =>
+    unawaited(openDocument(context, name, file));

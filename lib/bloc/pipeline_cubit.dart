@@ -1,0 +1,310 @@
+import 'dart:async';
+
+import 'package:bloc/bloc.dart';
+
+import '../infrastructure/pipeline_api.dart';
+import 'pipeline_state.dart';
+import 'terminal_cubit.dart';
+
+export 'pipeline_state.dart';
+
+/// Pipeline on the phone: reads what the PC reports and sends the owner's
+/// decisions. The PC enforces every gate; nothing here is queued or retried.
+class PipelineCubit extends Cubit<PipelineState> {
+  PipelineCubit(this._api, this._terminal, {int Function()? clock})
+    : _clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch),
+      super(PipelineState(demo: _api.demo)) {
+    _terminalWatch = _terminal.stream.listen(_onTerminal);
+    _eventWatch = _api.events.listen(_onEvent);
+    _onTerminal(_terminal.state);
+  }
+
+  final PipelineApi _api;
+  final TerminalCubit _terminal;
+  final int Function() _clock;
+  late final StreamSubscription<TerminalState> _terminalWatch;
+  late final StreamSubscription<Json> _eventWatch;
+  Timer? _listSoon, _openSoon;
+
+  /// Bumped when the workspace or blueprint changes: older replies are dropped.
+  int _listGeneration = 0, _openGeneration = 0;
+
+  PipelineApi get api => _api;
+
+  void _onTerminal(TerminalState t) {
+    final online = _api.demo || t.connected;
+    final wasOnline = state.online;
+    var root = state.root;
+    if (root.isEmpty || !t.workspaces.any((w) => w.path == root)) {
+      if (t.workspaces.isNotEmpty) root = t.workspaces.first.path;
+    }
+    if (_api.demo && root.isEmpty) root = 'demo';
+    final rootChanged = root != state.root;
+    emit(state.copy(online: online, capabilities: t.capabilities, root: root));
+    if (!online || !state.can(PipelineCaps.read)) return;
+    if (!wasOnline || rootChanged) {
+      unawaited(loadList());
+      if (state.openName.isNotEmpty && !rootChanged) {
+        unawaited(_subscribe(state.openName));
+        unawaited(refreshOpen());
+      }
+      unawaited(_checkUncertain());
+    }
+  }
+
+  void _onEvent(Json event) {
+    if (text(event, 'root').isNotEmpty && text(event, 'root') != state.root) {
+      return;
+    }
+    // Events only say "something changed": fetch, close together ones once.
+    _listSoon?.cancel();
+    _listSoon = Timer(const Duration(milliseconds: 300), () {
+      unawaited(loadList());
+    });
+    final name = text(event, 'name');
+    if (state.openName.isNotEmpty && (name.isEmpty || name == state.openName)) {
+      _openSoon?.cancel();
+      _openSoon = Timer(const Duration(milliseconds: 300), () {
+        unawaited(refreshOpen());
+      });
+    }
+  }
+
+  void selectRoot(String root) {
+    if (root == state.root) return;
+    final previous = state.openName;
+    if (previous.isNotEmpty) unawaited(_unsubscribe(previous));
+    _openGeneration++;
+    emit(
+      state.copy(
+        root: root,
+        blueprints: const [],
+        questions: const [],
+        openName: '',
+        snapshot: () => null,
+        spec: () => null,
+      ),
+    );
+    unawaited(loadList());
+  }
+
+  Future<void> loadList() async {
+    if (!state.online || state.root.isEmpty || !state.can(PipelineCaps.read)) {
+      return;
+    }
+    final generation = ++_listGeneration;
+    final root = state.root;
+    emit(state.copy(listLoading: true, listError: () => null));
+    try {
+      final list = await _api.list(root);
+      if (generation != _listGeneration || isClosed) return;
+      emit(
+        state.copy(
+          blueprints: list.blueprints,
+          questions: list.questions,
+          listLoading: false,
+          listSyncedMs: _clock(),
+        ),
+      );
+    } on Object catch (error) {
+      if (generation != _listGeneration || isClosed) return;
+      emit(state.copy(listLoading: false, listError: () => _message(error)));
+    }
+  }
+
+  Future<void> open(String name) async {
+    if (state.openName != name) {
+      if (state.openName.isNotEmpty) unawaited(_unsubscribe(state.openName));
+      _openGeneration++;
+      emit(
+        state.copy(
+          openName: name,
+          snapshot: () => null,
+          spec: () => null,
+          openError: () => null,
+          openSyncedMs: 0,
+        ),
+      );
+      unawaited(_subscribe(name));
+    }
+    await refreshOpen();
+  }
+
+  void leave(String name) {
+    if (state.openName != name) return;
+    unawaited(_unsubscribe(name));
+    _openGeneration++;
+    emit(state.copy(openName: '', snapshot: () => null, spec: () => null));
+  }
+
+  Future<void> refreshOpen() async {
+    final name = state.openName;
+    if (name.isEmpty || !state.online || !state.can(PipelineCaps.read)) return;
+    final generation = ++_openGeneration;
+    emit(state.copy(openLoading: true, openError: () => null));
+    try {
+      final opened = await _api.open(state.root, name);
+      if (generation != _openGeneration || isClosed) return;
+      _applyOpened(opened);
+    } on Object catch (error) {
+      if (generation != _openGeneration || isClosed) return;
+      emit(state.copy(openLoading: false, openError: () => _message(error)));
+    }
+  }
+
+  void _applyOpened(PipelineOpened opened) {
+    final current = state.snapshot;
+    final next = opened.snapshot;
+    // A reply older than what is on screen must not replace it.
+    final keep =
+        next != null &&
+        current != null &&
+        next.revision > 0 &&
+        next.revision < current.revision;
+    emit(
+      state.copy(
+        snapshot: keep || next == null ? null : () => next,
+        spec: opened.spec == null ? null : () => opened.spec,
+        openLoading: false,
+        openSyncedMs: _clock(),
+      ),
+    );
+  }
+
+  Future<void> _subscribe(String name) async {
+    if (!state.online || _api.demo) return;
+    try {
+      await _api.subscribe(state.root, name);
+    } on Object {
+      // Older PCs without push: the owner still refreshes by pulling.
+    }
+  }
+
+  Future<void> _unsubscribe(String name) async {
+    if (!state.online || _api.demo) return;
+    try {
+      await _api.unsubscribe(state.root, name);
+    } on Object {
+      // The PC drops subscriptions with the connection anyway.
+    }
+  }
+
+  /// One tap, one operation. Returns how it ended; an unknown result stays
+  /// listed until the PC confirms it by its operation id.
+  Future<ActionOutcome> act(
+    String capability,
+    PipelineAction action, {
+    required String label,
+  }) async {
+    if (!state.canAct(capability)) {
+      return const ActionOutcome(
+        OutcomeKind.failed,
+        message: 'PC terputus atau belum mendukung tindakan ini.',
+      );
+    }
+    if (state.busy.contains(action.key)) {
+      return const ActionOutcome(
+        OutcomeKind.failed,
+        message: 'Tindakan ini masih dikirim.',
+      );
+    }
+    final operationId = newOperationId();
+    final blueprint = text(action.params, 'name', state.openName);
+    emit(state.copy(busy: {...state.busy, action.key}));
+    try {
+      final outcome = await _api.act(
+        PipelineAction(action.type, {
+          'root': state.root,
+          if (state.snapshot != null && state.snapshot!.revision > 0)
+            'expected_revision': state.snapshot!.revision,
+          ...action.params,
+        }, key: action.key),
+        operationId,
+      );
+      if (isClosed) return outcome;
+      switch (outcome.kind) {
+        case OutcomeKind.done:
+          if (outcome.opened != null && blueprint == state.openName) {
+            _applyOpened(outcome.opened!);
+          } else {
+            unawaited(refreshOpen());
+          }
+          unawaited(loadList());
+        case OutcomeKind.unknown:
+          emit(
+            state.copy(
+              uncertain: [
+                ...state.uncertain,
+                UncertainAction(
+                  operationId: operationId,
+                  label: label,
+                  blueprint: blueprint,
+                  sentMs: _clock(),
+                ),
+              ],
+            ),
+          );
+        case OutcomeKind.failed:
+          // The PC may have changed meanwhile: show its current state.
+          unawaited(refreshOpen());
+      }
+      return outcome;
+    } finally {
+      if (!isClosed) {
+        emit(state.copy(busy: {...state.busy}..remove(action.key)));
+      }
+    }
+  }
+
+  /// Asks the PC what happened to each uncertain action.
+  Future<void> _checkUncertain() async {
+    for (final pending in [...state.uncertain]) {
+      if (!state.online) return;
+      try {
+        final outcome = await _api.status(pending.operationId);
+        if (isClosed || outcome.kind == OutcomeKind.unknown) continue;
+        emit(
+          state.copy(
+            uncertain: [
+              for (final u in state.uncertain)
+                if (u.operationId != pending.operationId) u,
+            ],
+            openError: outcome.kind == OutcomeKind.failed
+                ? () => '${pending.label}: ${outcome.message}'
+                : null,
+          ),
+        );
+        if (outcome.opened != null && pending.blueprint == state.openName) {
+          _applyOpened(outcome.opened!);
+        }
+      } on Object {
+        // Still unknown; checked again on the next reconnect.
+      }
+    }
+  }
+
+  /// The owner checked the session on the PC and closes the notice.
+  void dismissUncertain(String operationId) => emit(
+    state.copy(
+      uncertain: [
+        for (final u in state.uncertain)
+          if (u.operationId != operationId) u,
+      ],
+    ),
+  );
+
+  String _message(Object error) => switch (error) {
+    StateError(:final message) => message,
+    TimeoutException() => 'Waktu tunggu habis. Coba lagi.',
+    _ => error.toString(),
+  };
+
+  @override
+  Future<void> close() async {
+    _listSoon?.cancel();
+    _openSoon?.cancel();
+    await _terminalWatch.cancel();
+    await _eventWatch.cancel();
+    return super.close();
+  }
+}
