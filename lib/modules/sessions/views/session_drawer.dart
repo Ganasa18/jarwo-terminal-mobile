@@ -406,8 +406,13 @@ class SessionGroups extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Column(
         children: [
-          for (final list in groups.values.take(limit ?? groups.length))
-            group(list),
+          for (final (i, list)
+              in groups.values.take(limit ?? groups.length).indexed)
+            Appear(
+              key: ValueKey(list.first.projectName),
+              order: i,
+              child: group(list),
+            ),
         ],
       ),
     );

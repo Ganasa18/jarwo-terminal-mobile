@@ -6,6 +6,8 @@ import '../../modules/sessions/controllers/terminal_cubit.dart';
 import '../../l10n/interface_language.dart';
 import '../../theme/terminal_theme.dart';
 
+export 'motion.dart';
+
 class AgentBadge extends StatelessWidget {
   const AgentBadge({super.key, this.profile, required this.id, this.size = 24});
   final AgentProfile? profile;

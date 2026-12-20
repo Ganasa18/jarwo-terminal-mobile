@@ -210,17 +210,20 @@ class _BlueprintPageState extends State<BlueprintPage> {
                   ),
                 ),
               for (final (i, step) in steps.indexed)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                  child: Opacity(
-                    opacity: state.online || state.demo ? 1 : .7,
-                    child: _StepCard(
-                      number: i + 1,
-                      step: step,
-                      p: p,
-                      spec: spec,
-                      focus: step == focus,
-                      onOpen: () => _openStep(context, step, p, spec),
+                Appear(
+                  order: i,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                    child: Opacity(
+                      opacity: state.online || state.demo ? 1 : .7,
+                      child: _StepCard(
+                        number: i + 1,
+                        step: step,
+                        p: p,
+                        spec: spec,
+                        focus: step == focus,
+                        onOpen: () => _openStep(context, step, p, spec),
+                      ),
                     ),
                   ),
                 ),

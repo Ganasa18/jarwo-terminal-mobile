@@ -124,10 +124,14 @@ class _BlueprintListPageState extends State<BlueprintListPage> {
                       ),
                 icon: Icons.account_tree_outlined,
               ),
-            for (final b in rows)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: BlueprintTile(b),
+            for (final (i, b) in rows.indexed)
+              Appear(
+                key: ValueKey(b.name),
+                order: i,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: BlueprintTile(b),
+                ),
               ),
             if (state.listSyncedMs > 0)
               Padding(

@@ -12,6 +12,7 @@ import '../../../../domain/models.dart';
 import '../../../../l10n/interface_language.dart';
 import '../../../../theme/terminal_theme.dart';
 import '../../../../shared/widgets/code_view.dart';
+import '../../../../shared/widgets/motion.dart';
 
 /// Images the conversation shows. Those sent from this phone are kept as
 /// they were picked; any other is fetched from the PC, and asked for again
@@ -231,7 +232,7 @@ class _ChatViewState extends State<ChatView> {
             final position = blocks.length - 1 - (index - (busy ? 1 : 0));
             final block = blocks[position];
             final own = special?.call(block.first);
-            return Padding(
+            final item = Padding(
               padding: const EdgeInsets.only(bottom: 16),
               child:
                   own ??
@@ -254,6 +255,14 @@ class _ChatViewState extends State<ChatView> {
                     ),
                   },
             );
+            // Only the newest message enters with a tween; older ones are
+            // built as they scroll in and must not move.
+            return position == blocks.length - 1
+                ? Appear(
+                    key: ValueKey(identityHashCode(block.first)),
+                    child: item,
+                  )
+                : item;
           },
         ),
       ),

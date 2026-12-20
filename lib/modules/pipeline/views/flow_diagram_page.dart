@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../domain/flow_diagram.dart';
 import '../../../l10n/interface_language.dart';
+import '../../../shared/widgets/motion.dart';
 import '../controllers/pipeline_cubit.dart';
 
 /// One flow diagram of a blueprint, drawn from the shapes the PC keeps.
@@ -59,56 +60,61 @@ class _FlowDiagramPageState extends State<FlowDiagramPage> {
     ),
     body: FutureBuilder<FlowDiagram>(
       future: _load,
-      builder: (context, snap) {
-        if (snap.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        final diagram = snap.data;
-        if (diagram == null) {
-          return _Message(
-            context.uiText(
-              'Diagram tidak bisa dimuat: ${snap.error}',
-              'The diagram could not be loaded: ${snap.error}',
-            ),
-            onRetry: () => setState(() {
-              _fittedTo = null;
-              _load = _fetch();
-            }),
-          );
-        }
-        if (diagram.isEmpty) {
-          return _Message(
-            diagram.sequence.isNotEmpty
-                ? diagram.sequence
-                : context.uiText(
-                    'Diagram ini belum berisi bentuk.',
-                    'This diagram has no shapes yet.',
-                  ),
-          );
-        }
-        final bounds = diagram.bounds;
-        return LayoutBuilder(
-          builder: (context, box) {
-            _fit(box.biggest, bounds);
-            return InteractiveViewer(
-              transformationController: _transform,
-              constrained: false,
-              minScale: 0.1,
-              maxScale: 6,
-              boundaryMargin: const EdgeInsets.all(400),
-              child: CustomPaint(
-                size: bounds.size,
-                painter: FlowDiagramPainter(
-                  diagram,
-                  Theme.of(context).colorScheme,
-                ),
-              ),
-            );
-          },
-        );
-      },
+      // The loading spinner cross-fades into the drawing.
+      builder: (context, snap) => FadeSwitch(
+        child: Builder(
+          key: ValueKey(snap.connectionState),
+          builder: (context) => _body(context, snap),
+        ),
+      ),
     ),
   );
+
+  Widget _body(BuildContext context, AsyncSnapshot<FlowDiagram> snap) {
+    if (snap.connectionState != ConnectionState.done) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final diagram = snap.data;
+    if (diagram == null) {
+      return _Message(
+        context.uiText(
+          'Diagram tidak bisa dimuat: ${snap.error}',
+          'The diagram could not be loaded: ${snap.error}',
+        ),
+        onRetry: () => setState(() {
+          _fittedTo = null;
+          _load = _fetch();
+        }),
+      );
+    }
+    if (diagram.isEmpty) {
+      return _Message(
+        diagram.sequence.isNotEmpty
+            ? diagram.sequence
+            : context.uiText(
+                'Diagram ini belum berisi bentuk.',
+                'This diagram has no shapes yet.',
+              ),
+      );
+    }
+    final bounds = diagram.bounds;
+    return LayoutBuilder(
+      builder: (context, box) {
+        _fit(box.biggest, bounds);
+        return InteractiveViewer(
+          transformationController: _transform,
+          constrained: false,
+          minScale: 0.1,
+          maxScale: 6,
+          boundaryMargin: const EdgeInsets.all(400),
+          child: CustomPaint(
+            size: bounds.size,
+            painter: FlowDiagramPainter(diagram, Theme.of(context).colorScheme),
+          ),
+        );
+      },
+    );
+  }
 }
 
 class _Message extends StatelessWidget {
