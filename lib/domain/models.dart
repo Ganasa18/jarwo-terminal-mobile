@@ -101,8 +101,13 @@ class TerminalState {
     this.usage = const [],
     this.permissions = const [],
     this.answeringPermissions = const {},
+    this.syncedMs = 0,
   });
   final ConnectionPhase phase;
+
+  /// When the PC last sent its session list (0: not since the app started).
+  /// While offline, everything shown is as of this time.
+  final int syncedMs;
   final String pc, device, url;
   final String? error;
   final List<TerminalSession> sessions;
@@ -143,6 +148,37 @@ class TerminalState {
     return null;
   }
 
+  /// Older PCs kept a previous agent's default title after a handoff.
+  /// Only replace an exact placeholder from this session's history.
+  String sessionTitle(TerminalSession session) {
+    final title = session.title.trim();
+    final chain = session.chain;
+    if (chain.length < 2 || !title.endsWith(' baru')) return title;
+
+    String name(String id) {
+      final profile = agent(id)?.name.trim();
+      if (profile != null && profile.isNotEmpty) return profile;
+      // Session frames can arrive before the agent profiles.
+      final base = id.split('@').first;
+      return switch (base) {
+        'claude' => 'Claude Code',
+        'codex' => 'Codex',
+        'opencode' => 'OpenCode',
+        'pi' => 'Pi',
+        'gemini' => 'Gemini CLI',
+        'cursor' => 'Cursor Agent',
+        'pwsh' => 'PowerShell',
+        _ => base,
+      };
+    }
+
+    final inherited = chain
+        .take(chain.length - 1)
+        .any((id) => title == '${name(id)} baru');
+    if (!inherited || session.agent.isEmpty) return title;
+    return '${name(session.agent)} baru';
+  }
+
   TerminalState copy({
     ConnectionPhase? phase,
     String? pc,
@@ -157,6 +193,7 @@ class TerminalState {
     List<Json>? usage,
     List<AgentPermission>? permissions,
     Set<String>? answeringPermissions,
+    int? syncedMs,
   }) => TerminalState(
     phase: phase ?? this.phase,
     pc: pc ?? this.pc,
@@ -171,6 +208,7 @@ class TerminalState {
     usage: usage ?? this.usage,
     permissions: permissions ?? this.permissions,
     answeringPermissions: answeringPermissions ?? this.answeringPermissions,
+    syncedMs: syncedMs ?? this.syncedMs,
   );
 }
 

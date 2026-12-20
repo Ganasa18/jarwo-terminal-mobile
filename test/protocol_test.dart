@@ -6,7 +6,7 @@ import 'package:test/test.dart';
 import 'package:jarwo_terminal_mobile/domain/conpty.dart';
 import 'package:jarwo_terminal_mobile/domain/pairing.dart';
 import 'package:jarwo_terminal_mobile/domain/credentials.dart';
-import 'package:jarwo_terminal_mobile/bloc/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/modules/sessions/controllers/terminal_cubit.dart';
 
 class MemoryCredentials implements CredentialStore {
   SavedPc? saved;

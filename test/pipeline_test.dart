@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:jarwo_terminal_mobile/bloc/pipeline_cubit.dart';
-import 'package:jarwo_terminal_mobile/bloc/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/modules/pipeline/controllers/pipeline_cubit.dart';
+import 'package:jarwo_terminal_mobile/modules/sessions/controllers/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/domain/credentials.dart';
 import 'package:jarwo_terminal_mobile/domain/pipeline.dart';
 import 'package:jarwo_terminal_mobile/domain/pipeline_steps.dart';

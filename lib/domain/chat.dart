@@ -7,7 +7,13 @@ import 'models.dart';
 enum ChatKind { user, agent, tool }
 
 class ChatItem {
-  ChatItem(this.kind, this.text, {this.name = '', this.result = ''});
+  ChatItem(
+    this.kind,
+    this.text, {
+    this.name = '',
+    this.result = '',
+    this.pics = const [],
+  });
 
   final ChatKind kind;
   String text;
@@ -16,8 +22,9 @@ class ChatItem {
   final String name;
   String result;
 
-  /// Paths of images the phone attached to this user message.
-  List<String> get images => attachedImages(text);
+  /// Paths saved by the desktop, independent of the phone's upload markers.
+  final List<String> pics;
+  List<String> get images => {...pics, ...attachedImages(text)}.toList();
 
   /// The user's words without the attachment lines the phone added.
   String get words => text.replaceAll(_attachmentLine, '').trim();
@@ -39,25 +46,140 @@ List<String> attachedImages(String text) => [
 
 String attachmentText(String path) => '$attachmentPrefix"$path"';
 
+final _localPicture = RegExp(
+  r'^(?:[A-Za-z]:[\\/]|/(?!/))[^"\x00\r\n]+\.(?:png|jpe?g|gif|webp|bmp)$',
+  caseSensitive: false,
+);
+final _codexOpen = RegExp(r'^<image name=\[Image #\d+\] path="([^"\r\n]+)">$');
+final _codexPair = RegExp(
+  r'^<image name=\[Image #\d+\] path="([^"\r\n]+)">\s*</image>[ \t]*$',
+  multiLine: true,
+);
+
+List<String> _pictures(Json item) {
+  final pics = item['pics'];
+  return pics is List
+      ? pics.whereType<String>().where(_localPicture.hasMatch).toList()
+      : <String>[];
+}
+
+// Legacy Codex transcripts split a paste into user rows. The saved copies
+// can be on a tag, an empty image row, or the caption after all the pairs.
+int _splitPictures(List<Json> rows, int start, List<ChatItem> items) {
+  String? userText(int i) => i < rows.length && rows[i]['k'] == 'user'
+      ? stripTerminalReplies(text(rows[i], 'text')).trim()
+      : null;
+
+  var pairs = 0;
+  final pictures = <String>[];
+  var hasSaved = false;
+  var next = start;
+  while (next < rows.length) {
+    final path = _codexOpen.firstMatch(userText(next) ?? '')?[1];
+    if (path == null || !_localPicture.hasMatch(path)) break;
+    var close = next + 1;
+    if (userText(close) == '') close++;
+    if (userText(close) != '</image>') break;
+    pairs++;
+    final saved = <String>[];
+    while (next <= close) {
+      saved.addAll(_pictures(rows[next++]));
+    }
+    if (saved.isEmpty) {
+      pictures.add(path);
+    } else {
+      // Some hosts put all copies together on the final closing tag.
+      if (!hasSaved && saved.length == pairs) pictures.clear();
+      pictures.addAll(saved);
+      hasSaved = true;
+    }
+  }
+  if (pairs == 0) return start;
+  // Leave a caption with its own pictures intact for the normal parser.
+  final onCaption =
+      !hasSaved &&
+      userText(next) != null &&
+      _pictures(rows[next]).length >= pairs;
+  if (!onCaption) {
+    items.add(ChatItem(ChatKind.user, '', pics: pictures));
+  }
+  return next;
+}
+
 /// Markers a CLI writes into its transcript for its own use.
 final _cliMarker = RegExp(
   r'^<(turn_aborted|local-command-stdout|command-name)>',
 );
 
-List<ChatItem> transcriptItems(Json frame) => [
-  for (final item in objects(frame['items']))
-    if (!_cliMarker.hasMatch(text(item, 'text')))
-      switch (text(item, 'k')) {
-        'user' => ChatItem(ChatKind.user, text(item, 'text')),
-        'tool' => ChatItem(
+// Buddy can forward Codex's collaboration events as agent turns.
+final _collaborationEnvelope = RegExp(
+  r'^Message Type: [A-Z_]+[ \t]*\r?\n'
+  r'Task name: /\S+[ \t]*\r?\n'
+  r'Sender: /\S+[ \t]*\r?\nPayload:',
+);
+
+// The CLI may echo xterm's device and color replies without their ESC bytes.
+final _terminalReply = RegExp(
+  r'\x1b?\[\?1;2c|'
+  r'\x1b?\](?:10|11);rgb:[0-9a-f]{1,4}(?:/[0-9a-f]{1,4}){2}(?:\x1b?\\|\x07)',
+  caseSensitive: false,
+);
+
+String stripTerminalReplies(String value) =>
+    value.replaceAll(_terminalReply, '');
+
+List<ChatItem> transcriptItems(Json frame) {
+  final items = <ChatItem>[];
+  final rows = objects(frame['items']);
+  for (var i = 0; i < rows.length; i++) {
+    final item = rows[i];
+    final raw = text(item, 'text');
+    if (_cliMarker.hasMatch(raw)) continue;
+    final kind = text(item, 'k');
+    // Older desktops can cache a Codex approval review as the main thread.
+    // Reject the entire review, including copies of the owner's earlier input.
+    if (kind == 'user' &&
+        raw.trimRight().endsWith('</guardian_context_omission>')) {
+      return const [];
+    }
+    if (kind == 'tool') {
+      items.add(
+        ChatItem(
           ChatKind.tool,
-          text(item, 'text'),
+          raw,
           name: text(item, 'name'),
           result: text(item, 'result'),
         ),
-        _ => ChatItem(ChatKind.agent, text(item, 'text')),
-      },
-];
+      );
+      continue;
+    }
+    var body = stripTerminalReplies(raw);
+    if (kind == 'user') {
+      final pics = _pictures(item);
+      if (body.contains('<image ')) {
+        final next = _splitPictures(rows, i, items);
+        if (next > i) {
+          i = next - 1;
+          continue;
+        }
+        var index = 0;
+        body = body.replaceAllMapped(_codexPair, (match) {
+          final path = match[1]!;
+          if (!_localPicture.hasMatch(path)) return match[0]!;
+          if (index++ >= pics.length) pics.add(path);
+          return '';
+        }).trim();
+      }
+      if (body.trim().isNotEmpty || pics.isNotEmpty) {
+        items.add(ChatItem(ChatKind.user, body, pics: pics));
+      }
+    } else if (body.trim().isNotEmpty &&
+        !_collaborationEnvelope.hasMatch(body.trimLeft())) {
+      items.add(ChatItem(ChatKind.agent, body));
+    }
+  }
+  return items;
+}
 
 /// What a tool step does, in one line: verb, target and its kind of icon.
 class ToolSummary {

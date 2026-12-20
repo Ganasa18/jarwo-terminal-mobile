@@ -167,7 +167,7 @@ Protokol sekarang belum mencakup semua yang ada di mockup. Tambahkan di
 
 - 2026-10-26: Terminal memakai keyboard langsung tanpa composer; `/model` dikirim sebagai urutan tombol lewat capability Buddy `keys`. Source diformat, build tidak dijalankan atas arahan owner.
 
-- 2026-10-25 — Implementasi awal mobile ditulis di `D:\Dev\Orange Pi\jarwo-terminal-mobile` memakai base platform template owner. Progres rinci dan hambatan pengujian: `../../PROGRESS.md`. Dependency penuh, analyzer, tes, APK dan perangkat nyata belum tervalidasi; ekstensi protokol PC belum dibuat. Owner mengizinkan pemasangan APK debug ke perangkat ADB setelah build berhasil. Catatan ini berada pada salinan lokal brief; dokumen sumber di `P:` belum tersinkron.
+- 2026-10-25 — Implementasi awal mobile ditulis di `<repo mobile>` memakai base platform template owner. Progres rinci dan hambatan pengujian: `../../PROGRESS.md`. Dependency penuh, analyzer, tes, APK dan perangkat nyata belum tervalidasi; ekstensi protokol PC belum dibuat. Owner mengizinkan pemasangan APK debug ke perangkat ADB setelah build berhasil. Catatan ini berada pada salinan lokal brief; dokumen sumber di `P:` belum tersinkron.
 
 - 2026-10-25 — brief dibuat; sisi PC (server, pairing, serve) selesai di
   source, belum divalidasi di Windows. App belum dimulai.

@@ -1,7 +1,7 @@
 # Jarwo Terminal Mobile
 
 App Flutter untuk sesi CLI Jarwo Terminal di PC Windows melalui Tailscale.
-Base Android/iOS berasal dari template owner `D:\Dev\flutter\my_template`.
+Base Android/iOS berasal dari template owner `<template Flutter owner>`.
 
 **Status terbaru dan bukti verifikasi ada di PROGRESS.md.**
 Lihat [PROGRESS.md](PROGRESS.md) untuk hasil pemeriksaan dan pekerjaan tersisa.
@@ -40,12 +40,15 @@ reconnect. URL `ws://` hanya diizinkan untuk fixture loopback.
 
 ## Struktur
 
-- `lib/domain`: model wire, validasi pairing, interface credential.
-- `lib/infrastructure`: implementasi secure storage.
-- `lib/bloc`: kepemilikan koneksi, protokol dan status app.
-- `lib/presentation`: layar, sheet dan komponen.
-- `lib/theme`: tema solid dark/light berdasarkan mockup.
-- `test`, `tool`: tes protokol dan pemeriksaan alternatif untuk host terbatas.
+| Lokasi | Isi |
+| --- | --- |
+| `lib/routes/app_routes.dart` | Definisi rute layar penuh dan parameter rute bertipe |
+| `lib/modules/<fitur>/controllers/` | Cubit dan state koneksi, sesi, atau Pipeline |
+| `lib/modules/<fitur>/views/` | Layar dan widget per fitur: shell 4 tab (Chat, Tugas, Aktivitas, Lainnya) dan laci sesi di `home`, serta Sesi, Pairing, Pipeline, dan Usage |
+| `lib/shared/widgets/` | Komponen yang dipakai lintas fitur |
+| `lib/domain/` dan `lib/infrastructure/` | Model protokol, validasi, penyimpanan, dan akses ke PC |
+| `lib/theme/` dan `lib/l10n/` | Tema dan bahasa antarmuka |
+| `test/` dan `tool/` | Tes Flutter dan pemeriksaan protokol |
 
 Usage, Ringkasan, File dan handoff aktif sesuai capabilities PC. Fitur monitoring
 baru memerlukan pembaruan mobile dan Buddy; lihat

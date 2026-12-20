@@ -1,9 +1,47 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jarwo_terminal_mobile/domain/chat.dart';
-import 'package:jarwo_terminal_mobile/presentation/chat_view.dart';
+import 'package:jarwo_terminal_mobile/modules/sessions/views/widgets/chat_view.dart';
 
 void main() {
+  testWidgets('transcript shows activity in order and keeps tool drill-down', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ChatView(
+            items: [
+              ChatItem(
+                ChatKind.tool,
+                '{"file_path":"lib/a.dart"}',
+                name: 'Read',
+              ),
+              ChatItem(
+                ChatKind.tool,
+                '{"command":"flutter test"}',
+                name: 'Bash',
+              ),
+            ],
+            images: ChatImages((_) async => null),
+            busy: false,
+            status: '',
+            elapsed: '',
+            empty: '',
+          ),
+        ),
+      ),
+    );
+    final read = find.text('Membaca lib/a.dart');
+    final run = find.text('Menjalankan flutter test');
+    expect(find.text('Aktivitas'), findsOneWidget);
+    expect(tester.getTopLeft(read).dy, lessThan(tester.getTopLeft(run).dy));
+    await tester.tap(run);
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.textContaining('lib/a.dart', findRichText: true), findsWidgets);
+  });
+
   testWidgets('chat follows a new reply in a transcript of the same size', (
     tester,
   ) async {

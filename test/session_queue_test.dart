@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jarwo_terminal_mobile/app.dart';
-import 'package:jarwo_terminal_mobile/bloc/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/modules/sessions/controllers/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/domain/credentials.dart';
-import 'package:jarwo_terminal_mobile/presentation/chat_view.dart';
-import 'package:jarwo_terminal_mobile/presentation/home_page.dart';
-import 'package:jarwo_terminal_mobile/presentation/session_page.dart';
+import 'package:jarwo_terminal_mobile/modules/sessions/views/widgets/chat_view.dart';
+import 'package:jarwo_terminal_mobile/infrastructure/pipeline_api.dart';
+import 'package:jarwo_terminal_mobile/modules/home/views/shell_page.dart';
+import 'package:jarwo_terminal_mobile/modules/pipeline/controllers/pipeline_cubit.dart';
+import 'package:jarwo_terminal_mobile/modules/sessions/views/session_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _NoCredentials implements CredentialStore {
@@ -54,6 +56,53 @@ class _Pc extends TerminalCubit {
   );
 
   void chunk(String data) => _chunks.add(TerminalChunk(id, data));
+
+  void legacyHandoff() => emit(
+    state.copy(
+      agents: [
+        AgentProfile.fromJson({'id': 'claude', 'name': 'Claude Code'}),
+      ],
+      sessions: [
+        TerminalSession.fromJson({
+          'id': id,
+          'title': 'Codex baru',
+          'agent': 'claude',
+          'chain': ['codex', 'claude'],
+          'workspace': 'jarwo-terminal',
+          'alive': true,
+          'state': 'busy',
+        }),
+      ],
+    ),
+  );
+
+  void grouped() => emit(
+    state.copy(
+      sessions: [
+        for (final entry in [
+          'session-100001',
+          'session-100002',
+          'session-100003',
+        ])
+          TerminalSession.fromJson({
+            'id': entry,
+            'workspace': 'ros-learning',
+            'agent': 'codex',
+            'title': entry.endsWith('3') ? 'Periksa node' : 'Codex baru',
+            'alive': true,
+            'state': 'idle',
+            'detail': 'menunggu input',
+          }),
+      ],
+    ),
+  );
+
+  void disconnect() => emit(
+    state.copy(
+      phase: ConnectionPhase.reconnecting,
+      syncedMs: DateTime.now().millisecondsSinceEpoch,
+    ),
+  );
 
   @override
   Stream<TerminalChunk> get output => _chunks.stream;
@@ -106,6 +155,31 @@ Future<void> _open(WidgetTester tester, _Pc pc) async {
   expect(find.text('Antre pesan ke codex…'), findsOneWidget);
 }
 
+/// The whole shell around [pc], as the app shows it.
+Future<void> _shell(WidgetTester tester, _Pc pc) async {
+  final pipeline = PipelineCubit(RemotePipelineApi(pc), pc);
+  addTearDown(pc.close);
+  addTearDown(pipeline.close);
+  await tester.pumpWidget(
+    MultiBlocProvider(
+      providers: [
+        BlocProvider<TerminalCubit>.value(value: pc),
+        BlocProvider.value(value: pipeline),
+      ],
+      child: MaterialApp(home: ShellPage(onToggleTheme: () {})),
+    ),
+  );
+  await tester.pump();
+}
+
+Finder _inDrawer(String text) =>
+    find.descendant(of: find.byType(Drawer), matching: find.text(text));
+
+Future<void> _openDrawer(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Daftar sesi'));
+  await tester.pumpAndSettle();
+}
+
 Future<void> _send(WidgetTester tester, _Pc pc, String message) async {
   await tester.enterText(find.byType(TextField), message);
   await tester.pump();
@@ -128,67 +202,118 @@ Json _agent(String message) => {'k': 'agent', 'text': message};
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('finished Codex reply appears in Selesai with the session open', (
+  testWidgets('handoff header follows the active agent on older hosts', (
     tester,
   ) async {
-    final pc = _Pc('finished-reply', workspace: 'Jarwo Mobile');
-    addTearDown(pc.close);
-    await tester.pumpWidget(
-      BlocProvider<TerminalCubit>.value(
-        value: pc,
-        child: MaterialApp(home: HomePage(onToggleTheme: () {})),
-      ),
-    );
-    await tester.tap(find.text('Jarwo Mobile'));
+    final pc = _Pc('handoff')..legacyHandoff();
+    await _shell(tester, pc);
+    await _openDrawer(tester);
+    await tester.tap(_inDrawer('jarwo-terminal'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
-    pc.chunk('\r\n• Jawaban akhir.\r\n─ Worked for 5s • 14:03 ─');
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 150));
-    pc.status('idle');
-    await tester.pump();
-    expect(find.text('Kirim pesan ke codex…'), findsOneWidget);
-    await tester.pageBack();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Selesai'));
-    await tester.pump();
-    expect(
-      find.descendant(
-        of: find.byType(HomePage),
-        matching: find.text('Jarwo Mobile'),
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('● Selesai menjawab'), findsOneWidget);
-    pc.status('busy');
-    await tester.pump();
-    expect(find.text('● Selesai menjawab'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 550));
+    expect(find.text('Codex baru'), findsNothing);
+    expect(find.text('Claude Code baru'), findsOneWidget);
+    expect(find.text('Antre pesan ke Claude Code…'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('home and chat use the project as the session title', (
+  test('historical placeholders follow multiple hops, custom names stay', () {
+    final state = TerminalState(
+      agents: [
+        AgentProfile.fromJson({'id': 'local', 'name': 'Local Agent'}),
+      ],
+    );
+    String displayed(String title, List<String> chain) => state.sessionTitle(
+      TerminalSession.fromJson({
+        'title': title,
+        'agent': chain.last,
+        'chain': chain,
+      }),
+    );
+    const chain = ['codex@22', 'claude', 'local'];
+    expect(displayed('Codex baru', chain), 'Local Agent baru');
+    expect(displayed('Claude Code baru', ['claude', 'codex']), 'Codex baru');
+    expect(displayed('Codex baru', ['claude']), 'Codex baru');
+    expect(displayed('Desain baru', chain), 'Desain baru');
+    expect(displayed('Uji Codex baru', chain), 'Uji Codex baru');
+  });
+
+  testWidgets('terminal queries are never sent as chat input', (tester) async {
+    final pc = _Pc('terminal-query-session');
+    await _open(tester, pc);
+
+    pc.chunk('\x1b[c\x1b[6n\x1b]10;?\x07\x1b]11;?\x07');
+    await tester.pump(const Duration(milliseconds: 150));
+
+    expect(pc.inputs, isEmpty);
+    await _send(tester, pc, 'Lanjut');
+    expect(pc.inputs, ['\x1b[200~Lanjut\x1b[201~', '\r']);
+  });
+
+  testWidgets('the session drawer lists asking sessions and searches', (
+    tester,
+  ) async {
+    final pc = _Pc('grouped-session', workspace: 'Jarwo Mobile');
+    pc.status('ask');
+    await _shell(tester, pc);
+    await _openDrawer(tester);
+    expect(find.text('Butuh jawaban'), findsOneWidget);
+    expect(_inDrawer('Jarwo Mobile'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'tidak ada');
+    await tester.pump();
+    expect(_inDrawer('Jarwo Mobile'), findsNothing);
+    expect(find.text('Tidak ada sesi yang cocok.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Jarwo');
+    await tester.pump();
+    expect(_inDrawer('Jarwo Mobile'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+    'finished Codex reply appears in Terakhir with the session open',
+    (tester) async {
+      final pc = _Pc('finished-reply', workspace: 'Jarwo Mobile');
+      await _shell(tester, pc);
+      await _openDrawer(tester);
+      await tester.tap(_inDrawer('Jarwo Mobile'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 550));
+      pc.chunk('\r\n• Jawaban akhir.\r\n─ Worked for 5s • 14:03 ─');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      pc.status('idle');
+      await tester.pump();
+      expect(find.text('Kirim pesan ke codex…'), findsOneWidget);
+      await _openDrawer(tester);
+      expect(find.text('Terakhir'), findsOneWidget);
+      expect(find.text('codex · Selesai menjawab'), findsOneWidget);
+      pc.status('busy');
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Terakhir'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets('drawer and chat show the project alongside the session', (
     tester,
   ) async {
     for (final (workspace, cwd, title) in [
-      ('Jarwo Mobile', r'D:\Dev\repo\lib', 'Jarwo Mobile'),
+      ('Jarwo Mobile', r'C:\work\repo\lib', 'Jarwo Mobile'),
       ('', 'D:\\Dev\\mobile-tools\\', 'mobile-tools'),
       ('', '', 'Codex baru'),
     ]) {
       final pc = _Pc('project-title-$title', workspace: workspace, cwd: cwd);
       pc.status('idle');
-      addTearDown(pc.close);
-      await tester.pumpWidget(
-        BlocProvider<TerminalCubit>.value(
-          value: pc,
-          child: MaterialApp(home: HomePage(onToggleTheme: () {})),
-        ),
-      );
+      await _shell(tester, pc);
+      await _openDrawer(tester);
+      expect(_inDrawer(title), findsOneWidget);
+      await tester.tap(_inDrawer(title));
       await tester.pump();
-      expect(find.text(title), findsOneWidget);
-      await tester.tap(find.text(title));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump(const Duration(milliseconds: 550));
+      expect(find.byType(SessionPage), findsOneWidget);
+      expect(find.text('Codex baru'), findsOneWidget);
+      expect(find.text('Tersambung'), findsOneWidget);
       expect(
         find.descendant(of: find.byType(AppBar), matching: find.text(title)),
         findsOneWidget,
@@ -196,6 +321,149 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });
+
+  testWidgets(
+    'compact chat header opens the menu and terminal without sending input',
+    (tester) async {
+      tester.view
+        ..physicalSize = const Size(360, 800)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final pc = _Pc(
+        'header',
+        workspace: 'Sebuah nama proyek yang sangat panjang',
+      );
+      SharedPreferences.setMockInitialValues({
+        'jarwo_terminal.active_session': pc.id,
+      });
+      await _shell(tester, pc);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 550));
+      await tester.tap(find.text('Codex baru'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Hentikan sesi'), findsOneWidget);
+      await tester.tap(find.text('Percakapan'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.enterText(find.byType(TextField), 'Draft lokal');
+      await tester.tap(find.byTooltip('Buka terminal'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(NavigationBar), findsNothing);
+      await tester.tap(find.byType(BackButton));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.text('Draft lokal'), findsOneWidget);
+      pc.status('ask');
+      await tester.pump();
+      expect(find.text('Butuh jawaban'), findsOneWidget);
+      pc.disconnect();
+      await tester.pump();
+      expect(find.text('Offline'), findsOneWidget);
+      expect(pc.inputs, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets('project groups preserve distinct sessions and search by ID', (
+    tester,
+  ) async {
+    final pc = _Pc('session-100002')..grouped();
+    await _shell(tester, pc);
+    expect(find.text('ros-learning'), findsOneWidget);
+    await _openDrawer(tester);
+    expect(_inDrawer('ros-learning'), findsOneWidget);
+    expect(_inDrawer('3 sesi'), findsOneWidget);
+    expect(_inDrawer('Periksa node'), findsNothing);
+    await tester.tap(_inDrawer('ros-learning'));
+    await tester.pumpAndSettle();
+    expect(_inDrawer('#100001 · Codex baru'), findsOneWidget);
+    expect(_inDrawer('#100002 · Codex baru'), findsOneWidget);
+    expect(_inDrawer('Periksa node'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '100002');
+    await tester.pumpAndSettle();
+    await tester.tap(_inDrawer('ros-learning'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 550));
+    expect(
+      tester.widget<SessionPage>(find.byType(SessionPage)).id,
+      'session-100002',
+    );
+    expect(find.byType(NavigationBar), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('swipe and system Back return to Activity without losing draft', (
+    tester,
+  ) async {
+    final pc = _Pc('activity-session', workspace: 'Workspace A')..status('ask');
+    await _shell(tester, pc);
+    await tester.tap(find.text('Aktivitas'));
+    await tester.pumpAndSettle();
+    Future<void> open() async {
+      await tester.tap(find.text('Workspace A'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byType(NavigationBar), findsNothing);
+    }
+
+    await open();
+    await tester.enterText(find.byType(TextField), 'Draf tersimpan');
+    await tester.dragFrom(const Offset(3, 340), const Offset(650, 0));
+    await tester.pumpAndSettle();
+    expect(find.byType(SessionPage), findsNothing);
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      activityTab,
+    );
+    await open();
+    expect(find.text('Draf tersimpan'), findsOneWidget);
+    await tester.tap(find.byTooltip('Buka terminal'));
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.byType(ChatView), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      activityTab,
+    );
+    expect(pc.inputs, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+    'a review log never confirms a prompt or exposes internal output',
+    (tester) async {
+      const message = 'Uji lampiran';
+      final pc = _Pc('review-log')..items = [_user('awal')];
+      await _open(tester, pc);
+      await _send(tester, pc, message);
+      pc.items = [
+        _user(message),
+        _user(
+          '<guardian_context_omission>internal</guardian_context_omission>',
+        ),
+        _agent('internal decision'),
+      ];
+      pc.version++;
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump();
+      expect(find.text('internal decision'), findsNothing);
+      expect(find.text('Belum terkonfirmasi'), findsOneWidget);
+      await tester.tap(find.byTooltip('Sembunyikan status di HP'));
+      await tester.pump();
+      expect(find.text('Belum terkonfirmasi'), findsNothing);
+      expect(pc.inputs, ['\x1b[200~$message\x1b[201~', '\r']);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets('idle after the final output updates the composer and polls', (
     tester,

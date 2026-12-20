@@ -38,6 +38,9 @@ abstract final class JarwoColors {
 
   /// The "Working…" indicator, like Claude Code's.
   static const working = Color(0xffd97757);
+
+  /// QA runs and their failures.
+  static const qa = Color(0xffd98ca0);
   static Color status(String value) => switch (value) {
     'busy' => busy,
     'ask' => ask,

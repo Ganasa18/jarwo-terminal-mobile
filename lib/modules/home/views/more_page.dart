@@ -1,0 +1,178 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../sessions/controllers/terminal_cubit.dart';
+import '../../sessions/views/widgets/handoff_sheet.dart';
+import '../../../l10n/interface_language.dart';
+import '../../../routes/app_routes.dart';
+import 'pc_details_sheet.dart';
+import 'shell_header.dart';
+import 'shell_page.dart';
+
+/// Tools that stay out of daily chat: Pipeline, usage, handoff, the paired
+/// PC and preferences.
+class MorePage extends StatelessWidget {
+  const MorePage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = ShellPage.of(context);
+    final state = context.watch<TerminalCubit>().state;
+    final client = context.read<TerminalCubit>();
+    final active = state.session(scope.active);
+    final unpaired = state.phase == ConnectionPhase.unpaired;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    void push(Route<void> route) =>
+        unawaited(Navigator.of(context).push<void>(route));
+
+    return Scaffold(
+      appBar: shellAppBar(context, title: context.uiText('Lainnya', 'More')),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [
+          _Header(context.uiText('Workspace', 'Workspace')),
+          _Item(
+            icon: Icons.account_tree_outlined,
+            title: context.uiText(
+              'Blueprint dan pipeline',
+              'Blueprints and pipeline',
+            ),
+            onTap: () => push(AppRoutes.blueprints()),
+          ),
+          if (state.capabilities.contains('files'))
+            _Item(
+              icon: Icons.difference_outlined,
+              title: context.uiText('File berubah', 'Changed files'),
+              value: active == null
+                  ? context.uiText('Buka sesi dulu', 'Open a session first')
+                  : active.projectName,
+              onTap: active == null
+                  ? null
+                  : () => push(AppRoutes.changes(active.id)),
+            ),
+          _Header(context.uiText('Agen', 'Agents')),
+          _Item(
+            icon: Icons.bar_chart,
+            title: context.uiText('Pemakaian dan batas', 'Usage and limits'),
+            onTap: unpaired ? null : () => push(AppRoutes.usage(client)),
+          ),
+          _Item(
+            icon: Icons.swap_horiz,
+            title: context.uiText('Pindah agen', 'Session handoff'),
+            value: active == null
+                ? context.uiText('Buka sesi dulu', 'Open a session first')
+                : active.projectName,
+            onTap: active == null || !state.connected
+                ? null
+                : () => unawaited(showHandoff(context, active)),
+          ),
+          _Header(context.uiText('Perangkat', 'Device')),
+          _Item(
+            icon: Icons.desktop_windows_outlined,
+            title: unpaired
+                ? context.uiText('Pasangkan PC', 'Pair your PC')
+                : state.pc.isEmpty
+                ? context.uiText('PC yang dipasangkan', 'Paired desktop')
+                : state.pc,
+            value: connectionText(context, state),
+            onTap: unpaired
+                ? () => unawaited(
+                    Navigator.of(
+                      context,
+                      rootNavigator: true,
+                    ).push<void>(AppRoutes.pairing()),
+                  )
+                : () => showPcDetails(context),
+          ),
+          if (scope.languageButton != null)
+            ListTile(
+              contentPadding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+              minTileHeight: 56,
+              leading: const Icon(Icons.translate),
+              title: Text(context.uiText('Bahasa', 'Language')),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    context.uiText('Bahasa Indonesia', 'English'),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  scope.languageButton!,
+                ],
+              ),
+            ),
+          _Item(
+            icon: dark ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
+            title: context.uiText('Tampilan', 'Appearance'),
+            value: dark
+                ? context.uiText('Gelap', 'Dark')
+                : context.uiText('Terang', 'Light'),
+            onTap: scope.onToggleTheme,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
+    child: Text(
+      text,
+      style: TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    ),
+  );
+}
+
+class _Item extends StatelessWidget {
+  const _Item({
+    required this.icon,
+    required this.title,
+    this.value = '',
+    this.onTap,
+  });
+  final IconData icon;
+  final String title, value;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    return ListTile(
+      minTileHeight: 56,
+      enabled: onTap != null,
+      leading: Icon(icon),
+      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (value.isNotEmpty)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 140),
+              child: Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: muted),
+              ),
+            ),
+          Icon(Icons.chevron_right, color: muted),
+        ],
+      ),
+      onTap: onTap,
+    );
+  }
+}

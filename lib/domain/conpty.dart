@@ -52,3 +52,21 @@ int? conptyRows(String data) {
   }
   return rows == 0 ? null : min(rows, 200);
 }
+
+/// [data] typed with Ctrl and/or Alt held: Ctrl turns a letter or one of
+/// `@[\]^_ ?` into its control byte, Alt prefixes Esc. Anything Ctrl cannot
+/// change (arrows, several characters) is sent unchanged apart from Alt.
+String withModifiers(String data, {bool ctrl = false, bool alt = false}) {
+  var out = data;
+  if (ctrl && data.length == 1) {
+    final c = data.toUpperCase().codeUnitAt(0);
+    if (c >= 0x40 && c <= 0x5f) {
+      out = String.fromCharCode(c - 0x40);
+    } else if (c == 0x20) {
+      out = '\x00';
+    } else if (c == 0x3f) {
+      out = '\x7f';
+    }
+  }
+  return alt ? '\x1b$out' : out;
+}

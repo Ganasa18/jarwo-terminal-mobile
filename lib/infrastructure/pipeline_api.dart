@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
-import '../bloc/terminal_cubit.dart';
+import '../modules/sessions/controllers/terminal_cubit.dart';
 import '../domain/pipeline.dart';
 
 /// Capabilities the PC advertises for Pipeline (proposed protocol; see

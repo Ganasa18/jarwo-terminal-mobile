@@ -235,6 +235,21 @@ class DemoPipelineApi implements PipelineApi {
             session: 'demo-w2',
           ),
           _card('BIL-11', 'Validasi nomor NPWP di form tagihan', 'review'),
+          {
+            ..._card(
+              'BIL-16',
+              'Keyboard tidak menutupi kolom bayar',
+              'qa',
+              session: 'demo-w3',
+              notes: [
+                'Lingkungan Android siap.',
+                'QA: tombol Bayar tertutup keyboard di layar 360 × 800.',
+              ],
+            ),
+            'tester': 'demo-qa',
+            'qa_fails': 1,
+            'qa_why': 'Perubahan tata letak form perlu dicek di VM.',
+          },
           _card(
             'BIL-17',
             'Rekonsiliasi invoice ganda',

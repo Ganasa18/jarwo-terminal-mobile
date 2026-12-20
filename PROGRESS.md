@@ -22,7 +22,7 @@ Uji nyata pertama: Codex memanggil `tampilkan_desain` dan Buddy merender
 ## 2026-11-01: sync menimpa kerja Buddy di D:, disiapkan pemulihan
 
 - `sync-windows.ps1` (sekitar 20:40) menyalin P: (versi 31 Okt 18:50) ke
-  `D:\Dev\OrangePi`. Akibatnya kerja Codex (`remote_permissions.rs`,
+  `<salinan lokal Buddy>`. Akibatnya kerja Codex (`remote_permissions.rs`,
   `remote_review.rs`, perubahan `remote.rs`/`sessions.rs`/`agent_hooks`) dan
   fitur `tampilkan_desain` hilang dari D:. P: juga tidak pernah memilikinya.
 - Sumber pemulihan: paket Codex di `.checks/buddy-monitoring` (basisnya cocok
@@ -71,7 +71,7 @@ Implementasi rancangan di atas (pratinjau `design-review.png` disetujui owner).
   composer; owner tetap menekan kirim. **Minta revisi** membuka sheet, lalu
   pesan revisi dikirim lewat jalur kirim biasa. `ChatView` mendapat hook
   `special`. Tes `test/design_test.dart`.
-- **Catatan:** perubahan Buddy/hook ada di salinan `D:\Dev\OrangePi`; P:
+- **Catatan:** perubahan Buddy/hook ada di salinan `<salinan lokal Buddy>`; P:
   (Orange Pi) offline. Gabungkan ke P: sebelum menjalankan
   `sync-windows.ps1`, karena skrip itu bisa menimpa D:.
 
@@ -139,7 +139,7 @@ perubahan tema, font, navigasi utama, pairing, sesi baru, atau layout composer.
   Pembacaan file dibatasi folder sesi dan 256 KiB, Git punya batas waktu.
 - Minta ubah/Oke, lanjut mengisi composer existing, mempertahankan draft dan
   menunggu tombol Kirim. Screenshot yang gagal dimuat dapat dicoba lagi.
-- Source Buddy diperbarui di `D:\Dev\OrangePi\apps\jarwo-buddy`; backup file
+- Source Buddy diperbarui di `<salinan lokal Buddy>`; backup file
   PC sebelum perubahan ada di `.checks/buddy-monitoring/backup`. Kontrak dan
   batas integrasi: `docs/REMOTE_MONITORING_PROTOCOL.md`.
 
@@ -173,9 +173,9 @@ tidak ditambah.
 
 ## 2026-10-25
 
-Lokasi pengerjaan: `D:\Dev\Orange Pi\jarwo-terminal-mobile`.
-Base platform disalin dari `D:\Dev\flutter\my_template`.
-Dokumen sumber: `P:\Projects\ProtoCoGent\docs\buddy`.
+Lokasi pengerjaan: `<repo mobile>`.
+Base platform disalin dari `<template Flutter owner>`.
+Dokumen sumber: `<dokumen Buddy di Orange Pi>`.
 
 **Status: implementasi awal sudah ditulis, belum tervalidasi sebagai app yang berjalan. Belum selesai dan belum dipasang ke HP.**
 
@@ -198,7 +198,7 @@ Dokumen sumber: `P:\Projects\ProtoCoGent\docs\buddy`.
 
 - Formatter Dart berhasil dijalankan pada 14 file dengan exit code 0 sebelum refactor terakhir. Ada peringatan resolusi `flutter_lints` karena dependency proyek penuh belum terpasang. Formatter perlu dijalankan kembali setelah perubahan terakhir.
 - `pub get` proyek penuh gagal karena akses jaringan pub.dev dibatasi. `xterm`, `mobile_scanner`, dan `flutter_markdown_plus` belum tersedia di cache yang diperiksa; `pubspec.lock` proyek penuh belum terbentuk.
-- SDK Flutter asli `D:\src\flutter` tidak bisa menulis cache dari sandbox. Salinan SDK untuk pemeriksaan dibuat di workspace `.tools/flutter-sdk`; direktori percobaan `.tools/flutter` juga ada di luar repo mobile.
+- SDK Flutter asli `<SDK Flutter lokal>` tidak bisa menulis cache dari sandbox. Salinan SDK untuk pemeriksaan dibuat di workspace `.tools/flutter-sdk`; direktori percobaan `.tools/flutter` juga ada di luar repo mobile.
 - Harness sementara `.checks/core` berhasil menyelesaikan dependency dari cache offline dan membentuk package config, tetapi perintah berakhir gagal ketika mencoba menulis `D:\.pub-cache\active_roots` yang berada di luar area tulis.
 - `dart analyze` biasa gagal membuat proses analysis server (`Access is denied`). `flutter test --no-pub` gagal menjalankan `vswhere.exe` dari sandbox. Ini belum menjadi bukti bahwa source bebas error.
 - Percobaan awal runner protokol gagal karena flag VM `--suppress-analytics` tidak berlaku untuk eksekusi file; perintah diperbaiki, tetapi turn dihentikan saat menjalankan runner protokol/analyzer alternatif. Hasil akhir kedua pemeriksaan itu belum dikonfirmasi.
@@ -214,7 +214,7 @@ Dokumen sumber: `P:\Projects\ProtoCoGent\docs\buddy`.
 6. Membuat README/runbook, log pengujian, dan menginisialisasi repo Git terpisah; folder proyek saat catatan ini dibuat belum mempunyai `.git`.
 7. Memeriksa perangkat ADB owner, membangun APK debug Flutter, lalu memasangnya setelah build dan pemeriksaan berhasil. Owner sudah mengizinkan pemasangan lewat ADB.
 8. Menguji alur pair → beranda → attach → input → spawn → stop → resume pada Buddy Windows dan HP, termasuk perpindahan Wi-Fi/seluler.
-9. Menyalin catatan ke `P:\Projects\ProtoCoGent\docs\buddy` ketika lokasi itu bisa ditulis. Saat ini hanya salinan lokal `docs/buddy/` yang dapat diedit dalam sandbox; dokumen bersama belum diperbarui.
+9. Menyalin catatan ke `<dokumen Buddy di Orange Pi>` ketika lokasi itu bisa ditulis. Saat ini hanya salinan lokal `docs/buddy/` yang dapat diedit dalam sandbox; dokumen bersama belum diperbarui.
 
 ### Kelanjutan
 
@@ -265,14 +265,14 @@ Mulai dari verifikasi yang belum terkonfirmasi dan inventaris perangkat ADB. Jan
 
 - Layar sesi diubah dari tab terminal yang dominan menjadi percakapan mobile: header terpusat, prosa tanpa atribut ANSI yang berantakan, aktivitas tool dapat dibuka, composer ringkas, serta tampilan Terminal/Ringkasan/File dipindahkan ke menu.
 - Tombol `+` membuka pilihan gambar Android dari file atau clipboard dan tombol terminal. Gambar tampil sebagai pratinjau, maksimal 10 MB, lalu di-upload sebelum pesan dikirim.
-- Source Buddy `P:/Projects/ProtoCoGent/apps/jarwo-buddy/src/terminal/remote.rs` mendapat capability dan handler `upload`. File disimpan di `<cwd>/.jarwo/attachments/`, dan app menyisipkan path-nya ke pesan agen. Source sudah diformat tetapi Buddy yang sedang berjalan belum dibangun ulang atau direstart agar sesi aktif tidak terputus tanpa izin owner.
+- Source Buddy `<repo Buddy di Orange Pi>/src/terminal/remote.rs` mendapat capability dan handler `upload`. File disimpan di `<cwd>/.jarwo/attachments/`, dan app menyisipkan path-nya ke pesan agen. Source sudah diformat tetapi Buddy yang sedang berjalan belum dibangun ulang atau direstart agar sesi aktif tidak terputus tanpa izin owner.
 - `flutter test test/protocol_test.dart`: 11 tes core lulus, termasuk korelasi RPC upload. Analyzer `lib test`: tidak ada error/warning, tersisa 7 info lama. Kontras utama dark theme: 6.30:1 sampai 13.52:1.
 - `flutter build apk --release --flavor prod`: berhasil. APK v2 signature valid, `id.jarwo.terminal` v0.1.0. Artifact: `build/app/outputs/flutter-apk/app-prod-release.apk` (66.0 MB), SHA-256 `7e2b1e6173e743c06613b439cafa04f6268eb1d0d0fb9cc1c2b3175be7cfe980`.
 
 ### Remote ala Claude Code mobile (2026-10-25)
 
 - Mobile: percakapan dari transkrip JSONL CLI (Buddy `transcript`), fallback pembaca layar yang membuang chrome Pi/Codex/Claude; grup tool satu baris + sheet timeline + badge diff; gambar inline (Buddy `image`) dengan viewer zoom; lampiran Kamera/Galeri multi (maks 4)/Tempel, foto diperkecil ke 2048 px; menu izin bernomor jadi tombol (gerak kursor + Enter); tombol ■ = Esc (interupsi); beranda baru (cari, filter, grup sesi).
-- Buddy (P:\Projects\ProtoCoGent\apps\jarwo-buddy): `terminal/remote_transcript.rs` baru, `remote.rs` (handler + capability `transcript`, `image`), `handoff.rs` (`jsonl_path`), `mod.rs`. **Perlu build ulang Buddy oleh owner.** `cargo test` penuh gagal di build script Tauri (Access is denied menulis ke `gen/` di P:); modul baru diuji di crate terpisah: 2 tes lulus, diuji ke JSONL asli Pi (96 giliran) dan Codex (48).
+- Buddy (<repo Buddy di Orange Pi>): `terminal/remote_transcript.rs` baru, `remote.rs` (handler + capability `transcript`, `image`), `handoff.rs` (`jsonl_path`), `mod.rs`. **Perlu build ulang Buddy oleh owner.** `cargo test` penuh gagal di build script Tauri (Access is denied menulis ke `gen/` di P:); modul baru diuji di crate terpisah: 2 tes lulus, diuji ke JSONL asli Pi (96 giliran) dan Codex (48).
 - `flutter analyze`: 0 error/warning. `flutter test`: 16 lulus (core + `test/chat_test.dart`).
 - APK: `build/app/outputs/flutter-apk/app-prod-release.apk` (66.8 MB), SHA-256 `c4c4f5067fed1ee7ac8c61c9359961ad90b70e74ae7d9ceb10a1709177a1aab7`. Belum diuji di HP.
 - Perbaikan uji HP pertama: pesan multi-baris menumpuk di input CLI tanpa terkirim → teks dikirim sebagai bracketed paste lalu Enter terpisah (250 ms). Pembaca layar: sel kosong ConPTY jadi spasi, logo blok dan banner Claude dibuang, isi kotak input yang belum terkirim tidak ditampilkan, pesan pengguna multi-baris digabung. Hapus sesi: Buddy `forget` (hentikan dulu bila berjalan) + geser/tekan lama di beranda dan menu ⋮. 17 tes lulus. APK arm64 SHA-256 `61aaa70b44a765f56474be76dc64524d1cb6b8405140d24c2814726852b4821c`.
@@ -344,14 +344,14 @@ Belum / perlu dicek:
 - Penyebab, dibuktikan dengan harness portable-pty (sama dengan Buddy) terhadap Codex 0.164 dan Claude asli: IME Android di xterm (`TextInputAction.newline`) mengirim Enter sebagai `\n` (LF). Codex mengabaikannya sebagai submit, dan Claude menjadikannya baris baru. `\r` langsung men-submit. Jalur kirim tab Percakapan (bracketed paste lalu `\r`) sudah benar; pembaca layar tidak salah mendeteksi menu pada teks multi-baris atau bernomor.
 - Perbaikan: `keyboardInput()` di `screen_reader.dart` mengubah `\r\n`/`\n` menjadi `\r` sebelum input terminal dikirim (`session_page` `onOutput`). Ada tes baru; 56 tes lulus, sedangkan `menu_card_preview` gagal karena masalah lingkungan lama. APK arm64 25.0 MB.
 - Catatan lain: (1) Status Buddy `ask` dari hook `PermissionRequest` hanya hilang pada event hook berikutnya. Kalau izin ditolak dengan arahan, status bisa tertahan dan HP menolak kirim pesan. Belum diubah, karena itu bagian pekerjaan approval hook Codex. (2) Saat Codex baru dibuka, menu Update available (1/2/3) membaca teks yang diketik sebagai tombol.
-- Peringatan sinkronisasi: perubahan Buddy saya (handoff, quick ask `Alt+Space`) ada di `P:\Projects\ProtoCoGent\apps\jarwo-buddy`, sedangkan Codex mengubah `D:\Dev\OrangePi\apps\jarwo-buddy`. Keduanya perlu digabung sebelum build Buddy.
+- Peringatan sinkronisasi: perubahan Buddy saya (handoff, quick ask `Alt+Space`) ada di `<repo Buddy di Orange Pi>`, sedangkan Codex mengubah `<salinan lokal Buddy>`. Keduanya perlu digabung sebelum build Buddy.
 
 
 ## 2026-11-01: status `ask` yang tertahan tidak lagi mengunci kirim pesan
 
 - Mobile (`session_page`): pengiriman tetap diblokir selama menu terlihat atau izin hook masih terbuka. Kalau hanya status Buddy yang `ask` tanpa pertanyaan yang terlihat, muncul dialog "Agen mungkin masih menunggu jawaban" dengan pilihan Lihat terminal / Batal / Tetap kirim. Enter tidak pernah terkirim tanpa pilihan owner. `_submit(askConfirmed:)`.
-- Buddy (salinan `D:\Dev\OrangePi`, `terminal/remote_permissions.rs`): setelah izin dijawab dari HP, `ask` menjadi `busy` (diizinkan) atau `idle` ("ditolak · menunggu arahan"). `cargo check --release` lolos. Backup ada di scratchpad `buddy-backup/d-copy`.
-- Penggabungan dengan `P:` tertunda: P: adalah SSHFS ke Orange Pi 192.168.1.23 yang sedang offline (ping/SSH timeout).
+- Buddy (salinan `<salinan lokal Buddy>`, `terminal/remote_permissions.rs`): setelah izin dijawab dari HP, `ask` menjadi `busy` (diizinkan) atau `idle` ("ditolak · menunggu arahan"). `cargo check --release` lolos. Backup ada di scratchpad `buddy-backup/d-copy`.
+- Penggabungan dengan `P:` tertunda: P: adalah SSHFS ke Orange Pi <IP LAN> yang sedang offline (ping/SSH timeout).
 - Tes: 56 lulus; `menu_card_preview` gagal karena masalah lingkungan lama. APK arm64 25.0 MB.
 
 ## 2026-11-02: kirim Percakapan menunggu echo dari PC
@@ -362,3 +362,34 @@ Belum / perlu dicek:
 - Bukti: probe Codex dengan paste+Enter sekaligus tidak submit; probe tunggu echo + 250 ms berhasil submit `/help` (Codex membalas command tidak dikenal, tanpa permintaan model). Tes regresi gagal pada jeda lama, lalu lulus pada perbaikan. **65 tes core lulus**; generator `menu_card_preview_test.dart` dikecualikan karena bergantung pada folder scratch lama. Analyzer tidak menemukan error/warning; 26 info lint existing.
 - Perubahan hanya mobile. Uji kirim dari perangkat HP melalui Tailscale masih diperlukan.
 - APK arm64 release: `build/app/outputs/flutter-apk/app-arm64-v8a-prod-release.apk` (25.1 MB); pemasangan dilakukan manual oleh owner.
+
+## 2026-12-19: redesign mobile tahap 1, shell 4 tab dan laci sesi
+
+- Desain PNG di `docs/mobile-design/` (sesi Codex sebelumnya) mulai diterapkan. Tahap 1 mengganti shell Beranda · Sesi · Pipeline dengan Chat · Tugas · Aktivitas · Lainnya (`modules/home/views/shell_page.dart`). Tiap tab punya `Navigator` sendiri di dalam `IndexedStack`, jadi halaman, scroll, dan draft tetap ada saat pindah tab. Tombol Back menutup halaman di tab dulu, lalu kembali ke Chat.
+- Chat menampilkan `SessionPage` milik sesi aktif. Sesi aktif dan sesi yang disematkan disimpan di SharedPreferences. Sesi yang dipulihkan baru dibuka setelah PC mencantumkannya lagi. Prompt awal sesi baru hanya diberikan sekali.
+- Laci sesi (`sessions/views/session_drawer.dart`) berisi pilihan workspace, pencarian, sesi yang disematkan, sesi yang butuh jawaban, sesi berjalan, sesi terakhir, dan tombol Sesi baru. Tekan lama untuk menyematkan atau menghapus sesi.
+- Aktivitas menggabungkan permintaan izin (kartu dengan perintah dan tombol Tinjau), sesi yang bertanya, interview, review seri, dan tugas terblokir. Jumlahnya sama dengan badge tab (`attentionCount`). Tugas menampilkan kanban satu blueprint sebagai daftar dengan filter status. Filter QA tidak ditampilkan karena PC belum mengirim status QA ke HP.
+- Semua pembukaan sesi (notifikasi, handoff, sesi baru, review, tugas) lewat `AppRoutes.openSession`, yang berpindah ke tab Chat. `HomeOverview` dan `SessionListPage` dihapus. Lembar detail PC dipindah ke `pc_details_sheet.dart`.
+- Tes: 96 lulus dan analyzer tanpa error/warning. Render 390×844 terang/gelap dicek lewat test sementara. Satu luapan baris tugas pada teks lebar ikut diperbaiki.
+- Belum: layar Permission review, Changes (diff), Design review, QA monitor, Terminal layar penuh dengan tombol aksesori, banner offline baru, uji di HP nyata dan Tailscale.
+
+## 2026-12-19: redesign mobile tahap 2, layar detail
+
+- **Permission** (`sessions/views/permission_page.dart`, `AppRoutes.permission`): dibuka dari tombol Tinjau di Aktivitas. Isinya tool, perintah, cwd, agen, workspace, akses "hanya permintaan ini", dampak menurut jenis tool, dan hitung mundur. Jawaban dikirim sekali lewat `answerPermission`, dan permintaan di-ack saat tampil. Perintah berisiko (`isSensitiveCommand`: rm -rf, git push/reset --hard/commit, drop table, publish, …) meminta konfirmasi kedua sebelum Izinkan. Tolak tidak meminta konfirmasi.
+- **Changes** (`sessions/views/changes_page.dart`, `AppRoutes.changes`): daftar `files`. Diff tiap file dimuat saat dibuka (`file_diff`) dan dipecah per hunk (`parseHunks`), lengkap dengan nomor baris lama dan baru. Jumlah +/− hanya ditampilkan bila diff lengkap; file biner dan diff terpotong diberi keterangan. Ada catatan "mencakup semua edit di workspace" dan tombol Bahas di chat. Pintu masuk: menu tampilan File di sesi, Lainnya → File berubah, dan detail tugas.
+- **Terminal layar penuh**: tab bar disembunyikan saat tampilan Terminal (`ShellPageState.setImmersive`); Back kembali ke Chat. `TerminalAccessoryBar` berisi Ctrl dan Alt sticky (berlaku untuk tombol bar dan keyboard HP, lewat `withModifiers`), Esc, Tab, panah, ⇧Tab, Enter, baris Ctrl C/D/L/R/Z yang bisa dilipat, dan tombol keyboard.
+- **Offline**: `TerminalState.syncedMs` diisi tiap daftar sesi tiba. Setelah pernah sinkron, banner menjadi kartu "Menyambungkan ulang ke PC" dengan jam data terakhir dan tombol Coba sekarang (`retryNow`). Header menampilkan "Offline" dengan titik berwarna ask.
+- **Design review**: viewer desain punya mode Tandai area. Area disimpan sebagai pecahan gambar asli (`DesignRegion`) dan dikirim bersama revisi sebagai persen dan piksel. Perbandingan versi menyusul di tahap 3.
+- **QA**: koreksi tahap 1, PC memang punya status kartu `qa` (lihat `Card` di `domains/pipeline/model.rs`). `PipelineCard` sekarang membaca `reviewer`, `findings`, `tester`, `qa_why`, `qa_fails`, `revisions`, `retries`, dan `recordings`. Filter QA kembali ada di Tugas. Detail tugas menampilkan status QA dan jumlah gagal, dengan keterangan jujur bahwa pratinjau VM langsung belum tersedia di HP; tidak ada protokol streaming VM.
+- **Detail tugas**: menampilkan sesi agen, reviewer, dan tester (buka chat, dan file berubah untuk agen), temuan reviewer AI, dan riwayat pengerjaan dari semua catatan (terbaru di atas).
+- Tes: 119 lulus. Termasuk `responsive_shell_test` (360×800 sampai tablet landscape, teks ×1 dan ×1.3, tanpa overflow), tes halaman Permission, parser hunk, modifier terminal, dan region desain. `tool/protocol_check.dart` lulus.
+- Belum: live check `tool/pipeline_live_check.dart` (butuh kode pairing baru dari PC), uji di HP nyata lewat Tailscale, perbandingan versi desain, dan header Chat sesuai desain (sekarang masih app bar sesi yang lama).
+
+## 2026-12-19 — Tahap 3, header Chat dan perbandingan desain
+
+- Header Chat menampilkan judul sesi, workspace dan status. Ketuk judul untuk melihat agen, PC, branch dan aksi sesi. Tombol Terminal membuka sesi yang sama. Kembali ke Chat mempertahankan draf dan tidak mengirim input.
+- Koreksi tahap 2 berdasarkan kode desktop. RPC `designs` memanggil `review::list` yang mengembalikan hingga 30 set terbaru. Tombol Bandingkan muncul bila sesi, judul, nama layar unik dan tema cocok. Rancangan dibandingkan dengan versi lebih rendah yang paling dekat. Hasil dibandingkan dengan rancangan terakhir sebelum waktu hasil dibuat. Keduanya memiliki penomoran terpisah.
+- Sebelum dan Sesudah mempertahankan zoom dan posisi gambar. Gambar terdahulu baru dimuat saat perbandingan dibuka. Kembali mempertahankan area yang sudah ditandai, sedangkan ganti tema menghapus seleksi agar koordinat tidak tertukar.
+- Di layar kecil atau saat teks diperbesar, tombol sambung ulang memakai ikon dengan label aksesibilitas. Tes responsif menggulir ke filter QA dan memastikan filter benar-benar terpilih.
+- Seluruh 122 tes dan 11 pemeriksaan WebSocket lokal lulus. Analyzer melaporkan 23 info lint tanpa error atau warning. Render Flutter memakai data contoh di `.checks/review/`.
+- Uji Pipeline langsung masih membutuhkan pairing sementara yang diizinkan. ADB belum mendeteksi HP untuk uji Tailscale.

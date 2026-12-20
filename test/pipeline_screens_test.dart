@@ -2,17 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jarwo_terminal_mobile/bloc/pipeline_cubit.dart';
-import 'package:jarwo_terminal_mobile/bloc/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/modules/pipeline/controllers/pipeline_cubit.dart';
+import 'package:jarwo_terminal_mobile/modules/sessions/controllers/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/domain/credentials.dart';
 import 'package:jarwo_terminal_mobile/infrastructure/pipeline_demo.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/presentation/pipeline/agent_settings_page.dart';
-import 'package:jarwo_terminal_mobile/presentation/pipeline/interview_page.dart';
-import 'package:jarwo_terminal_mobile/presentation/pipeline/new_blueprint_page.dart';
-import 'package:jarwo_terminal_mobile/presentation/pipeline/review_page.dart';
-import 'package:jarwo_terminal_mobile/presentation/pipeline/tasks_page.dart';
-import 'package:jarwo_terminal_mobile/presentation/shell_page.dart';
+import 'package:jarwo_terminal_mobile/modules/pipeline/views/agent_settings_page.dart';
+import 'package:jarwo_terminal_mobile/modules/pipeline/views/interview_page.dart';
+import 'package:jarwo_terminal_mobile/modules/pipeline/views/new_blueprint_page.dart';
+import 'package:jarwo_terminal_mobile/modules/pipeline/views/review_page.dart';
+import 'package:jarwo_terminal_mobile/modules/pipeline/views/tasks_page.dart';
+import 'package:jarwo_terminal_mobile/modules/home/views/shell_page.dart';
 import 'package:jarwo_terminal_mobile/theme/terminal_theme.dart';
 
 class _NoCredentials implements CredentialStore {
@@ -79,15 +79,30 @@ void main() {
   }
 
   for (final brightness in Brightness.values) {
-    testWidgets('home and Pipeline tabs (${brightness.name})', (tester) async {
+    testWidgets('shell tabs and Pipeline (${brightness.name})', (tester) async {
       await show(
         tester,
         ShellPage(onToggleTheme: () {}),
         brightness: brightness,
       );
-      expect(find.text('PERLU KEPUTUSAN'), findsOneWidget);
+      Future<void> tab(String label) async {
+        await tester.tap(
+          find.descendant(
+            of: find.byType(NavigationBar),
+            matching: find.text(label),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      expect(find.text('Pasangkan PC Anda'), findsOneWidget);
+      await tab('Aktivitas');
+      expect(find.text('PERLU PERHATIAN'), findsOneWidget);
       expect(find.textContaining('Interview billing-v3'), findsOneWidget);
-      await tester.tap(find.text('Pipeline').last);
+      await tab('Tugas');
+      expect(find.widgetWithText(ChoiceChip, 'Semua'), findsOneWidget);
+      await tab('Lainnya');
+      await tester.tap(find.text('Blueprint dan pipeline'));
       await tester.pumpAndSettle();
       expect(find.text('mobile-pipeline'), findsOneWidget);
       await tester.tap(find.text('mobile-pipeline'));

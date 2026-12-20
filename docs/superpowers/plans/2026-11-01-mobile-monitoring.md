@@ -13,7 +13,7 @@
 ## 1. Baseline and integration discovery
 
 - [x] Run existing core tests with Dart; use an escalated test runner if subprocess restrictions prevent the ordinary runner.
-- [x] Locate Buddy source, inspect its AGENTS.md, remote handlers, hook answer API, projects state and transcript shapes. Verified local source: D:\Dev\OrangePi\apps\jarwo-buddy; old P: path is unavailable.
+- [x] Locate Buddy source, inspect its AGENTS.md, remote handlers, hook answer API, projects state and transcript shapes. Verified local source: <salinan lokal Buddy>; old P: path is unavailable.
 - [x] Preserve the current uncommitted files. Repository has no commits, so a worktree cannot carry its current source; work directly in the authorized workspace without staging unrelated files.
 
 ## 2. Structured progress and review data

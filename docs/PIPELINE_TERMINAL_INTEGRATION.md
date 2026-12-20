@@ -1,7 +1,7 @@
 # Pipeline di HP: yang dibutuhkan di Jarwo Terminal (PC)
 
 Status per 2026-12-02. Sisi mobile sudah jadi (branch `feature/mobile-monitoring`).
-Sisi PC (`D:\Dev\Rust\jarwo-terminal`) belum. Sampai PC mengiklankan capability
+Sisi PC (`<repo jarwo-terminal>`) belum. Sampai PC mengiklankan capability
 di bawah, tab Pipeline di HP menampilkan "PC belum mendukung Pipeline dari HP".
 Data demo bisa dicoba tanpa PC:
 
@@ -10,7 +10,7 @@ fvm flutter run --dart-define=JARWO_PIPELINE_DEMO=true
 ```
 
 Daftar tugas PC dan skenario uji end-to-end:
-`D:/Dev/Rust/jarwo-terminal/docs/superpowers/plans/2026-12-02-pipeline-mobile-terminal-tasks.md`.
+`<repo jarwo-terminal>/docs/superpowers/plans/2026-12-02-pipeline-mobile-terminal-tasks.md`.
 Cek protokol ke PC asli tanpa HP: `fvm dart run tool/pipeline_live_check.dart <wss-url> <kode> [root]`.
 
 Engine, gate, agen, dan file tetap di PC. HP hanya membaca dan mengirim
@@ -170,7 +170,8 @@ berubah. Setelah `lagged`, cukup kirim `pipeline_changed` tanpa `name`.
 - `lib/domain/pipeline.dart`, `lib/domain/pipeline_steps.dart`: model dan 6 tahap
 - `lib/infrastructure/pipeline_api.dart`: RPC remote dan capability
 - `lib/infrastructure/pipeline_demo.dart`: data demo
-- `lib/bloc/pipeline_cubit.dart`: status, aksi sekali kirim, `operation_id`
-- `lib/presentation/shell_page.dart`, `home_overview.dart`: tab Beranda/Sesi/Pipeline
-- `lib/presentation/pipeline/*`: semua layar Pipeline
+- `lib/modules/pipeline/controllers/pipeline_cubit.dart`: status, aksi sekali kirim, `operation_id`
+- `lib/modules/home/views/`: tab Beranda/Sesi/Pipeline
+- `lib/modules/pipeline/views/`: semua layar Pipeline
+- `lib/routes/app_routes.dart`: rute layar penuh
 - `test/pipeline_test.dart`, `test/pipeline_screens_test.dart`
