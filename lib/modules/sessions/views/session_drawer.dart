@@ -453,7 +453,9 @@ class SessionTile extends StatelessWidget {
         s.detail.isNotEmpty && s.alive && s.detail != 'menunggu input'
         ? s.detail
         : sessionStatusText(context, state, s);
-    return Opacity(
+    // A gap between cards: the selected one's background must not touch
+    // the card next to it.
+    final card = Opacity(
       opacity: s.alive ? 1 : .72,
       child: Material(
         color: selected ? scheme.secondaryContainer : Colors.transparent,
@@ -525,6 +527,10 @@ class SessionTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: card,
     );
   }
 
