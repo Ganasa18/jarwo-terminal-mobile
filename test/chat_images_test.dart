@@ -156,4 +156,23 @@ void main() {
       expect(calls, 2);
     },
   );
+
+  test('a picture rendered again under its name is fetched anew', () async {
+    var version = 1;
+    var calls = 0;
+    final images = ChatImages((_) async {
+      calls++;
+      return Uint8List.fromList([version]);
+    });
+    expect(await images.load('m1.png'), [1]);
+    // Too soon after the first fetch: no new request.
+    expect(await images.revalidate('m1.png'), isFalse);
+    expect(calls, 1);
+    version = 2;
+    expect(await images.revalidate('m1.png', every: Duration.zero), isTrue);
+    expect(images.cached('m1.png'), [2]);
+    expect(await images.revalidate('m1.png', every: Duration.zero), isFalse);
+    // Never loaded: nothing to check.
+    expect(await images.revalidate('lain.png', every: Duration.zero), isFalse);
+  });
 }

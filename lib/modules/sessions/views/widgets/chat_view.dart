@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
@@ -13,7 +14,8 @@ import '../../../../theme/terminal_theme.dart';
 import '../../../../shared/widgets/code_view.dart';
 
 /// Images the conversation shows. Those sent from this phone are kept as
-/// they were picked; any other is fetched from the PC once.
+/// they were picked; any other is fetched from the PC, and asked for again
+/// now and then in case it was rendered anew under the same name.
 class ChatImages {
   ChatImages(this._fetch);
 
@@ -21,7 +23,13 @@ class ChatImages {
   final _bytes = <String, Uint8List>{};
   final _loads = <String, Future<Uint8List?>>{};
 
-  void keep(String path, Uint8List bytes) => _bytes[path] = bytes;
+  void keep(String path, Uint8List bytes) {
+    _bytes[path] = bytes;
+    _picked.add(path);
+  }
+
+  /// Picked on this phone: the bytes are the original, never asked again.
+  final _picked = <String>{};
 
   Uint8List? cached(String path) => _bytes[path];
 
@@ -33,10 +41,39 @@ class ChatImages {
   Future<Uint8List?> load(String path) {
     final cached = _bytes[path];
     if (cached != null) return Future.value(cached);
+    _checked[path] = DateTime.now();
     return _loads[path] ??= _fetch(path).then((bytes) {
       if (bytes != null) _bytes[path] = bytes;
       return bytes;
     }, onError: (Object _) => null);
+  }
+
+  final _checked = <String, DateTime>{};
+
+  /// An agent may render a picture again under the same name. Asks the PC
+  /// again, at most every [every] per path; true when the bytes changed.
+  Future<bool> revalidate(
+    String path, {
+    Duration every = const Duration(seconds: 30),
+  }) async {
+    final old = _bytes[path];
+    final last = _checked[path];
+    if (old == null ||
+        _picked.contains(path) ||
+        last != null && DateTime.now().difference(last) < every) {
+      return false;
+    }
+    _checked[path] = DateTime.now();
+    final Uint8List? bytes;
+    try {
+      bytes = await _fetch(path);
+    } on Object {
+      return false;
+    }
+    if (bytes == null || listEquals(bytes, old)) return false;
+    _bytes[path] = bytes;
+    _loads.remove(path);
+    return true;
   }
 }
 
@@ -324,6 +361,15 @@ class _AttachmentState extends State<_Attachment> {
   void initState() {
     super.initState();
     _future = images.load(path);
+    _revalidate();
+  }
+
+  void _revalidate() {
+    unawaited(
+      images.revalidate(path).then((changed) {
+        if (changed && mounted) setState(() {});
+      }),
+    );
   }
 
   @override
