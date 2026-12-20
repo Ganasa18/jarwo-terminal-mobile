@@ -72,7 +72,7 @@ class ChatImages {
     }
     if (bytes == null || listEquals(bytes, old)) return false;
     _bytes[path] = bytes;
-    _loads.remove(path);
+    _loads.remove(path)?.ignore();
     return true;
   }
 }
@@ -218,41 +218,44 @@ class _ChatViewState extends State<ChatView> {
       );
     }
     final count = blocks.length + (busy ? 1 : 0);
-    final list = SelectionArea(
-      child: ListView.builder(
-        controller: _scroll,
-        reverse: true,
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-        itemCount: count,
-        itemBuilder: (context, index) {
-          if (busy && index == 0) return _Working(status, elapsed);
-          final position = blocks.length - 1 - (index - (busy ? 1 : 0));
-          final block = blocks[position];
-          final own = special?.call(block.first);
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child:
-                own ??
-                switch (block.first.kind) {
-                  ChatKind.user => _UserBubble(block.first, images),
-                  ChatKind.agent => _AgentText(
-                    block.first.text,
-                    images,
-                    widget.cwd,
-                    author:
-                        position == 0 ||
-                            blocks[position - 1].first.kind != ChatKind.agent
-                        ? widget.agentName
-                        : '',
-                  ),
-                  ChatKind.tool => _ToolGroup(
-                    block,
-                    images,
-                    key: ValueKey(identityHashCode(block.first)),
-                  ),
-                },
-          );
-        },
+    final list = _ChatGallery(
+      paths: chatPictures(items, widget.cwd),
+      child: SelectionArea(
+        child: ListView.builder(
+          controller: _scroll,
+          reverse: true,
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+          itemCount: count,
+          itemBuilder: (context, index) {
+            if (busy && index == 0) return _Working(status, elapsed);
+            final position = blocks.length - 1 - (index - (busy ? 1 : 0));
+            final block = blocks[position];
+            final own = special?.call(block.first);
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child:
+                  own ??
+                  switch (block.first.kind) {
+                    ChatKind.user => _UserBubble(block.first, images),
+                    ChatKind.agent => _AgentText(
+                      block.first.text,
+                      images,
+                      widget.cwd,
+                      author:
+                          position == 0 ||
+                              blocks[position - 1].first.kind != ChatKind.agent
+                          ? widget.agentName
+                          : '',
+                    ),
+                    ChatKind.tool => _ToolGroup(
+                      block,
+                      images,
+                      key: ValueKey(identityHashCode(block.first)),
+                    ),
+                  },
+            );
+          },
+        ),
       ),
     );
     return Stack(
@@ -401,8 +404,11 @@ class _AttachmentState extends State<_Attachment> {
   }
 
   Widget _thumb(BuildContext context, Uint8List bytes) => GestureDetector(
-    onTap: () =>
-        showImageViewer(context, bytes, path.split(RegExp(r'[\\/]')).last),
+    onTap: () {
+      final gallery = _ChatGallery.of(context);
+      final paths = gallery.contains(path) ? gallery : [path];
+      showImageGallery(context, images, paths, paths.indexOf(path));
+    },
     child: ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: Image.memory(
@@ -459,31 +465,172 @@ class _AttachmentState extends State<_Attachment> {
   }
 }
 
-/// Full screen, pinch or double-tap to zoom, drag to pan.
-void showImageViewer(BuildContext context, Uint8List bytes, String name) {
+/// Every picture of the conversation in order, once each: the full-screen
+/// viewer swipes through them.
+List<String> chatPictures(List<ChatItem> items, String cwd) {
+  final seen = <String>{};
+  return [
+    for (final item in items)
+      for (final path in switch (item.kind) {
+        ChatKind.user => item.images,
+        ChatKind.tool => toolImages(item),
+        ChatKind.agent => mentionedImages(item.text, cwd),
+      })
+        if (seen.add(path)) path,
+  ];
+}
+
+class _ChatGallery extends InheritedWidget {
+  const _ChatGallery({required this.paths, required super.child});
+
+  final List<String> paths;
+
+  static List<String> of(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<_ChatGallery>()?.paths ?? const [];
+
+  @override
+  bool updateShouldNotify(_ChatGallery old) => false;
+}
+
+/// Full screen: swipe left or right for the other pictures; pinch or
+/// double-tap to zoom, drag to pan.
+void showImageGallery(
+  BuildContext context,
+  ChatImages images,
+  List<String> paths,
+  int initial,
+) {
   showDialog<void>(
     context: context,
     useSafeArea: false,
     builder: (dialogContext) => Dialog.fullscreen(
       backgroundColor: Colors.black,
-      child: _ImageViewer(bytes, name),
+      child: _Gallery(images, paths, initial.clamp(0, paths.length - 1)),
     ),
   );
 }
 
-class _ImageViewer extends StatefulWidget {
-  const _ImageViewer(this.bytes, this.name);
+class _Gallery extends StatefulWidget {
+  const _Gallery(this.images, this.paths, this.initial);
 
-  final Uint8List bytes;
-  final String name;
+  final ChatImages images;
+  final List<String> paths;
+  final int initial;
 
   @override
-  State<_ImageViewer> createState() => _ImageViewerState();
+  State<_Gallery> createState() => _GalleryState();
 }
 
-class _ImageViewerState extends State<_ImageViewer> {
+class _GalleryState extends State<_Gallery> {
+  late final _pages = PageController(initialPage: widget.initial);
+  late int _index = widget.initial;
+
+  /// A zoomed picture pans instead of turning the page.
+  bool _zoomed = false;
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final paths = widget.paths;
+    final name = paths[_index].split(RegExp(r'[\\/]')).last;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: PageView.builder(
+            controller: _pages,
+            physics: _zoomed ? const NeverScrollableScrollPhysics() : null,
+            itemCount: paths.length,
+            onPageChanged: (i) => setState(() {
+              _index = i;
+              _zoomed = false;
+            }),
+            itemBuilder: (context, i) => _ZoomPage(
+              widget.images,
+              paths[i],
+              onZoom: (zoomed) {
+                if (zoomed != _zoomed) setState(() => _zoomed = zoomed);
+              },
+            ),
+          ),
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 4, 16, 0),
+              child: Row(
+                children: [
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    tooltip: MaterialLocalizations.of(
+                      context,
+                    ).closeButtonTooltip,
+                    icon: const Icon(Icons.close, color: Colors.white),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                  if (paths.length > 1)
+                    Text(
+                      '${_index + 1} / ${paths.length}',
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 14,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ZoomPage extends StatefulWidget {
+  const _ZoomPage(this.images, this.path, {required this.onZoom});
+
+  final ChatImages images;
+  final String path;
+  final ValueChanged<bool> onZoom;
+
+  @override
+  State<_ZoomPage> createState() => _ZoomPageState();
+}
+
+class _ZoomPageState extends State<_ZoomPage> {
   final _transform = TransformationController();
+  late Future<Uint8List?> _bytes = widget.images.load(widget.path);
   TapDownDetails? _tap;
+  bool _zoomed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _transform.addListener(() {
+      final zoomed = _transform.value.getMaxScaleOnAxis() > 1.01;
+      if (zoomed == _zoomed) return;
+      _zoomed = zoomed;
+      widget.onZoom(zoomed);
+    });
+  }
 
   @override
   void dispose() {
@@ -492,7 +639,7 @@ class _ImageViewerState extends State<_ImageViewer> {
   }
 
   void _toggleZoom() {
-    if (_transform.value.getMaxScaleOnAxis() > 1.01) {
+    if (_zoomed) {
       _transform.value = Matrix4.identity();
       return;
     }
@@ -504,50 +651,44 @@ class _ImageViewerState extends State<_ImageViewer> {
   }
 
   @override
-  Widget build(BuildContext context) => Stack(
-    children: [
-      Positioned.fill(
-        child: GestureDetector(
+  Widget build(BuildContext context) {
+    final cached = widget.images.cached(widget.path);
+    return FutureBuilder<Uint8List?>(
+      future: _bytes,
+      initialData: cached,
+      builder: (context, snap) {
+        final bytes = snap.data;
+        if (bytes == null) {
+          if (snap.connectionState != ConnectionState.done) {
+            return const Center(
+              child: CircularProgressIndicator(color: Colors.white70),
+            );
+          }
+          return Center(
+            child: TextButton.icon(
+              onPressed: () =>
+                  setState(() => _bytes = widget.images.retry(widget.path)),
+              icon: const Icon(Icons.refresh, color: Colors.white70),
+              label: Text(
+                context.uiText('Muat ulang gambar', 'Reload image'),
+                style: const TextStyle(color: Colors.white70),
+              ),
+            ),
+          );
+        }
+        return GestureDetector(
           onDoubleTapDown: (details) => _tap = details,
           onDoubleTap: _toggleZoom,
           child: InteractiveViewer(
             transformationController: _transform,
             minScale: 1,
             maxScale: 8,
-            child: Center(child: Image.memory(widget.bytes)),
+            child: Center(child: Image.memory(bytes, gaplessPlayback: true)),
           ),
-        ),
-      ),
-      Positioned(
-        top: 0,
-        left: 0,
-        right: 0,
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 4, 16, 0),
-            child: Row(
-              children: [
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-                  icon: const Icon(Icons.close, color: Colors.white),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    widget.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white70, fontSize: 14),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ],
-  );
+        );
+      },
+    );
+  }
 }
 
 /// The agent's reply as markdown; images it names (a preview it rendered,
