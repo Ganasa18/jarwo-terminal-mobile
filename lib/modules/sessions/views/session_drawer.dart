@@ -81,8 +81,8 @@ class _SessionDrawerState extends State<SessionDrawer> {
     final state = context.watch<TerminalCubit>().state;
     final scope = ShellPage.of(context);
     final width = MediaQuery.sizeOf(context).width;
-    int recent(TerminalSession a, TerminalSession b) =>
-        b.lastMs.compareTo(a.lastMs);
+    // By start, newest first: output must not reorder the list.
+    const recent = bySessionStart;
     final sessions =
         state.sessions
             .where((s) => inWorkspace(s, scope.workspace) && _matches(s, state))

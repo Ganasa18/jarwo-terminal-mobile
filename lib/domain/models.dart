@@ -217,3 +217,10 @@ class TerminalChunk {
   final String id, data;
   final bool snapshot;
 }
+
+/// Sessions in a stable order: newest started first, then by id. Sorting by
+/// the last output made running sessions and their folders swap places.
+int bySessionStart(TerminalSession a, TerminalSession b) {
+  final started = b.startedMs.compareTo(a.startedMs);
+  return started != 0 ? started : a.id.compareTo(b.id);
+}

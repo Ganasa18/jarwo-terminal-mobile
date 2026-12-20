@@ -75,7 +75,8 @@ class ChatTab extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final unpaired = state.phase == ConnectionPhase.unpaired;
     final recent = [...state.sessions.where((s) => s.alive)]
-      ..sort((a, b) => b.lastMs.compareTo(a.lastMs));
+      // By start, newest first: output must not reorder the list.
+      ..sort(bySessionStart);
     return Scaffold(
       appBar: shellAppBar(context, title: 'Chat', actions: [?languageButton]),
       body: SafeArea(
