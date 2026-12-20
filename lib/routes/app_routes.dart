@@ -11,6 +11,7 @@ import '../modules/pipeline/views/agent_settings_page.dart';
 import '../modules/pipeline/views/blueprint_list.dart';
 import '../modules/pipeline/views/blueprint_page.dart';
 import '../modules/pipeline/views/document_page.dart';
+import '../modules/pipeline/views/flow_diagram_page.dart';
 import '../modules/pipeline/views/interview_page.dart';
 import '../modules/pipeline/views/new_blueprint_page.dart';
 import '../modules/pipeline/views/review_page.dart';
@@ -127,6 +128,11 @@ abstract final class AppRoutes {
           file: file,
         );
       });
+
+  static Route<void> flowDiagram(String name, String diagram) => _page(
+    '/pipeline/diagram',
+    (_) => FlowDiagramPage(blueprint: name, diagram: diagram),
+  );
 
   static Route<void> pipelinePreview(WidgetBuilder builder) =>
       _page('/pipeline/preview', builder);

@@ -8,6 +8,8 @@ import 'package:jarwo_terminal_mobile/domain/credentials.dart';
 import 'package:jarwo_terminal_mobile/infrastructure/pipeline_demo.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/modules/pipeline/views/agent_settings_page.dart';
+import 'package:jarwo_terminal_mobile/modules/pipeline/views/blueprint_page.dart';
+import 'package:jarwo_terminal_mobile/modules/pipeline/views/flow_diagram_page.dart';
 import 'package:jarwo_terminal_mobile/modules/pipeline/views/interview_page.dart';
 import 'package:jarwo_terminal_mobile/modules/pipeline/views/new_blueprint_page.dart';
 import 'package:jarwo_terminal_mobile/modules/pipeline/views/review_page.dart';
@@ -147,5 +149,56 @@ void main() {
 
     await show(tester, const NewBlueprintPage());
     expect(find.text('Mulai interview'), findsOneWidget);
+  });
+
+  testWidgets('a flow diagram is drawn from the shapes on the PC', (
+    tester,
+  ) async {
+    await pipeline.open('mobile-pipeline');
+    await show(
+      tester,
+      const FlowDiagramPage(
+        blueprint: 'mobile-pipeline',
+        diagram: 'spec mobile-pipeline - A1 Daftar akun',
+      ),
+      brightness: Brightness.dark,
+    );
+    expect(find.text('A1 Daftar akun'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(InteractiveViewer),
+        matching: find.byType(CustomPaint),
+      ),
+      findsWidgets,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a blueprint is archived only after the owner confirms', (
+    tester,
+  ) async {
+    await pipeline.open('onboarding-flow');
+    await show(tester, const BlueprintPage(name: 'onboarding-flow'));
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Arsipkan blueprint'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(
+      pipeline.state.blueprints.map((b) => b.name),
+      contains('onboarding-flow'),
+    );
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Arsipkan blueprint'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Arsipkan'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(
+      pipeline.state.blueprints.map((b) => b.name),
+      isNot(contains('onboarding-flow')),
+    );
   });
 }

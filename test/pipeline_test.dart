@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:jarwo_terminal_mobile/modules/pipeline/controllers/pipeline_cubit.dart';
 import 'package:jarwo_terminal_mobile/modules/sessions/controllers/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/domain/credentials.dart';
+import 'package:jarwo_terminal_mobile/domain/flow_diagram.dart';
 import 'package:jarwo_terminal_mobile/domain/pipeline.dart';
 import 'package:jarwo_terminal_mobile/domain/pipeline_steps.dart';
 import 'package:jarwo_terminal_mobile/infrastructure/pipeline_api.dart';
@@ -105,6 +106,9 @@ class _FakeApi implements PipelineApi {
       UiManifest.fromJson(const {});
   @override
   Future<Uint8List?> image(String path) async => null;
+  @override
+  Future<FlowDiagram> diagram(String root, String name, String diagram) async =>
+      FlowDiagram.fromJson(const {});
   @override
   Future<void> subscribe(String root, String name) async {}
   @override

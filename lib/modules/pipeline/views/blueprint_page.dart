@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../controllers/pipeline_cubit.dart';
 import '../../../domain/pipeline.dart';
 import '../../../domain/pipeline_steps.dart';
+import '../../../infrastructure/pipeline_api.dart';
 import '../../../l10n/interface_language.dart';
 import '../../../theme/terminal_theme.dart';
 import '../../../shared/widgets/widgets.dart';
@@ -26,6 +27,91 @@ class BlueprintPage extends StatefulWidget {
 
 class _BlueprintPageState extends State<BlueprintPage> {
   late final PipelineCubit _cubit = context.read<PipelineCubit>();
+
+  Future<bool> _confirm(
+    BuildContext context,
+    String title,
+    String body,
+    String action,
+  ) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: Text(body),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(context.uiText('Batal', 'Cancel')),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+              ),
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(action),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+
+  /// Every card goes; the PC refuses while the orchestrator or a card runs.
+  Future<void> _clearBoard(BuildContext context) async {
+    final label = context.uiText('Kosongkan Kanban', 'Empty the Kanban');
+    if (!await _confirm(
+      context,
+      '$label?',
+      context.uiText(
+        'Semua tugas di Kanban "${widget.name}" dihapus. Ini tidak bisa dibatalkan dari HP.',
+        'Every task on the "${widget.name}" Kanban is removed. This cannot be undone from the phone.',
+      ),
+      context.uiText('Kosongkan', 'Empty'),
+    )) {
+      return;
+    }
+    if (!context.mounted) return;
+    await runPipelineAction(
+      context,
+      PipelineCaps.manage,
+      PipelineAction('pipeline_cards_clear', {
+        'name': widget.name,
+      }, key: 'clear:${widget.name}'),
+      label: label,
+    );
+  }
+
+  /// Moves the blueprint to the PC's archive; the PC refuses while a
+  /// review or task runs.
+  Future<void> _archive(BuildContext context) async {
+    final label = context.uiText('Arsipkan blueprint', 'Archive blueprint');
+    if (!await _confirm(
+      context,
+      '$label?',
+      context.uiText(
+        'Blueprint "${widget.name}" dipindah ke arsip di PC dan hilang dari daftar. Mengembalikannya hanya bisa dari PC.',
+        'Blueprint "${widget.name}" moves to the archive on the PC and leaves the list. It can only be restored from the PC.',
+      ),
+      context.uiText('Arsipkan', 'Archive'),
+    )) {
+      return;
+    }
+    if (!context.mounted) return;
+    final ok = await runPipelineAction(
+      context,
+      PipelineCaps.manage,
+      PipelineAction('pipeline_archive', {
+        'name': widget.name,
+      }, key: 'archive:${widget.name}'),
+      label: label,
+      success: context.uiText(
+        '"${widget.name}" diarsipkan.',
+        '"${widget.name}" archived.',
+      ),
+    );
+    if (ok && context.mounted) Navigator.of(context).pop();
+  }
 
   @override
   void dispose() {
@@ -57,6 +143,27 @@ class _BlueprintPageState extends State<BlueprintPage> {
                   ).push<void>(AppRoutes.agentSettings(widget.name)),
             icon: const Icon(Icons.tune),
           ),
+          if (state.can(PipelineCaps.manage))
+            PopupMenuButton<String>(
+              enabled: p != null && state.canAct(PipelineCaps.manage),
+              onSelected: (choice) =>
+                  choice == 'clear' ? _clearBoard(context) : _archive(context),
+              itemBuilder: (context) => [
+                if (p != null && p.cards.isNotEmpty)
+                  PopupMenuItem(
+                    value: 'clear',
+                    child: Text(
+                      context.uiText('Kosongkan Kanban', 'Empty the Kanban'),
+                    ),
+                  ),
+                PopupMenuItem(
+                  value: 'archive',
+                  child: Text(
+                    context.uiText('Arsipkan blueprint', 'Archive blueprint'),
+                  ),
+                ),
+              ],
+            ),
         ],
       ),
       bottomNavigationBar: focus == null || p == null

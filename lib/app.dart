@@ -12,6 +12,8 @@ import 'infrastructure/pipeline_demo.dart';
 import 'modules/home/views/shell_page.dart';
 import 'routes/app_routes.dart';
 import 'shared/widgets/widgets.dart';
+import 'domain/pipeline.dart';
+import 'domain/pipeline_alerts.dart';
 import 'domain/session_alerts.dart';
 import 'theme/terminal_theme.dart';
 
@@ -40,6 +42,10 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
   );
   StreamSubscription<TerminalState>? _watch;
   StreamSubscription<Json>? _activityWatch;
+  StreamSubscription<PipelineState>? _pipelineWatch;
+  final _pipelineAlerts = PipelineAlerts();
+  List<BlueprintSummary>? _seenBlueprints;
+  List<InterviewQuestion>? _seenQuestions;
   bool _visible = true, _serviceOn = false;
   String _serviceText = '';
 
@@ -71,6 +77,7 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
       );
     });
     _watchState(widget.client.state);
+    _pipelineWatch = _pipeline.stream.listen(_watchPipeline);
     Background.onOpen(_openSession, action: _notificationAction);
     // The navigator exists only after the first frame.
     WidgetsBinding.instance.addPostFrameCallback(
@@ -113,6 +120,7 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
     unawaited(_pipeline.close());
     unawaited(_watch?.cancel());
     unawaited(_activityWatch?.cancel());
+    unawaited(_pipelineWatch?.cancel());
     for (final timer in _pendingAsk.values) {
       timer.cancel();
     }
@@ -291,10 +299,35 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
   }
 
   /// A tapped notification opens the session over the current tab.
+  /// An interview question or a tied review while the app is away: a
+  /// notification that opens the blueprint (docs/PIPELINE_TERMINAL_INTEGRATION.md).
+  void _watchPipeline(PipelineState state) {
+    if (identical(state.blueprints, _seenBlueprints) &&
+        identical(state.questions, _seenQuestions)) {
+      return;
+    }
+    _seenBlueprints = state.blueprints;
+    _seenQuestions = state.questions;
+    final change = _pipelineAlerts.update(state.blueprints, state.questions);
+    for (final name in change.resolved) {
+      unawaited(Background.clear('$pipelineTagPrefix$name'));
+    }
+    if (_visible || !state.online || state.demo) return;
+    for (final alert in change.fresh) {
+      unawaited(Background.notify(alert.tag, alert.title, alert.text));
+    }
+  }
+
   void _openSession(String id) {
     final navigator = _navigator.currentState;
     if (navigator == null) return;
     navigator.popUntil((route) => route.isFirst);
+    final blueprint = pipelineBlueprintOf(id);
+    if (blueprint != null) {
+      final context = _navigator.currentContext;
+      if (context != null) AppRoutes.openBlueprint(context, blueprint);
+      return;
+    }
     final shell = _shell.currentState;
     if (shell != null) {
       shell.openSession(id);

@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../controllers/pipeline_cubit.dart';
 import '../../sessions/controllers/terminal_cubit.dart';
+import '../../../domain/flow_diagram.dart';
 import '../../../domain/pipeline.dart';
 import '../../../infrastructure/pipeline_api.dart';
 import '../../../l10n/interface_language.dart';
@@ -630,7 +631,39 @@ class _FlowMaterial extends StatelessWidget {
               ],
             ),
           ),
-          if (p.diagrams.isNotEmpty)
+          if (p.diagrams.isNotEmpty &&
+              context.select<PipelineCubit, bool>(
+                (c) => c.state.can(PipelineCaps.diagram),
+              )) ...[
+            const SizedBox(height: 12),
+            Text(
+              context.uiText(
+                'Diagram alur dari pemilik',
+                'Flow diagrams from the owner',
+              ),
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 6),
+            Panel(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                children: [
+                  for (final (i, d) in p.diagrams.indexed) ...[
+                    if (i > 0) const Divider(height: 1),
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.account_tree_outlined),
+                      title: Text(flowDiagramLabel(name, d)),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(
+                        context,
+                      ).push(AppRoutes.flowDiagram(name, d)),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ] else if (p.diagrams.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
