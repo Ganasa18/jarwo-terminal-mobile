@@ -249,6 +249,35 @@ void main() {
     );
 
     test(
+      'a burst of session changes rebuilds a few times, keeps the last',
+      () async {
+        await client.pair(PairingCode.parse(url, '12345678'), 'test');
+        await until(() => client.state.connected);
+        var emits = 0;
+        final sub = client.stream.listen((_) => emits++);
+        for (var i = 1; i <= 40; i++) {
+          sockets.first.add(
+            jsonEncode({
+              'type': 'session',
+              'session': {
+                'id': 's1',
+                'alive': true,
+                'state': 'busy',
+                'detail': 'langkah $i',
+                'started_ms': 1,
+              },
+            }),
+          );
+        }
+        await until(() => client.state.session('s1')?.detail == 'langkah 40');
+        await Future<void>.delayed(TerminalCubit.sessionThrottle * 2);
+        expect(client.state.sessions.where((s) => s.id == 's1'), hasLength(1));
+        expect(emits, lessThan(10));
+        await sub.cancel();
+      },
+    );
+
+    test(
       'reconnect authenticates and reattaches without replaying input',
       () async {
         await client.pair(PairingCode.parse(url, '12345678'), 'test');

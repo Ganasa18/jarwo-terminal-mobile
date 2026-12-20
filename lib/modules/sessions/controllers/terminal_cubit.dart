@@ -187,6 +187,8 @@ class TerminalCubit extends Cubit<TerminalState> {
       if (generation != _generation || _closing) return;
       _saved = saved;
     } else if (type == 'sessions') {
+      // The whole list is newer than any session change still held back.
+      _pendingSessions.clear();
       _authTimer?.cancel();
       _attempt = 0;
       final first = !state.connected;
@@ -276,17 +278,20 @@ class TerminalCubit extends Cubit<TerminalState> {
     } else if (type == 'session') {
       if (frame['session'] is Json) {
         final session = TerminalSession.fromJson(frame['session'] as Json);
-        final sessions = [
-          for (final s in state.sessions)
-            if (s.id != session.id) s,
-          session,
-        ];
-        emit(
-          state.copy(
-            sessions: sessions,
-            answeredSessions: _retainAnswered(sessions),
-          ),
-        );
+        _pendingSessions[session.id] = session;
+        // A busy agent sends one per tool call: every screen watching the
+        // state rebuilds once per window instead of once per frame.
+        if (_sessionThrottle == null) {
+          _flushSessions();
+          _sessionThrottle = Timer.periodic(sessionThrottle, (timer) {
+            if (_pendingSessions.isEmpty) {
+              timer.cancel();
+              _sessionThrottle = null;
+            } else {
+              _flushSessions();
+            }
+          });
+        }
       }
     } else if (type == 'agents') {
       emit(
@@ -617,7 +622,32 @@ class TerminalCubit extends Cubit<TerminalState> {
     _requests.clear();
   }
 
+  /// The longest a session change waits before screens rebuild.
+  static const sessionThrottle = Duration(milliseconds: 200);
+  final _pendingSessions = <String, TerminalSession>{};
+  Timer? _sessionThrottle;
+
+  void _flushSessions() {
+    if (_pendingSessions.isEmpty || isClosed) return;
+    final changed = Map.of(_pendingSessions);
+    _pendingSessions.clear();
+    final sessions = [
+      for (final s in state.sessions)
+        if (!changed.containsKey(s.id)) s,
+      ...changed.values,
+    ];
+    emit(
+      state.copy(
+        sessions: sessions,
+        answeredSessions: _retainAnswered(sessions),
+      ),
+    );
+  }
+
   Future<void> _disconnect() async {
+    _sessionThrottle?.cancel();
+    _sessionThrottle = null;
+    _pendingSessions.clear();
     _generation++;
     _retry?.cancel();
     _authTimer?.cancel();
