@@ -89,3 +89,65 @@ List<DiffLine> diffLines(String patch) {
       })(),
   ];
 }
+
+/// One line of a unified diff hunk, with its numbers in the old and new
+/// file (0 where the line does not exist on that side).
+class HunkLine {
+  const HunkLine(this.mark, this.text, this.oldNo, this.newNo);
+  final String mark, text;
+  final int oldNo, newNo;
+}
+
+class DiffHunk {
+  const DiffHunk(this.header, this.lines);
+  final String header;
+  final List<HunkLine> lines;
+  int get added => lines.where((l) => l.mark == '+').length;
+  int get removed => lines.where((l) => l.mark == '-').length;
+}
+
+final _hunkHeader = RegExp(r'^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@');
+
+/// The hunks of a unified diff; file headers and anything outside a hunk
+/// are left out.
+List<DiffHunk> parseHunks(String patch) {
+  final hunks = <DiffHunk>[];
+  String? header;
+  var lines = <HunkLine>[];
+  var oldNo = 0, newNo = 0;
+  void close() {
+    if (header != null) hunks.add(DiffHunk(header!, lines));
+    header = null;
+    lines = [];
+  }
+
+  for (final raw in patch.split('\n')) {
+    final line = raw.endsWith('\r') ? raw.substring(0, raw.length - 1) : raw;
+    final match = _hunkHeader.firstMatch(line);
+    if (match != null) {
+      close();
+      header = line;
+      oldNo = int.parse(match[1]!);
+      newNo = int.parse(match[2]!);
+      continue;
+    }
+    if (line.startsWith('diff --git ')) {
+      close();
+      continue;
+    }
+    if (header == null || line.isEmpty) continue;
+    switch (line[0]) {
+      case '+':
+        lines.add(HunkLine('+', line.substring(1), 0, newNo++));
+      case '-':
+        lines.add(HunkLine('-', line.substring(1), oldNo++, 0));
+      case ' ':
+        lines.add(HunkLine(' ', line.substring(1), oldNo++, newNo++));
+      default:
+        // "\ No newline at end of file" and similar notes.
+        lines.add(HunkLine(r'\', line, 0, 0));
+    }
+  }
+  close();
+  return hunks;
+}

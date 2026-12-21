@@ -108,10 +108,33 @@ class PipelineCard {
       status = text(j, 'status', 'backlog'),
       session = text(j, 'session'),
       notes = strings(j['notes']),
-      updated = number(j, 'updated');
+      updated = number(j, 'updated'),
+      reviewer = text(j, 'reviewer'),
+      findings = text(j, 'findings'),
+      tester = text(j, 'tester'),
+      qaWhy = text(j, 'qa_why'),
+      revisions = number(j, 'revisions'),
+      retries = number(j, 'retries'),
+      qaFails = number(j, 'qa_fails'),
+      recordings = strings(j['recordings']);
   final String id, title, body, priority, estimate, status, session;
   final List<String> criteria, deps, labels, notes;
   final int updated;
+
+  /// The AI reviewer session and its last findings (empty when none).
+  final String reviewer, findings;
+
+  /// The QA session testing it in a VM; empty while it waits in the queue.
+  final String tester, qaWhy;
+  final int revisions, retries, qaFails;
+
+  /// QA recordings on the PC, relative to the workspace.
+  final List<String> recordings;
+
+  bool get inQa => status == 'qa';
+
+  /// QA sent it back at least once, and it is not done yet.
+  bool get qaFailed => qaFails > 0 && status != 'selesai';
 
   /// An agent is working on it: the PC refuses manual moves.
   bool get locked => status == 'dikerjakan' && session.isNotEmpty;

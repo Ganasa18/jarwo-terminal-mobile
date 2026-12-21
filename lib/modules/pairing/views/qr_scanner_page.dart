@@ -1,0 +1,43 @@
+import 'package:flutter/material.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+
+import '../../../l10n/interface_language.dart';
+
+class QrScannerPage extends StatefulWidget {
+  const QrScannerPage({super.key});
+  @override
+  State<QrScannerPage> createState() => _QrScannerPageState();
+}
+
+class _QrScannerPageState extends State<QrScannerPage> {
+  bool _read = false;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(context.uiText('Pindai QR Buddy', 'Scan Buddy QR code')),
+    ),
+    body: MobileScanner(
+      errorBuilder: (context, error) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            context.uiText(
+              'Kamera tidak tersedia. Izinkan kamera di Pengaturan HP, atau kembali dan ketik alamat serta kode.',
+              'Camera unavailable. Allow camera access in your phone settings, or go back and enter the address and code.',
+            ),
+          ),
+        ),
+      ),
+      onDetect: (capture) {
+        if (_read) return;
+        for (final barcode in capture.barcodes) {
+          if (barcode.rawValue != null) {
+            _read = true;
+            Navigator.of(context).pop(barcode.rawValue);
+            break;
+          }
+        }
+      },
+    ),
+  );
+}

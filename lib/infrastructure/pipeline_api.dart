@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
-import '../bloc/terminal_cubit.dart';
+import '../modules/sessions/controllers/terminal_cubit.dart';
+import '../domain/flow_diagram.dart';
 import '../domain/pipeline.dart';
 
 /// Capabilities the PC advertises for Pipeline (proposed protocol; see
@@ -13,6 +14,13 @@ abstract final class PipelineCaps {
   static const review = 'pipeline_review_v1';
   static const control = 'pipeline_control_v1';
   static const interview = 'spec_v1';
+
+  /// Flow diagrams read as shapes (`pipeline_diagram`).
+  static const diagram = 'pipeline_diagram_v1';
+
+  /// Archive a blueprint, empty its Kanban (`pipeline_archive`,
+  /// `pipeline_cards_clear`).
+  static const manage = 'pipeline_manage_v1';
 }
 
 class PipelineList {
@@ -82,6 +90,7 @@ abstract class PipelineApi {
   Future<String> document(String root, String name, String file);
   Future<UiManifest> uiManifest(String root, String name);
   Future<Uint8List?> image(String path);
+  Future<FlowDiagram> diagram(String root, String name, String diagram);
   Future<void> subscribe(String root, String name);
   Future<void> unsubscribe(String root, String name);
 
@@ -152,6 +161,17 @@ class RemotePipelineApi implements PipelineApi {
     }, const Duration(minutes: 1));
     final data = text(frame, 'data');
     return data.isEmpty ? null : base64Decode(data);
+  }
+
+  @override
+  Future<FlowDiagram> diagram(String root, String name, String diagram) async {
+    final frame = await _client.request('pipeline_diagram', {
+      'root': root,
+      'name': name,
+      'diagram': diagram,
+    });
+    final doc = frame['diagram'];
+    return FlowDiagram.fromJson(doc is Json ? doc : const {});
   }
 
   @override

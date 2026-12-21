@@ -32,3 +32,17 @@ class AgentPermission {
       options.isNotEmpty &&
       options.every((o) => o == 'allow' || o == 'deny');
 }
+
+/// Commands that can destroy work or publish it: allowing one needs a
+/// second, explicit confirmation on the phone.
+final _sensitive = RegExp(
+  r'(\brm\s+-[a-z]*[rf]|\brmdir\b|\bdel\s|\brd\s+/s|Remove-Item\b|'
+  r'\bgit\s+(push|reset\s+--hard|clean\s+-[a-z]*f|branch\s+-D|'
+  r'checkout\s+--\s|rebase|commit|tag\s+-d)|--force\b|\s-f\b.*\bpush\b|'
+  r'\bdrop\s+(table|database)\b|\btruncate\s+table\b|\bformat\s+[a-z]:|'
+  r'\bmkfs\b|\bdd\s+if=|\bshutdown\b|\bchmod\s+-R\b|\bchown\s+-R\b|'
+  r'\bnpm\s+publish\b|\bcargo\s+publish\b|\bkubectl\s+delete\b)',
+  caseSensitive: false,
+);
+
+bool isSensitiveCommand(String command) => _sensitive.hasMatch(command);

@@ -6,7 +6,7 @@ import 'package:test/test.dart';
 import 'package:jarwo_terminal_mobile/domain/conpty.dart';
 import 'package:jarwo_terminal_mobile/domain/pairing.dart';
 import 'package:jarwo_terminal_mobile/domain/credentials.dart';
-import 'package:jarwo_terminal_mobile/bloc/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/modules/sessions/controllers/terminal_cubit.dart';
 
 class MemoryCredentials implements CredentialStore {
   SavedPc? saved;
@@ -244,6 +244,35 @@ void main() {
           () => client.sendKeys('s1', List.filled(65, 'x')),
           throwsArgumentError,
         );
+        await sub.cancel();
+      },
+    );
+
+    test(
+      'a burst of session changes rebuilds a few times, keeps the last',
+      () async {
+        await client.pair(PairingCode.parse(url, '12345678'), 'test');
+        await until(() => client.state.connected);
+        var emits = 0;
+        final sub = client.stream.listen((_) => emits++);
+        for (var i = 1; i <= 40; i++) {
+          sockets.first.add(
+            jsonEncode({
+              'type': 'session',
+              'session': {
+                'id': 's1',
+                'alive': true,
+                'state': 'busy',
+                'detail': 'langkah $i',
+                'started_ms': 1,
+              },
+            }),
+          );
+        }
+        await until(() => client.state.session('s1')?.detail == 'langkah 40');
+        await Future<void>.delayed(TerminalCubit.sessionThrottle * 2);
+        expect(client.state.sessions.where((s) => s.id == 's1'), hasLength(1));
+        expect(emits, lessThan(10));
         await sub.cancel();
       },
     );

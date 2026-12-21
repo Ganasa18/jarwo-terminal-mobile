@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'app.dart';
-import 'bloc/terminal_cubit.dart';
+import 'modules/sessions/controllers/terminal_cubit.dart';
 import 'infrastructure/credential_store.dart';
 
 void main() {

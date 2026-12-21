@@ -1,7 +1,7 @@
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jarwo_terminal_mobile/presentation/code_view.dart';
-import 'package:jarwo_terminal_mobile/presentation/token_usage.dart';
+import 'package:jarwo_terminal_mobile/shared/widgets/code_view.dart';
+import 'package:jarwo_terminal_mobile/modules/usage/views/token_usage.dart';
 
 void main() {
   test('code is split into colored words per line', () {

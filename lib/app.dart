@@ -3,15 +3,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'bloc/pipeline_cubit.dart';
-import 'bloc/terminal_cubit.dart';
+import 'modules/pipeline/controllers/pipeline_cubit.dart';
+import 'modules/sessions/controllers/terminal_cubit.dart';
 import 'infrastructure/background.dart';
 import 'l10n/interface_language.dart';
 import 'infrastructure/pipeline_api.dart';
 import 'infrastructure/pipeline_demo.dart';
-import 'presentation/shell_page.dart';
-import 'presentation/session_page.dart';
-import 'presentation/widgets.dart';
+import 'modules/home/views/shell_page.dart';
+import 'routes/app_routes.dart';
+import 'shared/widgets/widgets.dart';
+import 'domain/pipeline.dart';
+import 'domain/pipeline_alerts.dart';
 import 'domain/session_alerts.dart';
 import 'theme/terminal_theme.dart';
 
@@ -29,6 +31,7 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
   InterfaceLanguage _language = InterfaceLanguage.indonesian;
   bool _languageSelected = false;
   final _navigator = GlobalKey<NavigatorState>();
+  final _shell = GlobalKey<ShellPageState>();
 
   /// Sample Pipeline data until the PC supports it:
   /// `--dart-define=JARWO_PIPELINE_DEMO=true`.
@@ -39,6 +42,10 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
   );
   StreamSubscription<TerminalState>? _watch;
   StreamSubscription<Json>? _activityWatch;
+  StreamSubscription<PipelineState>? _pipelineWatch;
+  final _pipelineAlerts = PipelineAlerts();
+  List<BlueprintSummary>? _seenBlueprints;
+  List<InterviewQuestion>? _seenQuestions;
   bool _visible = true, _serviceOn = false;
   String _serviceText = '';
 
@@ -63,13 +70,14 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
       unawaited(
         Background.notify(
           id,
-          session.title,
+          widget.client.state.sessionTitle(session),
           text(event, 'text'),
           kind: text(event, 'kind'),
         ),
       );
     });
     _watchState(widget.client.state);
+    _pipelineWatch = _pipeline.stream.listen(_watchPipeline);
     Background.onOpen(_openSession, action: _notificationAction);
     // The navigator exists only after the first frame.
     WidgetsBinding.instance.addPostFrameCallback(
@@ -112,6 +120,7 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
     unawaited(_pipeline.close());
     unawaited(_watch?.cancel());
     unawaited(_activityWatch?.cancel());
+    unawaited(_pipelineWatch?.cancel());
     for (final timer in _pendingAsk.values) {
       timer.cancel();
     }
@@ -207,7 +216,7 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
               unawaited(
                 Background.notify(
                   s.id,
-                  s.title,
+                  latest.sessionTitle(s),
                   s.detail.isEmpty ? label : '$label · ${s.detail}',
                 ),
               );
@@ -218,7 +227,7 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
         unawaited(
           Background.notify(
             s.id,
-            s.title,
+            state.sessionTitle(s),
             s.detail.isEmpty ? label : '$label · ${s.detail}',
             kind: event.kind.name,
           ),
@@ -236,9 +245,10 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
               widget.client.state.permissionFor(p.sessionId)?.permissionId !=
                   p.permissionId)
             return;
+          final session = state.session(p.sessionId);
           final shown = await Background.notify(
             p.sessionId,
-            state.session(p.sessionId)?.title ?? 'Agen minta izin',
+            session == null ? 'Agen minta izin' : state.sessionTitle(session),
             p.command.isEmpty ? '${p.tool} meminta izin' : p.command,
             kind: 'permission',
             permissionId: p.permissionId,
@@ -288,16 +298,42 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
     );
   }
 
-  /// A tapped notification: show that session on top of the home page.
+  /// A tapped notification opens the session over the current tab.
+  /// An interview question or a tied review while the app is away: a
+  /// notification that opens the blueprint (docs/PIPELINE_TERMINAL_INTEGRATION.md).
+  void _watchPipeline(PipelineState state) {
+    if (identical(state.blueprints, _seenBlueprints) &&
+        identical(state.questions, _seenQuestions)) {
+      return;
+    }
+    _seenBlueprints = state.blueprints;
+    _seenQuestions = state.questions;
+    final change = _pipelineAlerts.update(state.blueprints, state.questions);
+    for (final name in change.resolved) {
+      unawaited(Background.clear('$pipelineTagPrefix$name'));
+    }
+    if (_visible || !state.online || state.demo) return;
+    for (final alert in change.fresh) {
+      unawaited(Background.notify(alert.tag, alert.title, alert.text));
+    }
+  }
+
   void _openSession(String id) {
     final navigator = _navigator.currentState;
     if (navigator == null) return;
     navigator.popUntil((route) => route.isFirst);
-    unawaited(
-      navigator.push<void>(
-        MaterialPageRoute(builder: (_) => SessionPage(id: id)),
-      ),
-    );
+    final blueprint = pipelineBlueprintOf(id);
+    if (blueprint != null) {
+      final context = _navigator.currentContext;
+      if (context != null) AppRoutes.openBlueprint(context, blueprint);
+      return;
+    }
+    final shell = _shell.currentState;
+    if (shell != null) {
+      shell.openSession(id);
+    } else {
+      unawaited(navigator.push<void>(AppRoutes.session(id)));
+    }
   }
 
   @override
@@ -322,6 +358,8 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
       darkTheme: terminalTheme(Brightness.dark),
       themeMode: _theme,
       home: ShellPage(
+        key: _shell,
+        themeMode: _theme,
         languageButton: PopupMenuButton<InterfaceLanguage>(
           tooltip: _language.text('Bahasa', 'Language'),
           icon: const Icon(Icons.language),

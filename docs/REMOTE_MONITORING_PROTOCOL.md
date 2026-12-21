@@ -2,7 +2,7 @@
 
 Mobile keeps its existing pairing, session navigation, composer, theme and
 Terminal view. These extensions require rebuilding both mobile and Buddy.
-Buddy source in this checkout is `D:\Dev\OrangePi\apps\jarwo-buddy`.
+Buddy source in this checkout is `<salinan lokal Buddy>`.
 
 ## Approval hooks
 
@@ -69,6 +69,30 @@ Todo progress comes from the latest valid TodoWrite/update_plan tool payload
 in the actual transcript. No progress is inferred from terminal text.
 Minta ubah and Oke, lanjut return to the existing composer and preserve its
 draft. The owner must still press Kirim.
+
+## Chat Remote dan Jarwo Terminal Desktop
+
+Versi mobile dapat mengelompokkan sesi dari snapshot `sessions` dan menampilkan
+aktivitas dari `transcript`, dengan tampilan terminal sebagai cadangan. Kartu
+izin yang sudah didukung memakai `permissions`. Tampilan Chat Remote ini
+berfungsi dengan Buddy yang sudah menyediakan kontrak tersebut.
+
+Perlu pekerjaan di Buddy jika Chat Remote harus mendukung fitur berikut.
+
+- **Pertanyaan dengan pilihan dan jawaban bebas di dalam chat.** Buddy perlu
+  mengirim pertanyaan terstruktur dengan ID sesi, ID pertanyaan, teks, ID
+  pilihan, penanda jawaban bebas, status, dan batas waktu bila ada. Jawaban dari
+  HP dan desktop perlu divalidasi terhadap pertanyaan aktif yang sama.
+  Snapshot saat reconnect perlu menunjukkan status terbaru agar keputusan yang
+  sudah dijawab tidak muncul lagi. Saat ini, `AskUserQuestion` tetap mengikuti
+  alur pertanyaan terminal dan izin perintah memakai `permission_answer`.
+- **Linimasa dan tautan artefak.** Timestamp, status mulai atau selesai,
+  serta tautan PR atau tugas memerlukan metadata dari Buddy yang terikat ke
+  sesi atau item. Mobile dapat menampilkan urutan aktivitas dari transkrip
+  yang tersedia sekarang.
+- **Grup Rencana dan Otomasi.** Jika ingin menambah grup ini seperti pada
+  referensi, desktop perlu menyediakan data tugas atau jadwal yang eksplisit.
+  Status sesi aktif maupun idle tidak menyatakan bahwa sebuah tugas terjadwal.
 
 ## Verification boundary
 

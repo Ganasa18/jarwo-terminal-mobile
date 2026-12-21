@@ -1,5 +1,5 @@
 import 'package:jarwo_terminal_mobile/domain/chat.dart';
-import 'package:jarwo_terminal_mobile/presentation/screen_reader.dart';
+import 'package:jarwo_terminal_mobile/modules/sessions/controllers/screen_reader.dart';
 import 'package:test/test.dart';
 import 'package:xterm/xterm.dart';
 
@@ -61,6 +61,61 @@ void main() {
     expect(items[1].result, 'ok');
   });
 
+  test('transcript hides Codex collaboration envelopes', () {
+    const header = 'Task name: /root\r\nSender: /root/pipeline_review\r\n';
+    final items = transcriptItems({
+      'items': [
+        {'k': 'agent', 'text': 'Message Type: MESSAGE\r\n${header}Payload:'},
+        {
+          'k': 'agent',
+          'text':
+              'Message Type: FINAL_ANSWER\n'
+              'Task name: /root\nSender: /root/pipeline_review\n'
+              'Payload:\nInternal review result.',
+        },
+        {'k': 'agent', 'text': 'Message Type: a regular explanation'},
+        {'k': 'agent', 'text': 'Perbaikan selesai.'},
+      ],
+    });
+    expect(items.map((item) => item.text), [
+      'Message Type: a regular explanation',
+      'Perbaikan selesai.',
+    ]);
+  });
+
+  test(
+    'transcript removes terminal replies and keeps messages and attachments',
+    () {
+      const replies = r'[?1;2c]10;rgb:d6d6/d6d6/dede\]11;rgb:0b0b/0b0b/0e0e\';
+      const escaped =
+          '\x1b[?1;2c\x1b]10;rgb:d6d6/d6d6/dede\x1b\\'
+          '\x1b]11;rgb:0b0b/0b0b/0e0e\x07';
+      const path = r'D:\Pictures\screenshot.jpg';
+      final items = transcriptItems({
+        'items': [
+          {'k': 'agent', 'text': escaped},
+          {'k': 'user', 'text': '$replies${attachmentText(path)}\n$replies'},
+          {'k': 'user', 'text': 'Cek ${replies}hasil build.'},
+          {'k': 'agent', 'text': 'Sudah dicek.$escaped'},
+        ],
+      });
+      expect(items, hasLength(3));
+      expect(items[0].images, [path]);
+      expect(items[1].text, 'Cek hasil build.');
+      expect(items[2].text, 'Sudah dicek.');
+    },
+  );
+
+  test('screen-based chat discards echoed terminal replies', () {
+    const replies = r'[?1;2c]10;rgb:d6d6/d6d6/dede\]11;rgb:0b0b/0b0b/0e0e\';
+    final items = readScreen(
+      _screen(['› ${replies}Lanjut', replies, '• Sudah diperbaiki.']),
+    );
+    expect(items.map((item) => item.text), ['Lanjut', 'Sudah diperbaiki.']);
+    expect(promptIsVisible(_screen(['› Lan${replies}jut']), 'Lanjut'), isTrue);
+    expect(promptIsVisible(_screen(['› $replies']), replies), isFalse);
+  });
+
   test('tool summaries and group labels read like Claude mobile', () {
     final read = ChatItem(
       ChatKind.tool,
@@ -114,7 +169,7 @@ void main() {
       ' Elapsed 132.2s',
       '── ⁚ Working ────────────────────────────────────',
       '',
-      r'D:\Dev\Orange Pi\jarwo-terminal-mobile (main)',
+      r'C:\work\jarwo-terminal-mobile (main)',
       '↑167k ↓32k R4.5M CH99.4% \$3.113 (sub) 58.9%/272k (auto)',
       '(openai-codex) gpt-5.6-sol • high',
       'Jev OFF skills:antislop',
@@ -155,7 +210,7 @@ void main() {
       rule,
       '↑/↓ scroll • PageUp/PageDown jump • Ctrl+u/Ctrl+d jump • '
           'y/Enter approve • n/Esc reject',
-      r'P:\Projects\ProtoCoGent',
+      r'C:\work\project',
     ]);
     final menu = readScreenInfo(t).menu!;
     expect(menu.question, 'Approve bash?');
@@ -173,13 +228,13 @@ void main() {
       rule,
       'Allow tool: edit?',
       '',
-      r'File: D:\Dev\app\lib\main.dart',
+      r'File: C:\work\app\lib\main.dart',
       'Changes: +2 / -1',
       '-  12 | final a = 1;',
       '+  12 | final a = 2;',
       rule,
       '↑/↓ scroll • PageUp/PageDown jump • Ctrl+u/Ctrl+d jump • y/Enter approve •',
-      r'D:\Dev\app (main)',
+      r'C:\work\app (main)',
       '↑5.9k \$0.000 (sub) 2.3%/256k (auto)',
     ]);
     final menu = readScreenInfo(t).menu!;
@@ -278,7 +333,7 @@ void main() {
     final t = _screen([
       ' ▐▛███▜▌   Claude Code v2.1.310',
       '▝▜█████▛▘  Opus 5.5 with medium effort · Claude Pro',
-      r'  ▘▘ ▝▝    D:\Dev\Orange Pi\jarwo-terminal-mobile',
+      r'  ▘▘ ▝▝    C:\work\jarwo-terminal-mobile',
       '',
       '❯ perbaiki\x1b[1Ctampilan\x1b[1Cini',
       '  baris dua',
@@ -330,7 +385,7 @@ void main() {
     expect(
       summarizeTool(
         'edit',
-        '{"filePath":"D:/Dev/app/lib/main.dart","oldString":"a","newString":"b"}',
+        '{"filePath":"C:/work/app/lib/main.dart","oldString":"a","newString":"b"}',
       ).line,
       'Edited lib/main.dart',
     );

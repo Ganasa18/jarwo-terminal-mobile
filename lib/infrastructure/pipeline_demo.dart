@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../domain/flow_diagram.dart';
 import '../domain/models.dart';
 import '../domain/pipeline.dart';
 import 'pipeline_api.dart';
@@ -235,6 +236,21 @@ class DemoPipelineApi implements PipelineApi {
             session: 'demo-w2',
           ),
           _card('BIL-11', 'Validasi nomor NPWP di form tagihan', 'review'),
+          {
+            ..._card(
+              'BIL-16',
+              'Keyboard tidak menutupi kolom bayar',
+              'qa',
+              session: 'demo-w3',
+              notes: [
+                'Lingkungan Android siap.',
+                'QA: tombol Bayar tertutup keyboard di layar 360 × 800.',
+              ],
+            ),
+            'tester': 'demo-qa',
+            'qa_fails': 1,
+            'qa_why': 'Perubahan tata letak form perlu dicek di VM.',
+          },
           _card(
             'BIL-17',
             'Rekonsiliasi invoice ganda',
@@ -459,6 +475,42 @@ class DemoPipelineApi implements PipelineApi {
   Future<Uint8List?> image(String path) async => null;
 
   @override
+  Future<FlowDiagram> diagram(String root, String name, String diagram) async {
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    Json box(
+      String id,
+      double x,
+      double y,
+      String t, [
+      String shape = 'rect',
+    ]) => {
+      'id': id,
+      'x': x,
+      'y': y,
+      'w': 160,
+      'h': 56,
+      'shape': shape,
+      'text': t,
+    };
+    return FlowDiagram.fromJson({
+      'nodes': [
+        box('A', 120, 0, 'Buka aplikasi', 'stadium'),
+        box('B', 120, 110, 'Isi data akun'),
+        {...box('C', 120, 220, 'Data valid?', 'diamond'), 'h': 80},
+        box('D', 0, 360, 'Simpan akun'),
+        box('E', 240, 360, 'Tampilkan galat'),
+      ],
+      'edges': [
+        {'from': 'A', 'to': 'B', 'end': 'arrow'},
+        {'from': 'B', 'to': 'C', 'end': 'arrow'},
+        {'from': 'C', 'to': 'D', 'end': 'arrow', 'label': 'ya'},
+        {'from': 'C', 'to': 'E', 'end': 'arrow', 'label': 'tidak'},
+        {'from': 'E', 'to': 'B', 'end': 'arrow'},
+      ],
+    });
+  }
+
+  @override
   Future<void> subscribe(String root, String name) async {}
 
   @override
@@ -473,6 +525,31 @@ class DemoPipelineApi implements PipelineApi {
     await Future<void>.delayed(const Duration(milliseconds: 350));
     final a = action.params;
     final name = text(a, 'name');
+    if (action.type == 'pipeline_archive') {
+      final p = _blueprints[name]?['pipeline'] as Json?;
+      if (p == null) {
+        return const ActionOutcome(
+          OutcomeKind.failed,
+          message: 'Blueprint tidak ditemukan.',
+        );
+      }
+      final orch = p['orch'] as Json? ?? const {};
+      if (orch['running'] == true ||
+          (p['cards'] as List? ?? const []).whereType<Json>().any(
+            (c) => c['status'] == 'dikerjakan',
+          )) {
+        return const ActionOutcome(
+          OutcomeKind.failed,
+          message:
+              'Selesaikan review dan tugas Pipeline yang masih berjalan sebelum menghapus blueprint.',
+        );
+      }
+      _blueprints.remove(name);
+      const outcome = ActionOutcome(OutcomeKind.done);
+      _done[operationId] = outcome;
+      _events.add({'type': 'pipeline_changed', 'root': 'demo', 'name': name});
+      return outcome;
+    }
     try {
       _apply(action.type, name, a);
     } on StateError catch (e) {
@@ -656,6 +733,16 @@ class DemoPipelineApi implements PipelineApi {
           orch['parallel'] = number(a, 'parallel').clamp(1, maxParallel);
         }
         orch['running'] = a['run'] == true;
+      case 'pipeline_cards_clear':
+        final orch = p['orch'] as Json;
+        final cards = p['cards'] as List;
+        if (orch['running'] == true ||
+            cards.whereType<Json>().any((c) => c['status'] == 'dikerjakan')) {
+          throw StateError(
+            'Hentikan orchestrator dan tunggu issue yang dikerjakan selesai dulu.',
+          );
+        }
+        cards.clear();
       case 'pipeline_settings_save':
         final settings = AgentSettings.fromJson(a['settings'] as Json);
         if (settings.problem != null) throw StateError(settings.problem!);

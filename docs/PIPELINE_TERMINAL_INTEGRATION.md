@@ -1,7 +1,7 @@
 # Pipeline di HP: yang dibutuhkan di Jarwo Terminal (PC)
 
 Status per 2026-12-02. Sisi mobile sudah jadi (branch `feature/mobile-monitoring`).
-Sisi PC (`D:\Dev\Rust\jarwo-terminal`) belum. Sampai PC mengiklankan capability
+Sisi PC (`<repo jarwo-terminal>`) belum. Sampai PC mengiklankan capability
 di bawah, tab Pipeline di HP menampilkan "PC belum mendukung Pipeline dari HP".
 Data demo bisa dicoba tanpa PC:
 
@@ -10,7 +10,7 @@ fvm flutter run --dart-define=JARWO_PIPELINE_DEMO=true
 ```
 
 Daftar tugas PC dan skenario uji end-to-end:
-`D:/Dev/Rust/jarwo-terminal/docs/superpowers/plans/2026-12-02-pipeline-mobile-terminal-tasks.md`.
+`<repo jarwo-terminal>/docs/superpowers/plans/2026-12-02-pipeline-mobile-terminal-tasks.md`.
 Cek protokol ke PC asli tanpa HP: `fvm dart run tool/pipeline_live_check.dart <wss-url> <kode> [root]`.
 
 Engine, gate, agen, dan file tetap di PC. HP hanya membaca dan mengirim
@@ -155,22 +155,33 @@ berubah. Setelah `lagged`, cukup kirim `pipeline_changed` tanpa `name`.
 - Event `pipeline_changed` terkirim setelah agen memanggil `review_kirim`,
   `kanban_lapor`, dan `issue_tulis`.
 
-## 7. Belum di HP (lanjutan)
+## 7. Sudah di HP (2026-12-20)
 
-- Notifikasi Android untuk pertanyaan interview / review seri saat app di
-  background (bisa memakai `Background.notify` yang sudah ada begitu event
-  `spec_question` tersedia).
-- Gambar diagram alur (`pipeline_diagram`). HP saat ini hanya menampilkan
-  daftar alur dari USER_FLOW.md dan nama diagram yang diedit pemilik.
-- Hapus/arsip blueprint (`spec_delete`) dan kosongkan Kanban
-  (`flow_cards_clear`) sengaja belum disediakan di HP.
+- **Notifikasi Android** saat app di background: pertanyaan interview baru
+  (event `spec_question`) dan review yang seri. Setiap pertanyaan atau
+  review seri memberi notifikasi satu kali, dan notifikasinya hilang setelah
+  dijawab. Mengetuk notifikasi membuka blueprint-nya. Logikanya ada di
+  `lib/domain/pipeline_alerts.dart`, dan tag notifikasinya `pipeline:<nama>`.
+- **Gambar diagram alur** (`pipeline_diagram`, capability
+  `pipeline_diagram_v1`): PC mengirim bentuk dan garis dari
+  `.jarwo/diagrams/spec <blueprint> - <alur>.diag`. HP menggambarnya sendiri,
+  dan bisa di-zoom serta digeser. Diagram milik blueprint lain ditolak PC.
+- **Arsipkan blueprint** (`pipeline_archive`) dan **kosongkan Kanban**
+  (`pipeline_cards_clear`), capability `pipeline_manage_v1`, ada di menu ⋮
+  halaman blueprint. Keduanya selalu minta konfirmasi. PC menolak selama
+  review, orchestrator, atau tugas masih berjalan. Arsip memindahkan
+  blueprint ke arsip PC, bukan menghapusnya, dan mengembalikannya hanya
+  bisa dari PC.
 
 ## File mobile terkait
 
 - `lib/domain/pipeline.dart`, `lib/domain/pipeline_steps.dart`: model dan 6 tahap
+- `lib/domain/flow_diagram.dart`, `lib/modules/pipeline/views/flow_diagram_page.dart`: diagram alur
+- `lib/domain/pipeline_alerts.dart`: notifikasi Pipeline
 - `lib/infrastructure/pipeline_api.dart`: RPC remote dan capability
 - `lib/infrastructure/pipeline_demo.dart`: data demo
-- `lib/bloc/pipeline_cubit.dart`: status, aksi sekali kirim, `operation_id`
-- `lib/presentation/shell_page.dart`, `home_overview.dart`: tab Beranda/Sesi/Pipeline
-- `lib/presentation/pipeline/*`: semua layar Pipeline
+- `lib/modules/pipeline/controllers/pipeline_cubit.dart`: status, aksi sekali kirim, `operation_id`
+- `lib/modules/home/views/`: tab Beranda/Sesi/Pipeline
+- `lib/modules/pipeline/views/`: semua layar Pipeline
+- `lib/routes/app_routes.dart`: rute layar penuh
 - `test/pipeline_test.dart`, `test/pipeline_screens_test.dart`

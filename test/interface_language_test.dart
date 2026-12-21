@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jarwo_terminal_mobile/app.dart';
-import 'package:jarwo_terminal_mobile/bloc/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/modules/sessions/controllers/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/domain/credentials.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:shared_preferences/shared_preferences.dart';

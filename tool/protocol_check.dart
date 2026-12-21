@@ -3,7 +3,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import '../lib/bloc/terminal_cubit.dart';
+import '../lib/modules/sessions/controllers/terminal_cubit.dart';
 import '../lib/domain/credentials.dart';
 import '../lib/domain/pairing.dart';
 

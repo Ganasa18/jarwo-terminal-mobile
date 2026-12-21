@@ -1,6 +1,6 @@
 # Jarwo Terminal Mobile implementation
 
-Owner brief and approved mockups are copied to `docs/buddy/`. Source platform base: `D:/Dev/flutter/my_template`, Flutter 3.38.5. Work is isolated in its own repository, without template history, caches, environment assets or authentication examples.
+Owner brief and approved mockups are copied to `docs/buddy/`. Source platform base: `<template Flutter owner>`, Flutter 3.38.5. Work is isolated in its own repository, without template history, caches, environment assets or authentication examples.
 
 - [x] Copy platform base; rename identity; retain dev/staging/prod flavors.
 - [x] Test core pairing validation, authentication, revocation, reconnect, snapshots and input limits against a real local WebSocket fixture.
