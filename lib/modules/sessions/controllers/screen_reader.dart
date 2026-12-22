@@ -37,7 +37,13 @@ bool promptIsVisible(Terminal terminal, String message) {
       stripTerminalReplies(value).replaceAll(RegExp(r'\s+'), '');
   final expected = compact(message);
   if (expected.isEmpty) return false;
-  return compact(visible).contains(expected) ||
+  final shown = compact(visible);
+  // A message taller than the screen has its start scrolled out of view:
+  // its end, which the host paints last, is the proof.
+  const tail = 160;
+  return shown.contains(expected) ||
+      expected.length > tail &&
+          shown.contains(expected.substring(expected.length - tail)) ||
       RegExp(
         r'\[Pasted (?:Content|text)[^\]\n]*\]',
         caseSensitive: false,
