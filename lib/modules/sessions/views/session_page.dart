@@ -451,6 +451,47 @@ class _SessionPageState extends State<SessionPage> {
     final paste =
         _terminal.bracketedPasteMode ||
         _pasteAware.any((id) => agent == id || agent.startsWith('$id-'));
+    void checkAllowed() {
+      if (!mounted) {
+        throw StateError(
+          language.text(
+            'Halaman sesi sudah ditutup.',
+            'The session page has closed.',
+          ),
+        );
+      }
+      if (_client.state.permissionFor(widget.id) != null ||
+          asking() ||
+          readScreenInfo(_terminal).menu != null) {
+        throw StateError(
+          language.text(
+            'Agen meminta jawaban. Jawab pertanyaan dahulu untuk mengirim pesan.',
+            'Answer the agent’s question to send your message.',
+          ),
+        );
+      }
+    }
+
+    // The PC pastes and presses Enter itself: the phone does not wait for
+    // the whole message to appear on its screen, which a long paste (taller
+    // than the terminal) never did until the wait ran out.
+    if (_client.state.capabilities.contains('submit_v1')) {
+      checkAllowed();
+      if (utf8.encode(message).length > 256 * 1024) {
+        throw StateError(
+          language.text(
+            'Pesan maksimal 256 KB.',
+            'Messages are 256 KB at most.',
+          ),
+        );
+      }
+      await _client.request('submit', {
+        'id': widget.id,
+        'text': message,
+        'paste': paste,
+      }, const Duration(seconds: 15));
+      return;
+    }
     await submitPrompt(
       input: paste
           ? '\x1b[200~$message\x1b[201~'
@@ -460,26 +501,7 @@ class _SessionPageState extends State<SessionPage> {
           .where((chunk) => chunk.id == widget.id && !chunk.snapshot)
           .map((_) {}),
       echoed: () => promptIsVisible(_terminal, message),
-      checkAllowed: () {
-        if (!mounted) {
-          throw StateError(
-            language.text(
-              'Halaman sesi sudah ditutup.',
-              'The session page has closed.',
-            ),
-          );
-        }
-        if (_client.state.permissionFor(widget.id) != null ||
-            asking() ||
-            readScreenInfo(_terminal).menu != null) {
-          throw StateError(
-            language.text(
-              'Agen meminta jawaban. Jawab pertanyaan dahulu untuk mengirim pesan.',
-              'Answer the agent’s question to send your message.',
-            ),
-          );
-        }
-      },
+      checkAllowed: checkAllowed,
     );
   }
 

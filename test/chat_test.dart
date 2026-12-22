@@ -24,6 +24,16 @@ void main() {
     expect(promptIsVisible(claude, 'multiline\n' * 25), isTrue);
   });
 
+  test('a message taller than the screen counts once its end is shown', () {
+    final words = List.generate(400, (i) => 'kata$i').join(' ');
+    final tall = Terminal()..resize(40, 10);
+    tall.write('› $words');
+    expect(promptIsVisible(tall, words), isTrue);
+    final partial = Terminal()..resize(40, 10);
+    partial.write('› ${words.substring(0, words.length ~/ 2)}');
+    expect(promptIsVisible(partial, words), isFalse);
+  });
+
   test('an earlier message is not mistaken for the current prompt echo', () {
     final history = _screen([
       '› pesan yang sama',
