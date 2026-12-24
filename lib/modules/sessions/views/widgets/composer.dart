@@ -44,8 +44,11 @@ class Composer extends StatelessWidget {
     required this.onInterrupt,
     required this.onKey,
     required this.onChanged,
+    this.top,
   });
 
+  /// What the CLI asks or shows, as the upper part of the box.
+  final Widget? top;
   final TextEditingController controller;
   final FocusNode focus;
   final List<PendingImage> images;
@@ -77,15 +80,24 @@ class Composer extends StatelessWidget {
           ),
         Container(
           margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-          padding: const EdgeInsets.all(6),
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: scheme.surface,
-            border: Border.all(color: scheme.outlineVariant),
+            border: Border.all(
+              color: top == null
+                  ? scheme.outlineVariant
+                  : scheme.outline.withValues(alpha: .55),
+            ),
             borderRadius: BorderRadius.circular(26),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (top case final top?) ...[
+                top,
+                Divider(height: 1, color: scheme.outlineVariant),
+              ],
+              const SizedBox(height: 6),
               if (images.isNotEmpty)
                 SizedBox(
                   height: 76,
@@ -104,7 +116,7 @@ class Composer extends StatelessWidget {
                   ),
                 ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 6),
                 child: TextField(
                   controller: controller,
                   focusNode: focus,
@@ -129,6 +141,7 @@ class Composer extends StatelessWidget {
               ),
               Row(
                 children: [
+                  const SizedBox(width: 6),
                   IconButton.filledTonal(
                     tooltip: context.uiText(
                       'Lampiran dan tombol terminal',
@@ -174,8 +187,10 @@ class Composer extends StatelessWidget {
                             icon: const Icon(Icons.stop_rounded),
                           ),
                   ),
+                  const SizedBox(width: 6),
                 ],
               ),
+              const SizedBox(height: 6),
             ],
           ),
         ),

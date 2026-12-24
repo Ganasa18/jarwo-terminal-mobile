@@ -92,6 +92,7 @@ class ScreenMenu {
     this.numbered = true,
     this.search,
     this.total = 0,
+    this.multiple = false,
   });
 
   final String question;
@@ -105,6 +106,28 @@ class ScreenMenu {
   /// shows [options] of [total].
   final String? search;
   final int total;
+
+  /// Enter ticks an option (`☑`/`☐`); the `Submit` row sends them.
+  final bool multiple;
+
+  /// The cursor is on the row that takes an answer in the owner's words.
+  bool get typing => isTyped(selected);
+
+  /// Option [index] is that row. Enter on it while it is empty makes
+  /// Claude Code drop the whole question.
+  bool isTyped(int index) =>
+      RegExp(r'^(?:[☐☑] )?Type something\.?$').hasMatch(options[index]);
+
+  /// The row that takes the owner's words, or -1.
+  int get typedRow =>
+      [for (var i = 0; i < options.length; i++) isTyped(i)].indexOf(true);
+
+  /// The same question, wherever its cursor and ticks are now.
+  bool same(ScreenMenu other) {
+    String key(ScreenMenu m) =>
+        [m.question, m.command, ...m.options].join('\n').replaceAll('☑', '☐');
+    return key(this) == key(other);
+  }
 
   /// The command a permission prompt asks about, when the screen shows one,
   /// the line the CLI gives as its reason, and the tool's title (`Bash`).
@@ -199,6 +222,15 @@ final _footer = <RegExp>[
   RegExp(r'^(recap:|\(disable recaps)', caseSensitive: false),
 ];
 
+/// Every row, with its indent, for what a CLI's command shows (CliPanel).
+List<String> screenRows(Terminal terminal) {
+  final lines = terminal.buffer.lines;
+  return [
+    for (var i = 0; i < lines.length; i++)
+      _cells(lines[i], 0, lines[i].getTrimmedLength()),
+  ];
+}
+
 String _lineText(BufferLine line) =>
     _cells(line, 0, line.getTrimmedLength()).trim();
 
@@ -264,6 +296,10 @@ ScreenInfo readScreenInfo(Terminal terminal) {
   final from = max(0, lines.length - max<int>(terminal.viewHeight, 30));
   final visible = [
     for (var i = from; i < lines.length; i++) _lineText(lines[i]),
+  ];
+  final indents = [
+    for (var i = from; i < lines.length; i++)
+      _firstInk(lines[i], 0, lines[i].getTrimmedLength()),
   ];
   var status = '',
       elapsed = '',
@@ -351,7 +387,7 @@ ScreenInfo readScreenInfo(Terminal terminal) {
     context: context,
     contextEnglish: contextEnglish,
     completedTurn: completedTurn,
-    menu: _gateMenu(visible) ?? _menu(visible),
+    menu: _gateMenu(visible) ?? _menu(visible, indents),
   );
 }
 
@@ -373,35 +409,111 @@ String _duration(double seconds) {
   return s < 60 ? '${s}s' : '${s ~/ 60}m ${s % 60}s';
 }
 
-ScreenMenu? _menu(List<String> visible) {
-  final options = <String>[];
-  var selected = -1, start = -1;
+/// A line below a menu saying which key answers it.
+final _menuHint = RegExp(
+  r'\benter\b\s+(?:to\s+)?(?:select|confirm|continue|submit|save)\b',
+  caseSensitive: false,
+);
+
+/// The tabs over Claude Code's questions: `←  ☒ Tugas  ☐ Target  ✔ Submit  →`.
+final _questionTabs = RegExp(r'^(?:←\s+)?[☐☒]\s+\S');
+
+/// Where the answers to a multiple choice are sent; it has no number.
+final _submitRow = RegExp(r'^([❯›>▶]\s*)?Submit$');
+final _checkbox = RegExp(r'^\[([^\]])\]\s*');
+
+String _unframed(String line) =>
+    line.replaceAll(RegExp(r'^[│┃]\s*|\s*[│┃]$'), '').trim();
+
+/// A numbered menu. Descriptions may stand between the options and a rule
+/// before the last one (Claude Code's questions):
+///
+///     ❯ 1. Merah
+///          Warna api
+///       2. Type something.
+///     ─────────────
+///       3. Chat about this
+///
+/// Such gaps are only bridged above a hint that Enter selects, so numbered
+/// prose is left alone. [indents]: where each line's text starts.
+ScreenMenu? _menu(List<String> visible, List<int> indents) {
+  final options = <String>[], details = <String>[];
+  var selected = -1, start = -1, next = 0;
+  var hinted = false, gaps = false, multiple = false;
+  void add(String option, bool cursor) {
+    options.insert(0, option);
+    if (selected >= 0) selected++;
+    if (cursor) selected = 0;
+  }
+
   for (var i = visible.length - 1; i >= 0; i--) {
-    final line = visible[i].replaceAll(RegExp(r'^[│┃]\s*|\s*[│┃]$'), '');
+    final line = _unframed(visible[i]);
     final m = _menuOption.firstMatch(line);
     if (m == null) {
-      if (options.isNotEmpty) break;
+      if (options.isEmpty) continue;
+      if (!hinted) break;
+      final submit = _submitRow.firstMatch(line);
+      if (submit != null &&
+          i > 0 &&
+          _checkbox.hasMatch(
+            _menuOption.firstMatch(_unframed(visible[i - 1]))?[3] ?? '',
+          )) {
+        add('Submit', submit[1] != null);
+      } else if (line.isNotEmpty && _ruleLabel(line) == null) {
+        if (indents[i] < 4) break;
+        details.insert(0, line);
+      }
+      gaps = true;
       continue;
     }
-    options.insert(0, m[3]!.trim());
-    if (m[1] != null) selected = int.parse(m[2]!) - 1;
+    final number = int.parse(m[2]!);
+    if (options.isNotEmpty && number != next - 1) break;
+    if (options.isEmpty) {
+      hinted = visible.skip(i + 1).take(8).any(_menuHint.hasMatch);
+    }
+    var option = m[3]!.trim();
+    if (_checkbox.firstMatch(option) case final box?) {
+      multiple = true;
+      option =
+          '${box[1] == ' ' ? '☐' : '☑'} ${option.substring(box.end).trim()}';
+    }
+    if (details.isNotEmpty) {
+      // A description that began beside the name goes on below it.
+      final beside = option.contains(RegExp(r'\s{2,}'));
+      option = '$option${beside ? ' ' : ' · '}${details.join(' ')}';
+      details.clear();
+    }
+    add(option, m[1] != null);
+    next = number;
     start = i;
-    if (m[2] == '1') break;
+    if (number == 1) break;
   }
-  if (options.length < 2 ||
-      selected < 0 ||
-      !_menuOption.hasMatch(
-        visible[start].replaceAll(RegExp(r'^[│┃]\s*'), ''),
-      )) {
-    return _arrowMenu(visible) ?? _keyMenu(visible);
+  if (options.length < 2 || selected < 0 || gaps && next != 1) {
+    return _arrowMenu(visible, indents) ?? _keyMenu(visible);
   }
   var question = '';
   for (var i = start - 1; i >= max(0, start - 4); i--) {
-    final line = visible[i].replaceAll(RegExp(r'^[│┃]\s*|\s*[│┃]$'), '').trim();
+    final line = _unframed(visible[i]);
     if (line.isNotEmpty && _ruleLabel(line) == null) {
       question = line;
       break;
     }
+  }
+  for (var i = start - 1; i >= max(0, start - 24); i--) {
+    final line = _unframed(visible[i]);
+    if (_ruleLabel(line) != null) break;
+    if (!_questionTabs.hasMatch(line)) continue;
+    // All of it: a long question wraps, and the last tab lists the answers.
+    final text = StringBuffer();
+    for (final part in visible.sublist(i + 1, start).map(_unframed)) {
+      if (part.isEmpty) continue;
+      if (text.isNotEmpty) {
+        text.write(RegExp(r'^[●→]').hasMatch(part) ? '\n' : ' ');
+      }
+      text.write(part);
+    }
+    if (text.isNotEmpty) question = '$text';
+    break;
   }
   final (tool, shown, reason) = _toolBlock(visible, start);
   var effort = '';
@@ -421,6 +533,9 @@ ScreenMenu? _menu(List<String> visible) {
     reason: reason,
     tool: tool,
     effort: effort,
+    // `Submit` stands between the numbers.
+    numbered: !multiple,
+    multiple: multiple,
   );
 }
 
@@ -431,10 +546,14 @@ ScreenMenu? _menu(List<String> visible) {
 ///     (1/66)
 ///     Enter to select · Ctrl+S to set as default
 ///
+/// or with `❯`, as Claude Code asks whether a folder is trusted.
+///
 /// Only taken as a menu when a hint to press Enter follows it, so prose with
 /// an arrow is left alone. Answered like a numbered menu: arrows, then Enter.
-ScreenMenu? _arrowMenu(List<String> visible) {
-  final cursor = visible.lastIndexWhere((l) => l.startsWith('→ '));
+ScreenMenu? _arrowMenu(List<String> visible, List<int> indents) {
+  final cursor = visible.lastIndexWhere(
+    (l) => RegExp(r'^[→❯] ').hasMatch(l) && !_menuOption.hasMatch(l),
+  );
   if (cursor < 0) return null;
   bool ends(String line) =>
       line.isEmpty ||
@@ -449,26 +568,27 @@ ScreenMenu? _arrowMenu(List<String> visible) {
   while (last < visible.length - 1 && !ends(visible[last + 1])) {
     last++;
   }
-  final hint = visible
-      .skip(last + 1)
-      .take(8)
-      .any(
-        (l) => RegExp(
-          r'enter to (select|confirm)',
-          caseSensitive: false,
-        ).hasMatch(l),
-      );
-  if (!hint || last == first) return null;
+  final hint = visible.skip(last + 1).take(8).any(_menuHint.hasMatch);
+  if (!hint) return null;
+  final rows = <String>[];
+  var selected = 0;
+  for (var i = first; i <= last; i++) {
+    // Options stand right of the cursor; a long one wraps back under it.
+    if (i != cursor && indents[i] <= indents[cursor]) {
+      if (rows.isEmpty) return null;
+      rows.last = '${rows.last} ${visible[i]}';
+      continue;
+    }
+    if (i == cursor) selected = rows.length;
+    rows.add(visible[i].replaceFirst(RegExp(r'^[→❯]\s*'), ''));
+  }
+  if (rows.length < 2) return null;
   final options = [
-    for (var i = first; i <= last; i++)
-      visible[i]
-          .replaceFirst(RegExp(r'^→\s*'), '')
-          // A provider in brackets shows as the option's badge.
-          .replaceAllMapped(RegExp(r'\s*\[([^\]]+)\]'), (m) => ' (${m[1]})'),
+    for (final row in rows)
+      // A provider in brackets shows as the option's badge.
+      row.replaceAllMapped(RegExp(r'\s*\[([^\]]+)\]'), (m) => ' (${m[1]})'),
   ];
-  final models = visible
-      .sublist(first, last + 1)
-      .every((l) => RegExp(r'\[[^\]]+\]').hasMatch(l));
+  final models = rows.every((l) => RegExp(r'\[[^\]]+\]').hasMatch(l));
   // The filter line above the list and the count below it.
   String? search;
   for (var i = first - 1; i >= max(0, first - 3); i--) {
@@ -483,14 +603,35 @@ ScreenMenu? _arrowMenu(List<String> visible) {
     final m = RegExp(r'^\(\d+/(\d+)\)$').firstMatch(visible[last + 1].trim());
     if (m != null) total = int.parse(m[1]!);
   }
+  final (question, reason) = models || search != null
+      ? (models ? 'Select model' : '', '')
+      : _dialogText(visible, first);
   return ScreenMenu(
-    models ? 'Select model' : '',
+    question,
     options,
-    cursor - first,
+    selected,
+    reason: reason,
     numbered: false,
     search: search,
     total: total,
   );
+}
+
+/// What a dialog says between the rule over it and its options at [from]:
+/// its title (with the folder a trust prompt names), then the rest.
+(String, String) _dialogText(List<String> visible, int from) {
+  final top = visible.lastIndexWhere(
+    (l) => l.isNotEmpty && _ruleLabel(l) != null,
+    max(0, from - 1),
+  );
+  if (top < 0 || from - top > 24) return ('', '');
+  final lines = [
+    for (final line in visible.sublist(top + 1, from).map(_unframed))
+      if (line.isNotEmpty && line != 'Security guide') line,
+  ];
+  if (lines.isEmpty) return ('', '');
+  final title = lines.first.endsWith(':') && lines.length > 1 ? 2 : 1;
+  return (lines.take(title).join(' '), lines.skip(title).join(' '));
 }
 
 /// `◐ medium · /effort` on Claude Code's prompt border.
@@ -607,7 +748,7 @@ List<ChatItem> readScreen(Terminal terminal) {
   var lastMonospace = false;
   // Lines left of the banner after "Claude Code v…": model and folder.
   var banner = 0;
-  final stop = _inputBoxTop(terminal, start);
+  final stop = _dialogTop(terminal) ?? _inputBoxTop(terminal, start);
 
   for (var i = start; i < stop; i++) {
     final line = lines[i];
@@ -759,6 +900,27 @@ List<ChatItem> markSent(List<ChatItem> items, Iterable<String> sent) {
 
 String _squash(String value) =>
     stripTerminalReplies(value).replaceAll(RegExp(r'\s+'), ' ').trim();
+
+/// The rule over an open dialog with unnumbered options (a trust prompt): the
+/// menu card shows it, and its `❯` is no message of the owner's.
+int? _dialogTop(Terminal terminal) {
+  final lines = terminal.buffer.lines;
+  final from = max(0, lines.length - max<int>(terminal.viewHeight, 30));
+  final visible = [
+    for (var i = from; i < lines.length; i++) _lineText(lines[i]),
+  ];
+  final indents = [
+    for (var i = from; i < lines.length; i++)
+      _firstInk(lines[i], 0, lines[i].getTrimmedLength()),
+  ];
+  if (_arrowMenu(visible, indents) == null) return null;
+  final cursor = visible.lastIndexWhere((l) => RegExp(r'^[→❯] ').hasMatch(l));
+  final top = visible.lastIndexWhere(
+    (l) => l.isNotEmpty && _ruleLabel(l) != null,
+    cursor,
+  );
+  return top < 0 ? null : from + top;
+}
 
 /// Where the CLI's input box starts: the second-to-last rule near the
 /// bottom (Claude Code and Pi draw the box between two rules). What is

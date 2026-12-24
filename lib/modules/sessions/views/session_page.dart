@@ -29,7 +29,9 @@ import 'changes_page.dart';
 import 'widgets/handoff_sheet.dart';
 import 'widgets/hook_permission_card.dart';
 import 'widgets/menu_card.dart';
+import 'widgets/panel_card.dart';
 import 'widgets/phone_images.dart';
+import '../controllers/cli_panel.dart';
 import '../controllers/screen_reader.dart';
 import 'widgets/session_chrome.dart';
 import 'widgets/session_document.dart';
@@ -236,8 +238,7 @@ class _SessionPageState extends State<SessionPage> {
   int _screenOccurrences(String payload) => _screenItems
       .where(
         (item) =>
-            item.kind == ChatKind.user &&
-            screenShowsPrompt(item.text, payload),
+            item.kind == ChatKind.user && screenShowsPrompt(item.text, payload),
       )
       .length;
 
@@ -255,6 +256,10 @@ class _SessionPageState extends State<SessionPage> {
           _transcriptOccurrences(pending.payload) >= pending.occurrence,
     );
   }
+
+  /// The CLI command sent from here whose output is shown as a card.
+  CliPanel? _panel;
+  Timer? _panelTimer;
 
   /// Last model the screen named; the banner scrolls away, the model stays.
   String _model = '';
@@ -347,6 +352,8 @@ class _SessionPageState extends State<SessionPage> {
     _reviews.dispose();
     unawaited(_subscription?.cancel());
     _screenTimer?.cancel();
+    _panelTimer?.cancel();
+    _answerTimer?.cancel();
     _pollTimer?.cancel();
     _soonTimer?.cancel();
     _terminal.onOutput = null;
@@ -369,7 +376,9 @@ class _SessionPageState extends State<SessionPage> {
       final data = terminalSafe(chunk.data);
       final rows = conptyRows(data);
       if (chunk.snapshot) {
-        _terminal.write('\x1bc');
+        // The emulator has no full reset (ESC c): without this the old screen
+        // stays under the new one, with menus that are gone.
+        _terminal.write('\x1b[?1049l\x1b[m\x1b[r\x1b[H\x1b[2J\x1b[3J');
         _rows = rows ?? _rows;
         _terminal.resize(hostCols, _rows);
       } else if (rows != null && rows > _rows) {
@@ -389,6 +398,11 @@ class _SessionPageState extends State<SessionPage> {
       }
     }
     _readScreenSoon();
+    if (_answered != null) {
+      final left = _answerEnd.difference(DateTime.now());
+      const quiet = Duration(milliseconds: 200);
+      _answeredIn(left < quiet ? left : quiet);
+    }
     // New output usually means a new transcript line: fetch it shortly.
     _soonTimer ??= Timer(const Duration(milliseconds: 900), () {
       _soonTimer = null;
@@ -400,6 +414,7 @@ class _SessionPageState extends State<SessionPage> {
     if (_screenTimer?.isActive ?? false) return;
     _screenTimer = Timer(const Duration(milliseconds: 150), () {
       if (!mounted) return;
+      _readPanel();
       final info = readScreenInfo(_terminal);
       final rows = _transcript == null ? _readScreenItems() : null;
       if (info.status != _info.status ||
@@ -435,6 +450,40 @@ class _SessionPageState extends State<SessionPage> {
         );
       }
     });
+  }
+
+  void _readPanel() {
+    final panel = _panel;
+    if (panel == null || panel.settled) return;
+    final rows = screenRows(_terminal);
+    if (!panel.read(rows, rows.length - _terminal.viewHeight, DateTime.now())) {
+      return;
+    }
+    setState(() {
+      if (panel.closed) _panel = null;
+    });
+    if (panel.closed || panel.settled) _panelTimer?.cancel();
+  }
+
+  void _dropPanel() {
+    _panelTimer?.cancel();
+    if (_panel != null) setState(() => _panel = null);
+  }
+
+  /// Esc for as long as the CLI shows the panel (one inside another takes one
+  /// each); never one more, which would stop the agent's turn.
+  Future<void> _closePanel() async {
+    final panel = _panel;
+    if (panel == null) return;
+    for (var n = 0; n < 3 && panel.open && _panel == panel; n++) {
+      _input('\x1b');
+      for (var i = 0; i < 10 && _panel == panel; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        if (!mounted) return;
+        _readPanel();
+      }
+    }
+    if (_panel == panel) _dropPanel();
   }
 
   Future<void> _poll({bool followUp = false}) async {
@@ -648,6 +697,14 @@ class _SessionPageState extends State<SessionPage> {
     final images = List.of(_images);
     if ((message.isEmpty && images.isEmpty) || _sending) return;
     final language = context.interfaceLanguage;
+    final open = readScreenInfo(_terminal).menu;
+    if (open != null &&
+        open.typedRow >= 0 &&
+        images.isEmpty &&
+        _client.state.permissionFor(widget.id) == null) {
+      _answerInWords(open);
+      return;
+    }
     // An open prompt reads keys: the Enter after the message would answer
     // it (Pi's gate takes Enter as approve) without the owner choosing.
     if (_info.menu != null || _client.state.permissionFor(widget.id) != null) {
@@ -667,7 +724,16 @@ class _SessionPageState extends State<SessionPage> {
     if (askConfirmed && !await _confirmAsking()) return;
     if (!mounted) return;
     setState(() => _sending = true);
+    CliPanel? panel;
     try {
+      if (_panel != null) await _closePanel();
+      if (!mounted) return;
+      final agent = _client.state.session(widget.id)?.agent ?? '';
+      final command = images.isEmpty ? panelCommand(agent, message) : null;
+      if (command != null) {
+        final shown = panel = CliPanel(command, screenRows(_terminal));
+        setState(() => _panel = shown);
+      }
       final lines = <String>[];
       for (final image in images) {
         final result = await _client.request('upload', {
@@ -689,11 +755,20 @@ class _SessionPageState extends State<SessionPage> {
         lines.add(attachmentText(path));
       }
       final payload = [if (message.isNotEmpty) message, ...lines].join('\n\n');
-      final queue = _isBusy(_client.state.session(widget.id));
+      // The CLI runs its own command at once, also during a turn.
+      final queue = panel == null && _isBusy(_client.state.session(widget.id));
       final queuedPayload = _promptText(payload);
       final occurrence = queue ? _nextOccurrence(queuedPayload) : 0;
       final screenSeen = queue ? _screenOccurrences(queuedPayload) : 0;
       await _submit(payload, askConfirmed: askConfirmed);
+      if (panel != null && mounted && _panel == panel) {
+        panel.sent(DateTime.now());
+        _panelTimer?.cancel();
+        _panelTimer = Timer.periodic(
+          const Duration(milliseconds: 500),
+          (_) => _readPanel(),
+        );
+      }
       _message.clear();
       if (mounted) {
         setState(() {
@@ -718,7 +793,10 @@ class _SessionPageState extends State<SessionPage> {
         unawaited(_poll(followUp: true));
       });
     } on Object catch (error) {
-      if (mounted) showFailure(context, error);
+      if (mounted) {
+        if (panel != null && _panel == panel) _dropPanel();
+        showFailure(context, error);
+      }
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -826,12 +904,67 @@ class _SessionPageState extends State<SessionPage> {
     }
   }
 
+  /// Done once the screen shows what the last answer did.
+  Completer<void>? _answered;
+  Timer? _answerTimer;
+
+  /// At the latest then, also when the screen never pauses.
+  DateTime _answerEnd = DateTime(0);
+
+  void _answeredIn(Duration time) {
+    _answerTimer?.cancel();
+    _answerTimer = Timer(time, () {
+      final done = _answered;
+      _answered = null;
+      done?.complete();
+    });
+  }
+
   /// Answers a CLI menu the way a person would: move the cursor, then Enter.
+  /// A second tap waits for the screen, as the cursor moves from where it is;
+  /// a tap on a menu that is gone does nothing.
   void _choose(ScreenMenu menu, int index) {
-    if (menu.keys case final keys?) return _keys(keys[index]);
-    final steps = index - menu.selected;
-    final move = steps >= 0 ? '\x1b[B' * steps : '\x1b[A' * -steps;
-    _keys('$move\r');
+    if (_answered case final before?) {
+      unawaited(
+        before.future.then((_) {
+          if (mounted) _choose(menu, index);
+        }),
+      );
+      return;
+    }
+    final now = readScreenInfo(_terminal).menu;
+    if (now == null || !now.same(menu)) return _readScreenSoon();
+    _keys(now.keys?[index] ?? '${_steps(now, index).join()}\r');
+    _answered = Completer();
+    const wait = Duration(milliseconds: 1500);
+    _answerEnd = DateTime.now().add(wait);
+    _answeredIn(wait);
+  }
+
+  List<String> _steps(ScreenMenu menu, int index) => List.filled(
+    (index - menu.selected).abs(),
+    index > menu.selected ? '\x1b[B' : '\x1b[A',
+  );
+
+  /// Types the owner's own answer into the menu's text row. Enter sends it,
+  /// except in a multiple choice: typing ticks the row, Enter unticks it.
+  void _answerInWords(ScreenMenu menu) {
+    final answer = _message.text.trim().replaceAll(RegExp(r'\s*\n\s*'), ' ');
+    if (answer.isEmpty) return;
+    final move = _steps(menu, menu.typedRow);
+    final enter = [if (!menu.multiple) '\r'];
+    if (_client.state.capabilities.contains('keys')) {
+      try {
+        _client.sendKeys(widget.id, [...move, answer, ...enter]);
+      } on Object catch (error) {
+        showFailure(context, error);
+        return;
+      }
+    } else {
+      _keys([...move, answer, ...enter].join());
+    }
+    _message.clear();
+    _focus.unfocus();
   }
 
   Future<void> _keyQueue = Future.value();
@@ -947,7 +1080,9 @@ class _SessionPageState extends State<SessionPage> {
       // line on screen counts too, so the stop button is there.
       final busy = _isBusy(session);
       final menu = _info.menu;
-      final permission = state.permissionFor(widget.id);
+      final hook = state.permissionFor(widget.id);
+      final permission = hook != null && hook.options.isNotEmpty ? hook : null;
+      final waiting = permission != null || menu != null && writable;
       final chips = [
         if (_info.context.isNotEmpty)
           context.uiText(_info.context, _info.contextEnglish),
@@ -957,155 +1092,160 @@ class _SessionPageState extends State<SessionPage> {
         appBar: _appBar(state, session, agentName, busy),
         body: SafeArea(
           top: false,
-          child: Column(
-            children: [
-              ConnectionBanner(state),
-              Expanded(
-                child: switch (_tab) {
-                  _chatView => Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 760),
-                      child: ChatView(
-                        items: _designs.items(
-                          _qa.items(_transcript ?? _screenItems),
+          child: LayoutBuilder(
+            builder: (context, room) => Column(
+              children: [
+                ConnectionBanner(state),
+                Expanded(
+                  child: switch (_tab) {
+                    _chatView => Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 760),
+                        child: ChatView(
+                          items: _designs.items(
+                            _qa.items(_transcript ?? _screenItems),
+                          ),
+                          images: _chatImages,
+                          busy: busy && !waiting,
+                          status: _info.status,
+                          elapsed: _info.elapsed,
+                          empty: context.uiText(
+                            'Menunggu percakapan dari PC…',
+                            'Waiting for chat from the PC…',
+                          ),
+                          sent: _sent,
+                          cwd: session.cwd,
+                          agentName: agentName,
+                          special: (item) =>
+                              _reviews.card(item.review) ??
+                              _qa.card(item, session.cwd, (report) {
+                                if (!mounted) return;
+                                final draft = [
+                                  _message.text,
+                                  report,
+                                ].where((s) => s.isNotEmpty).join('\n\n');
+                                _message.value = TextEditingValue(
+                                  text: draft,
+                                  selection: TextSelection.collapsed(
+                                    offset: draft.length,
+                                  ),
+                                );
+                              }) ??
+                              _designs.card(
+                                item,
+                                _transcript ?? _screenItems,
+                                _chatImages,
+                                _designActions,
+                              ),
                         ),
-                        images: _chatImages,
-                        busy: busy,
-                        status: _info.status,
-                        elapsed: _info.elapsed,
-                        empty: context.uiText(
-                          'Menunggu percakapan dari PC…',
-                          'Waiting for chat from the PC…',
-                        ),
-                        sent: _sent,
-                        cwd: session.cwd,
-                        agentName: agentName,
-                        special: (item) =>
-                            _reviews.card(item.review) ??
-                            _qa.card(item, session.cwd, (report) {
-                              if (!mounted) return;
-                              final draft = [
-                                _message.text,
-                                report,
-                              ].where((s) => s.isNotEmpty).join('\n\n');
-                              _message.value = TextEditingValue(
-                                text: draft,
-                                selection: TextSelection.collapsed(
-                                  offset: draft.length,
-                                ),
-                              );
-                            }) ??
-                            _designs.card(
-                              item,
-                              _transcript ?? _screenItems,
-                              _chatImages,
-                              _designActions,
-                            ),
                       ),
                     ),
-                  ),
-                  _terminalView => _terminalPane(writable),
-                  _ => _document(state),
-                },
-              ),
-              if (_tab == _chatView) ...[
-                if (permission != null && permission.options.isNotEmpty)
-                  HookPermissionCard(
-                    key: ValueKey(permission.permissionId),
-                    permission: permission,
-                    agentName: agentName,
-                  )
-                else if (menu != null && writable)
-                  MenuCard(
-                    menu: menu,
-                    agentName: agentName,
-                    asking: session.status == 'ask',
-                    detail: session.detail,
-                    onChoose: (i) => _choose(menu, i),
-                    onKey: _keys,
-                  )
-                else if (session.status == 'ask')
-                  AskHint(
-                    detail: session.detail,
-                    onOpenTerminal: () => unawaited(_load(_terminalView)),
-                  ),
-                if (_queued.isNotEmpty)
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 92),
-                    child: SingleChildScrollView(
-                      reverse: true,
-                      child: Column(
-                        children: [
-                          for (final queued in _queued)
-                            QueuedRow(
-                              queued.label(context),
-                              onDismiss: queued.overdue
-                                  ? () => setState(() => _queued.remove(queued))
-                                  : null,
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                Composer(
-                  controller: _message,
-                  focus: _focus,
-                  images: _images,
-                  hint: !writable
-                      ? context.uiText('Sesi tidak aktif', 'Session inactive')
-                      : menu != null ||
-                            permission != null ||
-                            session.status == 'ask'
-                      ? context.uiText(
-                          'Jawab pertanyaan di atas dulu',
-                          'Answer the question above first',
-                        )
-                      : busy
-                      ? context.uiText(
-                          'Antre pesan ke $agentName…',
-                          'Queue a message for $agentName…',
-                        )
-                      : context.uiText(
-                          'Kirim pesan ke $agentName…',
-                          'Send a message to $agentName…',
-                        ),
-                  enabled: writable,
-                  sending: _sending,
-                  busy: busy,
-                  chips: chips,
-                  model: _model,
-                  // Slash commands must arrive as keystrokes, not pasted
-                  // text, or Codex can read `/model` as a model name.
-                  onModel: writable && !busy && menu == null
-                      ? () => _keys('/model\r')
-                      : null,
-                  showKeys: _focus.hasFocus,
-                  onAdd: () => _openAddSheet(state, writable),
-                  onRemoveImage: (i) => setState(() => _images.removeAt(i)),
-                  onSend: () => unawaited(_send()),
-                  onInterrupt: () => _input('\x1b'),
-                  onKey: _input,
-                  onChanged: () => setState(() {}),
-                ),
-              ] else if (_tab == _terminalView)
-                TerminalAccessoryBar(
-                  enabled: writable,
-                  ctrl: _ctrl,
-                  alt: _alt,
-                  expanded: _moreKeys,
-                  onKey: _typed,
-                  onCtrl: () => setState(() => _ctrl = !_ctrl),
-                  onAlt: () => setState(() => _alt = !_alt),
-                  onExpanded: () {
-                    _keysChanged = true;
-                    setState(() => _moreKeys = !_moreKeys);
-                    unawaited(_syncKeys(save: _moreKeys));
+                    _terminalView => _terminalPane(writable),
+                    _ => _document(state),
                   },
-                  onKeyboard: () => _terminalFocus.hasFocus
-                      ? _terminalFocus.unfocus()
-                      : _terminalFocus.requestFocus(),
                 ),
-            ],
+                if (_tab == _chatView) ...[
+                  if (!waiting && _panel == null && session.status == 'ask')
+                    AskHint(
+                      detail: session.detail,
+                      onOpenTerminal: () => unawaited(_load(_terminalView)),
+                    ),
+                  if (_queued.isNotEmpty)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 92),
+                      child: SingleChildScrollView(
+                        reverse: true,
+                        child: Column(
+                          children: [
+                            for (final queued in _queued)
+                              QueuedRow(
+                                queued.label(context),
+                                onDismiss: queued.overdue
+                                    ? () =>
+                                          setState(() => _queued.remove(queued))
+                                    : null,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  Composer(
+                    top: _boxTop(
+                      session,
+                      agentName,
+                      permission,
+                      writable ? menu : null,
+                      // The keyboard and its key row take their part.
+                      room.maxHeight * (_focus.hasFocus ? .45 : .6),
+                    ),
+                    controller: _message,
+                    focus: _focus,
+                    images: _images,
+                    hint: !writable
+                        ? context.uiText('Sesi tidak aktif', 'Session inactive')
+                        : permission == null && (menu?.typedRow ?? -1) >= 0
+                        ? context.uiText(
+                            'Atau tulis jawabanmu…',
+                            'Or write your own answer…',
+                          )
+                        : waiting
+                        ? context.uiText(
+                            'Pilih dulu di atas',
+                            'Choose above first',
+                          )
+                        : session.status == 'ask'
+                        ? context.uiText(
+                            'Jawab pertanyaan di atas dulu',
+                            'Answer the question above first',
+                          )
+                        : busy
+                        ? context.uiText(
+                            'Antre pesan ke $agentName…',
+                            'Queue a message for $agentName…',
+                          )
+                        : context.uiText(
+                            'Kirim pesan ke $agentName…',
+                            'Send a message to $agentName…',
+                          ),
+                    enabled: writable,
+                    sending: _sending,
+                    busy: busy && !waiting,
+                    chips: chips,
+                    model: waiting || _panel != null ? '' : _model,
+                    // Slash commands must arrive as keystrokes, not pasted
+                    // text, or Codex can read `/model` as a model name.
+                    onModel: writable && !busy && !waiting && _panel == null
+                        ? () => _keys('/model\r')
+                        : null,
+                    // A card has its own controls, and needs the room.
+                    showKeys: _focus.hasFocus && !waiting && _panel == null,
+                    onAdd: () => _openAddSheet(state, writable),
+                    onRemoveImage: (i) => setState(() => _images.removeAt(i)),
+                    onSend: () => unawaited(_send()),
+                    onInterrupt: () => _input('\x1b'),
+                    onKey: _input,
+                    onChanged: () => setState(() {}),
+                  ),
+                ] else if (_tab == _terminalView)
+                  TerminalAccessoryBar(
+                    enabled: writable,
+                    ctrl: _ctrl,
+                    alt: _alt,
+                    expanded: _moreKeys,
+                    onKey: _typed,
+                    onCtrl: () => setState(() => _ctrl = !_ctrl),
+                    onAlt: () => setState(() => _alt = !_alt),
+                    onExpanded: () {
+                      _keysChanged = true;
+                      setState(() => _moreKeys = !_moreKeys);
+                      unawaited(_syncKeys(save: _moreKeys));
+                    },
+                    onKeyboard: () => _terminalFocus.hasFocus
+                        ? _terminalFocus.unfocus()
+                        : _terminalFocus.requestFocus(),
+                  ),
+              ],
+            ),
           ),
         ),
       );
@@ -1155,6 +1295,48 @@ class _SessionPageState extends State<SessionPage> {
       }
     },
   );
+
+  /// What waits for the owner, else what a command shows, else nothing.
+  Widget? _boxTop(
+    TerminalSession session,
+    String agentName,
+    AgentPermission? permission,
+    ScreenMenu? menu,
+    double height,
+  ) {
+    if (permission != null) {
+      return HookPermissionCard(
+        key: ValueKey(permission.permissionId),
+        permission: permission,
+        agentName: agentName,
+        maxHeight: height,
+      );
+    }
+    if (menu != null) {
+      return MenuCard(
+        menu: menu,
+        agentName: agentName,
+        detail: session.detail,
+        folder: session.cwd,
+        maxHeight: height,
+        onChoose: (i) => _choose(menu, i),
+        onKey: _keys,
+      );
+    }
+    if (_panel case final panel?) {
+      return PanelCard(
+        panel: panel,
+        maxHeight: height,
+        onClose: () => unawaited(_closePanel()),
+        onKey: _keys,
+        onTerminal: () {
+          _dropPanel();
+          unawaited(_load(_terminalView));
+        },
+      );
+    }
+    return null;
+  }
 
   Widget? _menuButton() => widget.onMenu == null
       ? null
