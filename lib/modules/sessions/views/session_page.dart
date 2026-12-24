@@ -1104,6 +1104,7 @@ class _SessionPageState extends State<SessionPage> {
                         child: ChatView(
                           items: _designs.items(
                             _qa.items(_transcript ?? _screenItems),
+                            transcript: _transcript != null,
                           ),
                           images: _chatImages,
                           busy: busy && !waiting,

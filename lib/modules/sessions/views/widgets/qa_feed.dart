@@ -116,7 +116,15 @@ List<ChatItem> qaItems(List<ChatItem> rows, Map<String, Json> runs) {
     }
     if (!matched) out.add(row);
   }
-  return out..addAll(remaining.map(_QaItem.new));
+  // A run whose row is not among [rows] goes last while it is news. Later its
+  // row is only further back than what was loaded.
+  final since = DateTime.now().millisecondsSinceEpoch - 10 * 60 * 1000;
+  bool news(String id) {
+    final ended = number(runs[id]!, 'ended');
+    return ended == 0 || ended > since;
+  }
+
+  return out..addAll(remaining.where(news).map(_QaItem.new));
 }
 
 String _status(BuildContext c, Json r) => switch (r['status']) {

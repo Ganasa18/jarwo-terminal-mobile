@@ -360,11 +360,19 @@ class _UserBubble extends StatelessWidget {
 }
 
 class _Attachment extends StatefulWidget {
-  const _Attachment(this.path, this.images, {this.width = 150});
+  const _Attachment(
+    this.path,
+    this.images, {
+    this.width = 150,
+    this.whole = false,
+  });
 
   final String path;
   final ChatImages images;
   final double width;
+
+  /// The whole picture on a quiet ground, not cut to fill the box.
+  final bool whole;
 
   @override
   State<_Attachment> createState() => _AttachmentState();
@@ -375,6 +383,7 @@ class _AttachmentState extends State<_Attachment> {
   String get path => widget.path;
   ChatImages get images => widget.images;
   double get width => widget.width;
+  double get _height => widget.whole ? width * 9 / 16 : width * 2 / 3;
 
   @override
   void initState() {
@@ -426,15 +435,18 @@ class _AttachmentState extends State<_Attachment> {
     },
     child: ClipRRect(
       borderRadius: BorderRadius.circular(12),
-      child: Image.memory(
-        bytes,
-        cacheWidth: (width * MediaQuery.devicePixelRatioOf(context)).round(),
-        width: width,
-        height: width * 2 / 3,
-        errorBuilder: (_, error, stack) =>
-            _placeholder(context, loading: false),
-        fit: BoxFit.cover,
-        gaplessPlayback: true,
+      child: ColoredBox(
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        child: Image.memory(
+          bytes,
+          cacheWidth: (width * MediaQuery.devicePixelRatioOf(context)).round(),
+          width: width,
+          height: _height,
+          errorBuilder: (_, error, stack) =>
+              _placeholder(context, loading: false),
+          fit: widget.whole ? BoxFit.contain : BoxFit.cover,
+          gaplessPlayback: true,
+        ),
       ),
     ),
   );
@@ -444,7 +456,7 @@ class _AttachmentState extends State<_Attachment> {
     final name = path.split(RegExp(r'[\\/]')).last;
     return Container(
       width: loading ? width : null,
-      height: loading ? width * 2 / 3 : null,
+      height: loading ? _height : null,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest,
@@ -744,7 +756,7 @@ class _AgentText extends StatelessWidget {
             runSpacing: 8,
             children: [
               for (final path in pictures)
-                _Attachment(path, images, width: 200),
+                _Attachment(path, images, width: 280, whole: true),
             ],
           ),
         ],
@@ -887,7 +899,7 @@ class _ToolGroup extends StatelessWidget {
             runSpacing: 8,
             children: [
               for (final path in pictures.take(6))
-                _Attachment(path, images, width: 200),
+                _Attachment(path, images, width: 280, whole: true),
             ],
           ),
         ],
