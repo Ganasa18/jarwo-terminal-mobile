@@ -236,8 +236,7 @@ class _SessionPageState extends State<SessionPage> {
   int _screenOccurrences(String payload) => _screenItems
       .where(
         (item) =>
-            item.kind == ChatKind.user &&
-            screenShowsPrompt(item.text, payload),
+            item.kind == ChatKind.user && screenShowsPrompt(item.text, payload),
       )
       .length;
 
@@ -648,6 +647,14 @@ class _SessionPageState extends State<SessionPage> {
     final images = List.of(_images);
     if ((message.isEmpty && images.isEmpty) || _sending) return;
     final language = context.interfaceLanguage;
+    final open = readScreenInfo(_terminal).menu;
+    if (open != null &&
+        open.typing &&
+        images.isEmpty &&
+        _client.state.permissionFor(widget.id) == null) {
+      _answerInWords(open);
+      return;
+    }
     // An open prompt reads keys: the Enter after the message would answer
     // it (Pi's gate takes Enter as approve) without the owner choosing.
     if (_info.menu != null || _client.state.permissionFor(widget.id) != null) {
@@ -831,7 +838,33 @@ class _SessionPageState extends State<SessionPage> {
     if (menu.keys case final keys?) return _keys(keys[index]);
     final steps = index - menu.selected;
     final move = steps >= 0 ? '\x1b[B' * steps : '\x1b[A' * -steps;
+    if (menu.isTyped(index)) {
+      // Its answer is written in the message box first.
+      if (move.isNotEmpty) _keys(move);
+      _focus.requestFocus();
+      return;
+    }
     _keys('$move\r');
+  }
+
+  /// Types the owner's own answer into the menu's text row. Enter sends it,
+  /// except in a multiple choice: typing ticks the row, Enter unticks it.
+  void _answerInWords(ScreenMenu menu) {
+    final answer = _message.text.trim().replaceAll(RegExp(r'\s*\n\s*'), ' ');
+    if (answer.isEmpty) return;
+    final enter = [if (!menu.multiple) '\r'];
+    if (_client.state.capabilities.contains('keys')) {
+      try {
+        _client.sendKeys(widget.id, [answer, ...enter]);
+      } on Object catch (error) {
+        showFailure(context, error);
+        return;
+      }
+    } else {
+      _keys([answer, ...enter].join());
+    }
+    _message.clear();
+    _focus.unfocus();
   }
 
   Future<void> _keyQueue = Future.value();
@@ -957,155 +990,165 @@ class _SessionPageState extends State<SessionPage> {
         appBar: _appBar(state, session, agentName, busy),
         body: SafeArea(
           top: false,
-          child: Column(
-            children: [
-              ConnectionBanner(state),
-              Expanded(
-                child: switch (_tab) {
-                  _chatView => Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 760),
-                      child: ChatView(
-                        items: _designs.items(
-                          _qa.items(_transcript ?? _screenItems),
+          child: LayoutBuilder(
+            builder: (context, room) => Column(
+              children: [
+                ConnectionBanner(state),
+                Expanded(
+                  child: switch (_tab) {
+                    _chatView => Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 760),
+                        child: ChatView(
+                          items: _designs.items(
+                            _qa.items(_transcript ?? _screenItems),
+                          ),
+                          images: _chatImages,
+                          busy: busy,
+                          status: _info.status,
+                          elapsed: _info.elapsed,
+                          empty: context.uiText(
+                            'Menunggu percakapan dari PC…',
+                            'Waiting for chat from the PC…',
+                          ),
+                          sent: _sent,
+                          cwd: session.cwd,
+                          agentName: agentName,
+                          special: (item) =>
+                              _reviews.card(item.review) ??
+                              _qa.card(item, session.cwd, (report) {
+                                if (!mounted) return;
+                                final draft = [
+                                  _message.text,
+                                  report,
+                                ].where((s) => s.isNotEmpty).join('\n\n');
+                                _message.value = TextEditingValue(
+                                  text: draft,
+                                  selection: TextSelection.collapsed(
+                                    offset: draft.length,
+                                  ),
+                                );
+                              }) ??
+                              _designs.card(
+                                item,
+                                _transcript ?? _screenItems,
+                                _chatImages,
+                                _designActions,
+                              ),
                         ),
-                        images: _chatImages,
-                        busy: busy,
-                        status: _info.status,
-                        elapsed: _info.elapsed,
-                        empty: context.uiText(
-                          'Menunggu percakapan dari PC…',
-                          'Waiting for chat from the PC…',
-                        ),
-                        sent: _sent,
-                        cwd: session.cwd,
-                        agentName: agentName,
-                        special: (item) =>
-                            _reviews.card(item.review) ??
-                            _qa.card(item, session.cwd, (report) {
-                              if (!mounted) return;
-                              final draft = [
-                                _message.text,
-                                report,
-                              ].where((s) => s.isNotEmpty).join('\n\n');
-                              _message.value = TextEditingValue(
-                                text: draft,
-                                selection: TextSelection.collapsed(
-                                  offset: draft.length,
-                                ),
-                              );
-                            }) ??
-                            _designs.card(
-                              item,
-                              _transcript ?? _screenItems,
-                              _chatImages,
-                              _designActions,
-                            ),
                       ),
                     ),
-                  ),
-                  _terminalView => _terminalPane(writable),
-                  _ => _document(state),
-                },
-              ),
-              if (_tab == _chatView) ...[
-                if (permission != null && permission.options.isNotEmpty)
-                  HookPermissionCard(
-                    key: ValueKey(permission.permissionId),
-                    permission: permission,
-                    agentName: agentName,
-                  )
-                else if (menu != null && writable)
-                  MenuCard(
-                    menu: menu,
-                    agentName: agentName,
-                    asking: session.status == 'ask',
-                    detail: session.detail,
-                    onChoose: (i) => _choose(menu, i),
-                    onKey: _keys,
-                  )
-                else if (session.status == 'ask')
-                  AskHint(
-                    detail: session.detail,
-                    onOpenTerminal: () => unawaited(_load(_terminalView)),
-                  ),
-                if (_queued.isNotEmpty)
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 92),
-                    child: SingleChildScrollView(
-                      reverse: true,
-                      child: Column(
-                        children: [
-                          for (final queued in _queued)
-                            QueuedRow(
-                              queued.label(context),
-                              onDismiss: queued.overdue
-                                  ? () => setState(() => _queued.remove(queued))
-                                  : null,
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                Composer(
-                  controller: _message,
-                  focus: _focus,
-                  images: _images,
-                  hint: !writable
-                      ? context.uiText('Sesi tidak aktif', 'Session inactive')
-                      : menu != null ||
-                            permission != null ||
-                            session.status == 'ask'
-                      ? context.uiText(
-                          'Jawab pertanyaan di atas dulu',
-                          'Answer the question above first',
-                        )
-                      : busy
-                      ? context.uiText(
-                          'Antre pesan ke $agentName…',
-                          'Queue a message for $agentName…',
-                        )
-                      : context.uiText(
-                          'Kirim pesan ke $agentName…',
-                          'Send a message to $agentName…',
-                        ),
-                  enabled: writable,
-                  sending: _sending,
-                  busy: busy,
-                  chips: chips,
-                  model: _model,
-                  // Slash commands must arrive as keystrokes, not pasted
-                  // text, or Codex can read `/model` as a model name.
-                  onModel: writable && !busy && menu == null
-                      ? () => _keys('/model\r')
-                      : null,
-                  showKeys: _focus.hasFocus,
-                  onAdd: () => _openAddSheet(state, writable),
-                  onRemoveImage: (i) => setState(() => _images.removeAt(i)),
-                  onSend: () => unawaited(_send()),
-                  onInterrupt: () => _input('\x1b'),
-                  onKey: _input,
-                  onChanged: () => setState(() {}),
-                ),
-              ] else if (_tab == _terminalView)
-                TerminalAccessoryBar(
-                  enabled: writable,
-                  ctrl: _ctrl,
-                  alt: _alt,
-                  expanded: _moreKeys,
-                  onKey: _typed,
-                  onCtrl: () => setState(() => _ctrl = !_ctrl),
-                  onAlt: () => setState(() => _alt = !_alt),
-                  onExpanded: () {
-                    _keysChanged = true;
-                    setState(() => _moreKeys = !_moreKeys);
-                    unawaited(_syncKeys(save: _moreKeys));
+                    _terminalView => _terminalPane(writable),
+                    _ => _document(state),
                   },
-                  onKeyboard: () => _terminalFocus.hasFocus
-                      ? _terminalFocus.unfocus()
-                      : _terminalFocus.requestFocus(),
                 ),
-            ],
+                if (_tab == _chatView) ...[
+                  if (permission != null && permission.options.isNotEmpty)
+                    HookPermissionCard(
+                      key: ValueKey(permission.permissionId),
+                      permission: permission,
+                      agentName: agentName,
+                    )
+                  else if (menu != null && writable)
+                    MenuCard(
+                      menu: menu,
+                      agentName: agentName,
+                      asking: session.status == 'ask',
+                      detail: session.detail,
+                      // The keyboard and its key row take their part.
+                      maxHeight: room.maxHeight * (_focus.hasFocus ? .45 : .6),
+                      onChoose: (i) => _choose(menu, i),
+                      onKey: _keys,
+                    )
+                  else if (session.status == 'ask')
+                    AskHint(
+                      detail: session.detail,
+                      onOpenTerminal: () => unawaited(_load(_terminalView)),
+                    ),
+                  if (_queued.isNotEmpty)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 92),
+                      child: SingleChildScrollView(
+                        reverse: true,
+                        child: Column(
+                          children: [
+                            for (final queued in _queued)
+                              QueuedRow(
+                                queued.label(context),
+                                onDismiss: queued.overdue
+                                    ? () =>
+                                          setState(() => _queued.remove(queued))
+                                    : null,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  Composer(
+                    controller: _message,
+                    focus: _focus,
+                    images: _images,
+                    hint: !writable
+                        ? context.uiText('Sesi tidak aktif', 'Session inactive')
+                        : permission == null && (menu?.typing ?? false)
+                        ? context.uiText(
+                            'Tulis jawabanmu…',
+                            'Write your answer…',
+                          )
+                        : menu != null ||
+                              permission != null ||
+                              session.status == 'ask'
+                        ? context.uiText(
+                            'Jawab pertanyaan di atas dulu',
+                            'Answer the question above first',
+                          )
+                        : busy
+                        ? context.uiText(
+                            'Antre pesan ke $agentName…',
+                            'Queue a message for $agentName…',
+                          )
+                        : context.uiText(
+                            'Kirim pesan ke $agentName…',
+                            'Send a message to $agentName…',
+                          ),
+                    enabled: writable,
+                    sending: _sending,
+                    busy: busy,
+                    chips: chips,
+                    model: _model,
+                    // Slash commands must arrive as keystrokes, not pasted
+                    // text, or Codex can read `/model` as a model name.
+                    onModel: writable && !busy && menu == null
+                        ? () => _keys('/model\r')
+                        : null,
+                    showKeys: _focus.hasFocus,
+                    onAdd: () => _openAddSheet(state, writable),
+                    onRemoveImage: (i) => setState(() => _images.removeAt(i)),
+                    onSend: () => unawaited(_send()),
+                    onInterrupt: () => _input('\x1b'),
+                    onKey: _input,
+                    onChanged: () => setState(() {}),
+                  ),
+                ] else if (_tab == _terminalView)
+                  TerminalAccessoryBar(
+                    enabled: writable,
+                    ctrl: _ctrl,
+                    alt: _alt,
+                    expanded: _moreKeys,
+                    onKey: _typed,
+                    onCtrl: () => setState(() => _ctrl = !_ctrl),
+                    onAlt: () => setState(() => _alt = !_alt),
+                    onExpanded: () {
+                      _keysChanged = true;
+                      setState(() => _moreKeys = !_moreKeys);
+                      unawaited(_syncKeys(save: _moreKeys));
+                    },
+                    onKeyboard: () => _terminalFocus.hasFocus
+                        ? _terminalFocus.unfocus()
+                        : _terminalFocus.requestFocus(),
+                  ),
+              ],
+            ),
           ),
         ),
       );

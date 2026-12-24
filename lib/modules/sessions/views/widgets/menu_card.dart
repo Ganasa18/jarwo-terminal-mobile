@@ -18,6 +18,7 @@ class MenuCard extends StatelessWidget {
     required this.onKey,
     this.enabled = true,
     this.desktopApproval = false,
+    this.maxHeight,
   });
 
   final ScreenMenu menu;
@@ -25,6 +26,7 @@ class MenuCard extends StatelessWidget {
   final bool asking;
   final bool enabled;
   final bool desktopApproval;
+  final double? maxHeight;
   final void Function(int index) onChoose;
 
   /// Types keys into the CLI: Esc to close a picker, ←/→ for effort.
@@ -36,7 +38,7 @@ class MenuCard extends StatelessWidget {
     return Container(
       width: double.infinity,
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * .6,
+        maxHeight: maxHeight ?? MediaQuery.sizeOf(context).height * .6,
       ),
       margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
       decoration: BoxDecoration(
@@ -293,9 +295,9 @@ class MenuCard extends StatelessWidget {
                         'Pilih di $agentName',
                         'Choose an option in $agentName',
                       ),
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+                textAlign: menu.question.contains('\n')
+                    ? TextAlign.start
+                    : TextAlign.center,
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
@@ -305,6 +307,13 @@ class MenuCard extends StatelessWidget {
             const SizedBox(width: 40),
           ],
         ),
+        if (menu.reason.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            menu.reason,
+            style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+          ),
+        ],
         const SizedBox(height: 8),
         if (menu.search case final search?) ...[
           _Search(search, total: menu.total, onKey: onKey),
@@ -321,7 +330,10 @@ class MenuCard extends StatelessWidget {
                 _OptionRow(
                   menu.options[i],
                   number: menu.keys == null && menu.numbered ? i + 1 : null,
-                  checked: current >= 0 ? i == current : i == menu.selected,
+                  // Ticked options carry their own box.
+                  checked:
+                      !menu.multiple &&
+                      (current >= 0 ? i == current : i == menu.selected),
                   onTap: () => onChoose(i),
                 ),
               ],
