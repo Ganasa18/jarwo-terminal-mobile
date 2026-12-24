@@ -41,11 +41,14 @@ class MainActivity : FlutterActivity() {
     private val backgroundChannel = "id.jarwo.terminal/background"
     private val notificationPermissionRequest = 4204
     private var background: MethodChannel? = null
+    private val files = PhoneFiles(this)
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, imageChannel)
             .setMethodCallHandler { call, result -> handleImageCall(call, result) }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "id.jarwo.terminal/files")
+            .setMethodCallHandler { call, result -> files.handle(call, result) }
         Alerts.channels(this)
         background = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, backgroundChannel)
             .apply { setMethodCallHandler { call, result -> handleBackgroundCall(call, result) } }
@@ -230,6 +233,7 @@ class MainActivity : FlutterActivity() {
     @Deprecated("Deprecated in Android SDK, retained for FlutterActivity compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (files.onResult(requestCode, resultCode, data)) return
         if (requestCode != pickImageRequest && requestCode != photoRequest) return
         val result = pending ?: return
         pending = null

@@ -35,6 +35,10 @@ import '../controllers/cli_panel.dart';
 import '../controllers/screen_reader.dart';
 import 'widgets/session_chrome.dart';
 import 'widgets/session_document.dart';
+import 'widgets/session_files.dart';
+import 'widgets/file_card.dart';
+import '../controllers/file_transfers.dart';
+import '../../../domain/shared_file.dart';
 import '../../../shared/widgets/widgets.dart';
 
 class SessionPage extends StatefulWidget {
@@ -68,6 +72,9 @@ final double _cellWidth =
 
 const _chatView = 0, _terminalView = 1, _summaryView = 2, _filesView = 3;
 
+/// Documents of the session; [_filesView] is its Git changes.
+const _documentsView = 4;
+
 bool _sameMessages(List<ChatItem>? before, List<ChatItem> after) {
   if (before == null || before.length != after.length) return false;
   for (var i = 0; i < before.length; i++) {
@@ -77,6 +84,7 @@ bool _sameMessages(List<ChatItem>? before, List<ChatItem> after) {
         a.name != b.name ||
         a.result != b.result ||
         a.review != b.review ||
+        !listEquals(a.shared, b.shared) ||
         !listEquals(a.pics, b.pics)) {
       return false;
     }
@@ -87,19 +95,20 @@ bool _sameMessages(List<ChatItem>? before, List<ChatItem> after) {
 /// Unsent text and pictures per session, kept while the app runs so leaving
 /// a session does not throw the message away. The text is also written to
 /// [DraftStore], so it outlives the app.
-final _drafts = <String, (String, List<PendingImage>)>{};
+final _drafts = <String, (String, List<PendingImage>, List<PendingFile>)>{};
 
 class _QueuedMessage {
   _QueuedMessage(
     this.message,
     this.imageCount,
+    this.fileCount,
     this.payload,
     this.occurrence,
     this.screenSeen,
   );
 
   final String message, payload;
-  final int imageCount, occurrence;
+  final int imageCount, fileCount, occurrence;
 
   /// Copies of the message the screen showed as the owner's before it was
   /// sent: one more confirms it when the CLI has no readable transcript.
@@ -122,10 +131,18 @@ class _QueuedMessage {
 
   String label(BuildContext context) => message.isNotEmpty
       ? message
-      : context.uiText(
-          '$imageCount gambar',
-          '$imageCount ${imageCount == 1 ? 'image' : 'images'}',
-        );
+      : [
+          if (imageCount > 0)
+            context.uiText(
+              '$imageCount gambar',
+              '$imageCount ${imageCount == 1 ? 'image' : 'images'}',
+            ),
+          if (fileCount > 0)
+            context.uiText(
+              '$fileCount file',
+              '$fileCount ${fileCount == 1 ? 'file' : 'files'}',
+            ),
+        ].join(', ');
 }
 
 class _SessionPageState extends State<SessionPage> {
@@ -184,6 +201,13 @@ class _SessionPageState extends State<SessionPage> {
   bool _summaryTruncated = false;
   int _documentGeneration = 0;
   final List<PendingImage> _images = [];
+  final List<PendingFile> _attached = [];
+  late final _transfers = FileTransfers.of(_client);
+  late final _fileActions = FileActions(
+    session: widget.id,
+    transfers: _transfers,
+    onUse: _useFile,
+  );
 
   /// The CLI's transcript, when Buddy can read it; otherwise the screen.
   List<ChatItem>? _transcript;
@@ -293,7 +317,10 @@ class _SessionPageState extends State<SessionPage> {
         : widget.initialPrompt.isNotEmpty
         ? widget.initialPrompt
         : draft?.$1 ?? '';
-    if (draft != null) _images.addAll(draft.$2);
+    if (draft != null) {
+      _images.addAll(draft.$2);
+      _attached.addAll(draft.$3);
+    }
     if (draft == null && _message.text.isEmpty && !widget.sendInitialPrompt) {
       unawaited(
         DraftStore.read(widget.id).then((text) {
@@ -339,10 +366,14 @@ class _SessionPageState extends State<SessionPage> {
 
   @override
   void dispose() {
-    if (_message.text.trim().isEmpty && _images.isEmpty) {
+    if (_message.text.trim().isEmpty && _images.isEmpty && _attached.isEmpty) {
       _drafts.remove(widget.id);
     } else {
-      _drafts[widget.id] = (_message.text, List.of(_images));
+      _drafts[widget.id] = (
+        _message.text,
+        List.of(_images),
+        List.of(_attached),
+      );
     }
     if (_draftTimer?.isActive ?? false) _saveDraft();
     _draftTimer?.cancel();
@@ -695,12 +726,16 @@ class _SessionPageState extends State<SessionPage> {
   Future<void> _send() async {
     final message = _message.text.trim();
     final images = List.of(_images);
-    if ((message.isEmpty && images.isEmpty) || _sending) return;
+    final files = List.of(_attached);
+    if ((message.isEmpty && images.isEmpty && files.isEmpty) || _sending) {
+      return;
+    }
     final language = context.interfaceLanguage;
     final open = readScreenInfo(_terminal).menu;
     if (open != null &&
         open.typedRow >= 0 &&
         images.isEmpty &&
+        files.isEmpty &&
         _client.state.permissionFor(widget.id) == null) {
       _answerInWords(open);
       return;
@@ -729,7 +764,9 @@ class _SessionPageState extends State<SessionPage> {
       if (_panel != null) await _closePanel();
       if (!mounted) return;
       final agent = _client.state.session(widget.id)?.agent ?? '';
-      final command = images.isEmpty ? panelCommand(agent, message) : null;
+      final command = images.isEmpty && files.isEmpty
+          ? panelCommand(agent, message)
+          : null;
       if (command != null) {
         final shown = panel = CliPanel(command, screenRows(_terminal));
         setState(() => _panel = shown);
@@ -754,6 +791,12 @@ class _SessionPageState extends State<SessionPage> {
         _chatImages.keep(path, image.bytes);
         lines.add(attachmentText(path));
       }
+      for (final file in files) {
+        final path = await _transfers.send(widget.id, file, () {
+          if (mounted) setState(() {});
+        });
+        lines.add(fileText(path));
+      }
       final payload = [if (message.isNotEmpty) message, ...lines].join('\n\n');
       // The CLI runs its own command at once, also during a turn.
       final queue = panel == null && _isBusy(_client.state.session(widget.id));
@@ -770,6 +813,9 @@ class _SessionPageState extends State<SessionPage> {
         );
       }
       _message.clear();
+      for (final file in files) {
+        file.discard();
+      }
       if (mounted) {
         setState(() {
           if (queue) {
@@ -777,6 +823,7 @@ class _SessionPageState extends State<SessionPage> {
               _QueuedMessage(
                 message,
                 images.length,
+                files.length,
                 queuedPayload,
                 occurrence,
                 screenSeen,
@@ -785,6 +832,7 @@ class _SessionPageState extends State<SessionPage> {
             _reconcileQueue();
           }
           _images.clear();
+          _attached.clear();
           _sent++;
         });
       }
@@ -836,6 +884,79 @@ class _SessionPageState extends State<SessionPage> {
     }
   }
 
+  /// Documents from the phone's storage. A picture goes the picture's way, so
+  /// the chat shows it as one.
+  Future<void> _pickFiles() async {
+    final room = maxFiles - _attached.length;
+    final language = context.interfaceLanguage;
+    if (room <= 0) {
+      showFailure(
+        context,
+        language.text(
+          'Maksimal $maxFiles file per pesan.',
+          'You can attach up to $maxFiles files per message.',
+        ),
+      );
+      return;
+    }
+    try {
+      final picked = await pickPhoneFiles(room);
+      if (picked == null) return;
+      final taken = <PendingFile>[], refused = <String>[];
+      for (final file in picked.$1) {
+        final why = file.local.isEmpty
+            ? language.text('lebih dari 25 MB', 'over 25 MB')
+            : file.size == 0
+            ? language.text('kosong', 'empty')
+            : !canSendFile(file.name)
+            ? language.text('jenisnya tidak didukung', 'type not supported')
+            : '';
+        if (why.isEmpty && mounted) {
+          taken.add(file);
+        } else {
+          file.discard();
+          refused.add('${file.name}: $why');
+        }
+      }
+      if (!mounted) return;
+      if (taken.isNotEmpty) setState(() => _attached.addAll(taken));
+      if (picked.$2 > room) {
+        refused.add(
+          language.text(
+            'Hanya $room file ditambahkan (maks $maxFiles).',
+            'Added $room ${room == 1 ? 'file' : 'files'} (limit $maxFiles).',
+          ),
+        );
+      }
+      if (refused.isNotEmpty) showFailure(context, refused.join('\n'));
+    } on Object catch (error) {
+      if (mounted) showFailure(context, error);
+    }
+  }
+
+  /// A file that is on the PC already, into the message box.
+  void _useFile(SharedFile file) {
+    if (!mounted) return;
+    if (_attached.any((f) => f.remote == file.path)) {
+      if (_tab != _chatView) unawaited(_load(_chatView));
+      return;
+    }
+    if (_attached.length >= maxFiles) {
+      showFailure(
+        context,
+        context.uiText(
+          'Maksimal $maxFiles file per pesan.',
+          'You can attach up to $maxFiles files per message.',
+        ),
+      );
+      return;
+    }
+    setState(
+      () => _attached.add(PendingFile(file.name, file.size, remote: file.path)),
+    );
+    if (_tab != _chatView) unawaited(_load(_chatView));
+  }
+
   Future<void> _load(int tab) async {
     if (tab == _filesView) {
       // Changes have their own page, with diffs per file and hunk.
@@ -854,7 +975,7 @@ class _SessionPageState extends State<SessionPage> {
     if (tab == _chatView || tab == _summaryView) {
       unawaited(_poll(followUp: true));
     }
-    if (tab < _summaryView) return;
+    if (tab < _summaryView || tab == _documentsView) return;
     final capability = tab == _summaryView ? 'summary' : 'files';
     if (!_client.state.capabilities.contains(capability)) return;
     setState(() => _loading = true);
@@ -1003,36 +1124,50 @@ class _SessionPageState extends State<SessionPage> {
     if (state.capabilities.contains('summary') ||
         state.capabilities.contains('transcript'))
       (_summaryView, Icons.subject, context.uiText('Ringkasan', 'Summary')),
+    if (state.capabilities.contains('files_v1'))
+      (
+        _documentsView,
+        Icons.insert_drive_file_outlined,
+        context.uiText('File', 'Files'),
+      ),
     if (state.capabilities.contains('files'))
       (
         _filesView,
-        Icons.insert_drive_file_outlined,
-        context.uiText('File', 'Files'),
+        Icons.difference_outlined,
+        context.uiText('Perubahan', 'Changes'),
       ),
   ];
 
   void _openAddSheet(TerminalState state, bool writable) {
     final canUpload = state.capabilities.contains('upload');
+    final canSend = state.capabilities.contains('files_v1');
+    final attach = writable && Platform.isAndroid;
     unawaited(
       showAddSheet(
         context,
-        canAttach: writable && canUpload && Platform.isAndroid,
-        attachNote: !canUpload
+        canAttach: attach && canUpload,
+        canAttachFiles: attach && canSend,
+        note: !Platform.isAndroid
+            ? context.uiText(
+                'Lampiran tersedia di Android.',
+                'Attachments are available on Android.',
+              )
+            : !canUpload
             ? context.uiText(
                 'Lampiran memerlukan Buddy PC terbaru.',
                 'Attachments require the latest Buddy for PC.',
               )
-            : !Platform.isAndroid
+            : !canSend
             ? context.uiText(
-                'Lampiran gambar tersedia di Android.',
-                'Image attachments are available on Android.',
+                'Kirim file memerlukan Jarwo Terminal PC terbaru.',
+                'Sending files requires the latest Jarwo Terminal for PC.',
               )
-            : '',
+            : context.uiText(
+                'Word, Excel, PDF, Markdown, teks, dan gambar. Maksimal 25 MB per file.',
+                'Word, Excel, PDF, Markdown, text and pictures. Up to 25 MB per file.',
+              ),
         onImage: (method) => unawaited(_pickImage(method)),
-        onKey: _input,
-        views: _views(state),
-        currentView: _tab,
-        onView: (view) => unawaited(_load(view)),
+        onFile: () => unawaited(_pickFiles()),
       ),
     );
   }
@@ -1117,6 +1252,9 @@ class _SessionPageState extends State<SessionPage> {
                           sent: _sent,
                           cwd: session.cwd,
                           agentName: agentName,
+                          files: state.capabilities.contains('files_v1')
+                              ? _fileActions
+                              : null,
                           special: (item) =>
                               _reviews.card(item.review) ??
                               _qa.card(item, session.cwd, (report) {
@@ -1142,6 +1280,12 @@ class _SessionPageState extends State<SessionPage> {
                       ),
                     ),
                     _terminalView => _terminalPane(writable),
+                    _documentsView => SessionDocuments(
+                      key: ValueKey(widget.id),
+                      actions: _fileActions,
+                      request: () =>
+                          _client.request('file_list', {'id': widget.id}),
+                    ),
                     _ => _document(state),
                   },
                 ),
@@ -1182,6 +1326,11 @@ class _SessionPageState extends State<SessionPage> {
                     controller: _message,
                     focus: _focus,
                     images: _images,
+                    files: _attached,
+                    onRemoveFile: (file) {
+                      setState(() => _attached.remove(file));
+                      file.discard();
+                    },
                     hint: !writable
                         ? context.uiText('Sesi tidak aktif', 'Session inactive')
                         : permission == null && (menu?.typedRow ?? -1) >= 0

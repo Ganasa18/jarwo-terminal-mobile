@@ -111,7 +111,7 @@ class ActivityPage extends StatelessWidget {
                   color: s.alive
                       ? JarwoColors.done
                       : Theme.of(context).colorScheme.onSurfaceVariant,
-                  title: s.projectName.isEmpty ? terminal.sessionTitle(s) : s.projectName,
+                  title: s.projectName.isEmpty ? terminal.sessionTitle(s, english: context.english) : s.projectName,
                   detail: [
                     terminal.agent(s.agent)?.name ?? s.agent,
                     sessionStatusText(context, terminal, s),
@@ -150,7 +150,7 @@ class ActivityPage extends StatelessWidget {
         _Row(
           icon: Icons.help_outline,
           color: JarwoColors.ask,
-          title: s.projectName.isEmpty ? terminal.sessionTitle(s) : s.projectName,
+          title: s.projectName.isEmpty ? terminal.sessionTitle(s, english: context.english) : s.projectName,
           detail: [
             terminal.agent(s.agent)?.name ?? s.agent,
             if (s.detail.isEmpty)

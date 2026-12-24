@@ -279,6 +279,13 @@ void main() {
         AgentProfile.fromJson({'id': 'local', 'name': 'Local Agent'}),
       ],
     );
+    // Placeholder in the language of the app; a name of the owner's stays.
+    String english(String title) => state.sessionTitle(
+      TerminalSession.fromJson({'id': 'e', 'title': title, 'agent': 'codex'}),
+      english: true,
+    );
+    expect(english('Codex baru'), 'New Codex');
+    expect(english('Kasir baru'), 'Kasir baru');
     String displayed(String title, List<String> chain) => state.sessionTitle(
       TerminalSession.fromJson({
         'title': title,

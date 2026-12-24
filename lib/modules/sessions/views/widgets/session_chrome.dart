@@ -49,7 +49,7 @@ PreferredSizeWidget sessionAppBar(
   final projectName = session.projectName;
   final status = _sessionStatus(context, state, session);
   final chat = openTerminal != null;
-  final title = state.sessionTitle(session);
+  final title = state.sessionTitle(session, english: context.english);
   final fallback = projectName.isNotEmpty ? projectName : agentName;
   final needsReply =
       state.connected &&

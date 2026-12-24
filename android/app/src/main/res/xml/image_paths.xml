@@ -2,4 +2,8 @@
 <!-- Camera photos are written here before they are read and deleted. -->
 <paths>
     <cache-path name="camera" path="camera/" />
+    <!-- The file being shared, under its own name. -->
+    <cache-path name="share" path="share/" />
+    <!-- Files kept from the PC on Android 9 and older. -->
+    <external-files-path name="downloads" path="Download/" />
 </paths>

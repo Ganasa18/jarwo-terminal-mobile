@@ -22,7 +22,7 @@ class BackgroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val notification = Alerts.ongoing(this, intent?.getStringExtra("text") ?: "Tersambung ke PC")
+        val notification = Alerts.ongoing(this, intent?.getStringExtra("text") ?: Alerts.words(this, "Tersambung ke PC", "Connected to the PC"))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(
                 Alerts.ONGOING_ID,
@@ -59,18 +59,24 @@ object Alerts {
     private const val CONNECTION = "connection"
     private const val ASK = "ask"
 
+    /** The language chosen in the app (`_languageKey` in lib/app.dart). */
+    fun words(context: Context, indonesian: String, english: String): String {
+        val saved = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+        return if (saved.getString("flutter.jarwo_terminal.interface_language", null) == "en") english else indonesian
+    }
+
     fun channels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(CONNECTION, "Koneksi ke PC", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Tetap tersambung ke PC saat app di latar."
+            NotificationChannel(CONNECTION, words(context, "Koneksi ke PC", "Connection to the PC"), NotificationManager.IMPORTANCE_LOW).apply {
+                description = words(context, "Tetap tersambung ke PC saat app di latar.", "Stays connected to the PC while the app is in the background.")
                 setShowBadge(false)
             },
         )
         manager.createNotificationChannel(
-            NotificationChannel(ASK, "Agen minta izin", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Saat agen menunggu jawaban izin dari pemilik."
+            NotificationChannel(ASK, words(context, "Agen minta izin", "Agents asking for permission"), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = words(context, "Saat agen menunggu jawaban izin dari pemilik.", "When an agent waits for the owner to allow something.")
             },
         )
     }
@@ -107,9 +113,9 @@ object Alerts {
             .setAutoCancel(true)
             .setContentIntent(open(context, session, permission))
         if (kind == "permission" && !permission.isNullOrEmpty()) {
-            if (options.contains("allow")) builder.addAction(0, "Izinkan", open(context, session, permission, "allow"))
-            if (options.contains("deny")) builder.addAction(0, "Tolak", open(context, session, permission, "deny"))
-            builder.addAction(0, "Buka", open(context, session, permission))
+            if (options.contains("allow")) builder.addAction(0, words(context, "Izinkan", "Allow"), open(context, session, permission, "allow"))
+            if (options.contains("deny")) builder.addAction(0, words(context, "Tolak", "Deny"), open(context, session, permission, "deny"))
+            builder.addAction(0, words(context, "Buka", "Open"), open(context, session, permission))
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = context.getSystemService(NotificationManager::class.java).getNotificationChannel(ASK)

@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../../../../l10n/interface_language.dart';
+import '../../controllers/file_transfers.dart';
+import 'file_card.dart';
 
 class PendingImage {
   const PendingImage(this.name, this.mime, this.bytes);
@@ -30,6 +32,7 @@ class Composer extends StatelessWidget {
     required this.controller,
     required this.focus,
     required this.images,
+    this.files = const [],
     required this.hint,
     required this.enabled,
     required this.sending,
@@ -40,6 +43,7 @@ class Composer extends StatelessWidget {
     required this.showKeys,
     required this.onAdd,
     required this.onRemoveImage,
+    this.onRemoveFile,
     required this.onSend,
     required this.onInterrupt,
     required this.onKey,
@@ -52,6 +56,7 @@ class Composer extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode focus;
   final List<PendingImage> images;
+  final List<PendingFile> files;
   final String hint;
   final bool enabled, sending, busy, showKeys;
   final List<String> chips;
@@ -59,12 +64,16 @@ class Composer extends StatelessWidget {
   final VoidCallback? onModel;
   final VoidCallback onAdd, onSend, onInterrupt, onChanged;
   final void Function(int index) onRemoveImage;
+  final void Function(PendingFile file)? onRemoveFile;
   final void Function(String data) onKey;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final hasMessage = controller.text.trim().isNotEmpty || images.isNotEmpty;
+    final hasMessage =
+        controller.text.trim().isNotEmpty ||
+        images.isNotEmpty ||
+        files.isNotEmpty;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -115,6 +124,26 @@ class Composer extends StatelessWidget {
                     ],
                   ),
                 ),
+              if (files.isNotEmpty)
+                SizedBox(
+                  width: double.infinity,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.fromLTRB(10, 4, 2, 0),
+                    child: Row(
+                      children: [
+                        for (final file in files)
+                          FileChip(
+                            file,
+                            key: ObjectKey(file),
+                            onRemove: sending
+                                ? null
+                                : () => onRemoveFile?.call(file),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 6),
                 child: TextField(
@@ -144,8 +173,8 @@ class Composer extends StatelessWidget {
                   const SizedBox(width: 6),
                   IconButton.filledTonal(
                     tooltip: context.uiText(
-                      'Lampiran dan tombol terminal',
-                      'Attachments and terminal keys',
+                      'Tambahkan ke pesan',
+                      'Add to message',
                     ),
                     onPressed: enabled && !sending ? onAdd : null,
                     icon: const Icon(Icons.add, size: 24),
@@ -204,7 +233,7 @@ class Composer extends StatelessWidget {
   }
 }
 
-const maxImages = 4;
+const maxImages = 4, maxFiles = 4;
 
 /// Accessory keys that a phone keyboard does not expose reliably. The
 /// terminal itself owns normal text input; this bar is not another editor.
@@ -418,48 +447,44 @@ class _AddTile extends StatelessWidget {
   }
 }
 
-/// The + sheet: photos, terminal keys and the other views of the session.
+/// The + sheet: only what can go with the message. Terminal keys have their
+/// own bar, and the title opens the other views.
 Future<void> showAddSheet(
   BuildContext context, {
   required bool canAttach,
-  required String attachNote,
+  required bool canAttachFiles,
+  required String note,
   required void Function(String method) onImage,
-  required void Function(String data) onKey,
-  required List<(int, IconData, String)> views,
-  required int currentView,
-  required void Function(int view) onView,
+  required VoidCallback onFile,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
   showDragHandle: true,
   builder: (sheetContext) {
-    void close(VoidCallback action) {
-      Navigator.pop(sheetContext);
-      action();
-    }
-
-    Widget label(String text) => Padding(
-      padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 11.5,
-          letterSpacing: .6,
-          fontWeight: FontWeight.w700,
-          color: Theme.of(sheetContext).colorScheme.onSurfaceVariant,
-        ),
+    Widget tile(IconData icon, String label, VoidCallback? action) => Expanded(
+      child: _Tile(
+        icon,
+        label,
+        onTap: action == null
+            ? null
+            : () {
+                Navigator.pop(sheetContext);
+                action();
+              },
       ),
     );
+    VoidCallback? image(String method) =>
+        canAttach ? () => onImage(method) : null;
 
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 14),
               child: Text(
                 sheetContext.uiText('Tambahkan ke pesan', 'Add to message'),
                 style: const TextStyle(
@@ -468,71 +493,43 @@ Future<void> showAddSheet(
                 ),
               ),
             ),
-            if (attachNote.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
-                child: Text(attachNote, style: const TextStyle(fontSize: 12)),
+            Row(
+              children: [
+                tile(
+                  Icons.photo_camera_outlined,
+                  sheetContext.uiText('Kamera', 'Camera'),
+                  image('takePhoto'),
+                ),
+                const SizedBox(width: 8),
+                tile(
+                  Icons.photo_library_outlined,
+                  sheetContext.uiText('Galeri', 'Gallery'),
+                  image('pickImages'),
+                ),
+                const SizedBox(width: 8),
+                tile(
+                  Icons.insert_drive_file_outlined,
+                  sheetContext.uiText('File', 'File'),
+                  canAttachFiles ? onFile : null,
+                ),
+                const SizedBox(width: 8),
+                tile(
+                  Icons.content_paste_outlined,
+                  sheetContext.uiText('Tempel', 'Paste'),
+                  image('pasteImage'),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 14, 4, 0),
+              child: Text(
+                note,
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.4,
+                  color: Theme.of(sheetContext).colorScheme.onSurfaceVariant,
+                ),
               ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                for (final (method, icon, id, en) in const [
-                  (
-                    'takePhoto',
-                    Icons.photo_camera_outlined,
-                    'Kamera',
-                    'Camera',
-                  ),
-                  (
-                    'pickImages',
-                    Icons.photo_library_outlined,
-                    'Galeri',
-                    'Gallery',
-                  ),
-                  (
-                    'pasteImage',
-                    Icons.content_paste_outlined,
-                    'Tempel',
-                    'Paste',
-                  ),
-                ]) ...[
-                  if (method != 'takePhoto') const SizedBox(width: 8),
-                  Expanded(
-                    child: _Tile(
-                      icon,
-                      sheetContext.uiText(id, en),
-                      onTap: canAttach
-                          ? () => close(() => onImage(method))
-                          : null,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            label(sheetContext.uiText('TOMBOL TERMINAL', 'TERMINAL KEYS')),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final key in terminalKeys)
-                  KeyButton(key.$1, onTap: () => onKey(key.$2)),
-              ],
-            ),
-            label(sheetContext.uiText('TAMPILAN', 'VIEWS')),
-            Row(
-              children: [
-                for (var i = 0; i < views.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 8),
-                  Expanded(
-                    child: _Tile(
-                      views[i].$2,
-                      views[i].$3,
-                      selected: views[i].$1 == currentView,
-                      onTap: () => close(() => onView(views[i].$1)),
-                    ),
-                  ),
-                ],
-              ],
             ),
           ],
         ),
@@ -542,16 +539,10 @@ Future<void> showAddSheet(
 );
 
 class _Tile extends StatelessWidget {
-  const _Tile(
-    this.icon,
-    this.label, {
-    required this.onTap,
-    this.selected = false,
-  });
+  const _Tile(this.icon, this.label, {required this.onTap});
 
   final IconData icon;
   final String label;
-  final bool selected;
   final VoidCallback? onTap;
 
   @override
@@ -561,9 +552,7 @@ class _Tile extends StatelessWidget {
         ? scheme.onSurface.withValues(alpha: .38)
         : scheme.onSurface;
     return Material(
-      color: selected
-          ? scheme.primary.withValues(alpha: .18)
-          : scheme.surfaceContainerHighest,
+      color: scheme.surfaceContainerHighest,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: onTap,
@@ -574,7 +563,12 @@ class _Tile extends StatelessWidget {
             children: [
               Icon(icon, color: color),
               const SizedBox(height: 6),
-              Text(label, style: TextStyle(fontSize: 12.5, color: color)),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12.5, color: color),
+              ),
             ],
           ),
         ),

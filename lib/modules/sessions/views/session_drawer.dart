@@ -67,7 +67,7 @@ class _SessionDrawerState extends State<SessionDrawer> {
     if (query.isEmpty) return true;
     return [
       s.id,
-      state.sessionTitle(s),
+      state.sessionTitle(s, english: context.english),
       s.detail,
       s.projectName,
       s.branch,
@@ -358,7 +358,7 @@ class SessionGroups extends StatelessWidget {
       ];
       final names = <String, int>{};
       String name(TerminalSession s) {
-        final title = state.sessionTitle(s);
+        final title = state.sessionTitle(s, english: context.english);
         if (title.isNotEmpty && title != 'Terminal' && title != project) {
           return title;
         }
@@ -453,7 +453,7 @@ class SessionTile extends StatelessWidget {
     final agent = state.agent(s.agent)?.name;
     final title =
         label ??
-        (s.projectName.isEmpty ? state.sessionTitle(s) : s.projectName);
+        (s.projectName.isEmpty ? state.sessionTitle(s, english: context.english) : s.projectName);
     final detail =
         s.detail.isNotEmpty && s.alive && s.detail != 'menunggu input'
         ? s.detail
