@@ -106,6 +106,9 @@ class _Pc extends TerminalCubit {
 
   final List<String> lines;
   final keys = <List<String>>[];
+
+  /// Raw input, and messages submitted.
+  final typed = <String>[], sent = <String>[];
   final _chunks = StreamController<TerminalChunk>.broadcast();
 
   void show(List<String> lines) =>
@@ -124,11 +127,17 @@ class _Pc extends TerminalCubit {
   void sendKeys(String id, List<String> keys) => this.keys.add(keys);
 
   @override
+  void sendInput(String id, String data) => typed.add(data);
+
+  @override
   Future<Json> request(
     String type, [
     Json params = const {},
     Duration timeout = const Duration(seconds: 30),
-  ]) async => {'source': 'jsonl', 'version': '1', 'items': <Json>[]};
+  ]) async {
+    if (type == 'submit') sent.add('${params['text']}');
+    return {'source': 'jsonl', 'version': '1', 'items': <Json>[]};
+  }
 
   @override
   Future<void> close() async {
@@ -283,36 +292,152 @@ void main() {
     tester,
   ) async {
     final pc = await _open(tester, _question);
-    await tester.tap(find.text('2. Uji Skill'));
+    await tester.tap(find.text('Uji Skill'));
     expect(pc.keys, [
       ['\x1b[B', '\r'],
     ]);
   });
 
-  testWidgets('an answer in own words is typed before Enter', (tester) async {
+  testWidgets('an answer in own words goes to the text row', (tester) async {
     final pc = await _open(tester, _question);
-    await tester.ensureVisible(find.text('3. Type something.'));
-    await tester.tap(find.text('3. Type something.'));
-    // No Enter: on an empty row it drops the question.
-    expect(pc.keys, [
-      ['\x1b[B', '\x1b[B'],
-    ]);
-    pc.show([
-      for (final line in _question)
-        line.startsWith('❯ 1')
-            ? line.replaceFirst('❯', ' ')
-            : line.startsWith('  3')
-            ? line.replaceFirst(' ', '❯')
-            : line,
-    ]);
-    await _settle(tester);
-    expect(find.text('Tulis jawabanmu…'), findsOneWidget);
+    // The message box is that row.
+    expect(find.text('Type something.'), findsNothing);
+    expect(find.text('Chat about this'), findsNothing);
+    expect(find.text('Atau tulis jawabanmu…'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'ungu\ntua');
     await tester.pump();
     await tester.tap(find.byTooltip('Kirim'));
     await tester.pump();
-    expect(pc.keys.last, ['ungu tua', '\r']);
+    expect(pc.keys.last, ['\x1b[B', '\x1b[B', 'ungu tua', '\r']);
     await _settle(tester);
+  });
+
+  testWidgets('a second tap waits until the cursor is seen to move', (
+    tester,
+  ) async {
+    final pc = await _open(tester, _multiple);
+    await tester.tap(find.text('PC'));
+    await tester.tap(find.text('HP'));
+    await tester.pump();
+    expect(pc.keys, [
+      ['\x1b[A', '\x1b[A', '\r'],
+    ]);
+    pc.show([
+      for (final line in _multiple)
+        line.startsWith('  1')
+            ? '❯ 1. [ ] PC'
+            : line.startsWith('❯')
+            ? line.replaceFirst('❯', ' ')
+            : line,
+    ]);
+    await _settle(tester);
+    expect(pc.keys.last, ['\x1b[B', '\r']);
+  });
+
+  testWidgets('ticked options are sent with one button', (tester) async {
+    final pc = await _open(tester, _multiple);
+    await tester.tap(find.text('Kirim 1 pilihan'));
+    expect(pc.keys, [
+      ['\x1b[B', '\r'],
+    ]);
+  });
+
+  testWidgets('a tap on a menu that is gone types nothing', (tester) async {
+    final pc = await _open(tester, _question);
+    pc.show(['● Done.', _rule, '❯ ', _rule]);
+    // Arrived, but not drawn yet.
+    await tester.pump();
+    await tester.tap(find.text('Uji Skill'));
+    expect(pc.keys, isEmpty);
+    await _settle(tester);
+    expect(find.byType(MenuCard), findsNothing);
+  });
+
+  testWidgets('trusting a folder is one of two buttons', (tester) async {
+    final pc = await _open(tester, _trust);
+    expect(find.text('Percayai folder ini?'), findsOneWidget);
+    expect(find.text(r'C:\work\my-app'), findsOneWidget);
+    await tester.tap(find.text('Percayai'));
+    expect(pc.keys, [
+      ['\x1b[B', '\r'],
+    ]);
+  });
+
+  testWidgets('a permission: deny, allow, and always as a quiet third', (
+    tester,
+  ) async {
+    final pc = await _open(tester, [
+      _rule,
+      ' Bash command',
+      '',
+      '   cargo test --all',
+      '   Run the tests',
+      '',
+      ' Do you want to proceed?',
+      ' ❯ 1. Yes',
+      "   2. Yes, and don't ask again for cargo test commands",
+      '   3. No',
+      '',
+      ' Esc to cancel · Tab to amend',
+    ]);
+    expect(find.text('Izinkan perintah ini?'), findsOneWidget);
+    expect(find.text('cargo test --all'), findsOneWidget);
+    expect(find.text('Selalu izinkan cargo test'), findsOneWidget);
+    await tester.tap(find.text('Tolak'));
+    expect(pc.keys, [
+      ['\x1b[B', '\x1b[B', '\r'],
+    ]);
+  });
+
+  testWidgets('/usage is a card until Esc closes the panel', (tester) async {
+    const box = ['● Hi.'];
+    final pc = _Pc([...box, _rule, '❯ ', _rule]);
+    addTearDown(pc.close);
+    await tester.pumpWidget(
+      BlocProvider<TerminalCubit>.value(
+        value: pc,
+        child: const MaterialApp(home: SessionPage(id: 's1')),
+      ),
+    );
+    await _settle(tester);
+    await tester.enterText(find.byType(TextField), '/usage');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Kirim'));
+    await tester.pump();
+    expect(pc.sent, ['/usage']);
+    expect(find.text('Menunggu terminal…'), findsOneWidget);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 400)),
+    );
+    pc.show([
+      '▔' * 60,
+      '  Settings  Status   Config   Usage   Stats',
+      '',
+      '  Current session',
+      '  ██████                          12% used',
+      '  Resets 11:30am (Asia/Jakarta)',
+      '',
+      '  Skills                  % of usage',
+      '  /dataviz                        2%',
+    ]);
+    await _settle(tester);
+    expect(find.text('Pemakaian'), findsOneWidget);
+    expect(find.text('12% terpakai'), findsOneWidget);
+    expect(find.text('Direset 11:30am'), findsOneWidget);
+    expect(find.text('/dataviz'), findsNothing);
+    await tester.ensureVisible(find.text('Rincian'));
+    await tester.pump();
+    await tester.tap(find.text('Rincian'));
+    await _settle(tester);
+    expect(find.text('/dataviz'), findsOneWidget);
+    await tester.ensureVisible(find.byTooltip('Tutup (Esc)'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Tutup (Esc)'));
+    expect(pc.typed, ['\x1b']);
+    pc.show([...box, _rule, '❯ ', _rule]);
+    await _settle(tester);
+    expect(find.text('Pemakaian'), findsNothing);
+    expect(pc.typed, ['\x1b']);
   });
 
   testWidgets('in a multiple choice typing alone ticks the row', (

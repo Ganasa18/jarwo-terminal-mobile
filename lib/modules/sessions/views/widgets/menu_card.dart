@@ -1,456 +1,290 @@
 import 'package:flutter/material.dart';
 
 import '../../../../l10n/interface_language.dart';
-import '../../../../theme/terminal_theme.dart';
 import '../../controllers/screen_reader.dart';
+import 'ask_card.dart';
 
-/// The CLI's menu as a card: a permission prompt as an approval card, any
-/// other menu (the `/model` picker, a question) as a list. Each tap moves the
-/// CLI's own cursor and presses Enter: the owner still makes every choice.
+/// The CLI's menu in the message box: a permission or a folder to trust as
+/// buttons, any other menu (the `/model` picker, a question) as a list. Each
+/// tap moves the CLI's own cursor and presses Enter: the owner still makes
+/// every choice.
 class MenuCard extends StatelessWidget {
   const MenuCard({
     super.key,
     required this.menu,
     required this.agentName,
-    required this.asking,
     required this.detail,
     required this.onChoose,
-    required this.onKey,
+    this.onKey,
+    this.folder = '',
     this.enabled = true,
-    this.desktopApproval = false,
     this.maxHeight,
   });
 
   final ScreenMenu menu;
-  final String agentName, detail;
-  final bool asking;
+
+  /// [detail]: the command Buddy knows of; [folder]: the session's.
+  final String agentName, detail, folder;
   final bool enabled;
-  final bool desktopApproval;
   final double? maxHeight;
   final void Function(int index) onChoose;
 
-  /// Types keys into the CLI: Esc to close a picker, ←/→ for effort.
-  final void Function(String data) onKey;
+  /// Types keys into the CLI: Esc to close, ←/→ for effort. Null for a
+  /// request that is answered over the PC's hook, not on the CLI's screen.
+  final void Function(String data)? onKey;
+
+  VoidCallback? get _close => onKey == null ? null : () => onKey!('\x1b');
+  VoidCallback? _tap(int i) => enabled ? () => onChoose(i) : null;
 
   @override
   Widget build(BuildContext context) {
     final permission = menu.permission;
-    return Container(
-      width: double.infinity,
-      constraints: BoxConstraints(
-        maxHeight: maxHeight ?? MediaQuery.sizeOf(context).height * .6,
-      ),
-      margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainer,
-        border: Border.all(
-          color: permission != null || asking
-              ? JarwoColors.ask.withValues(alpha: .55)
-              : Theme.of(context).colorScheme.outlineVariant,
+    if (permission == null) return _picker(context);
+    final trust =
+        menu.options.length == 2 &&
+        RegExp(
+          r'\btrust\b',
+          caseSensitive: false,
+        ).hasMatch([menu.question, ...menu.options].join(' '));
+    return trust ? _trust(context, permission) : _approval(context, permission);
+  }
+
+  Widget _trust(BuildContext context, List<Permission> permission) {
+    final shown = RegExp(
+      r'(?:^|\s)([A-Za-z]:\\.*|[~/]\S.*)$',
+    ).firstMatch(menu.question)?[1];
+    final path = shown ?? folder;
+    return AskCard(
+      title: context.uiText('Percayai folder ini?', 'Trust this folder?'),
+      maxHeight: maxHeight,
+      foot: AskButtons(
+        no: (
+          context.uiText('Tidak, keluar', 'No, exit'),
+          _tap(permission.indexOf(Permission.deny)),
         ),
-        borderRadius: BorderRadius.circular(desktopApproval ? 16 : 22),
+        yes: (
+          context.uiText('Percayai', 'Trust'),
+          _tap(permission.indexOf(Permission.allow)),
+        ),
       ),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-        child: permission != null
-            ? _approval(context, permission)
-            : _picker(context),
-      ),
+      children: [
+        if (path.isNotEmpty) AskText(path, mono: true),
+        AskText(
+          context.uiText(
+            '$agentName akan bisa membaca, mengubah, dan menjalankan file di dalamnya.',
+            '$agentName will be able to read, edit and run the files in it.',
+          ),
+        ),
+      ],
     );
   }
 
   Widget _approval(BuildContext context, List<Permission> permission) {
     final scheme = Theme.of(context).colorScheme;
     final command = menu.command.isNotEmpty ? menu.command : detail;
-    final tool = menu.tool.isNotEmpty
-        ? menu.tool
-        : (command.isEmpty ? '' : 'Shell');
-    // Allow first, then always, then deny: the CLI's order may differ.
-    final order = [
-      for (final kind in Permission.values)
-        for (var i = 0; i < permission.length; i++)
-          if (permission[i] == kind) i,
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (desktopApproval) ...[
-          Text(
-            context.uiText('Izin dari PC', 'Permission from PC'),
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? JarwoColors.ask
-                  : const Color(0xff805c0d),
+    final shell =
+        command.isNotEmpty &&
+        RegExp(
+          r'^(?:$|bash|shell|powershell|exec)',
+          caseSensitive: false,
+        ).hasMatch(menu.tool);
+    final allow = permission.indexOf(Permission.allow);
+    final deny = permission.indexOf(Permission.deny);
+    return AskCard(
+      title: shell
+          ? context.uiText('Izinkan perintah ini?', 'Allow this command?')
+          : menu.question == 'Do you want to proceed?'
+          ? context.uiText('Izinkan ini?', 'Allow this?')
+          : menu.question.isNotEmpty
+          ? menu.question
+          : menu.tool.isNotEmpty
+          ? context.uiText('Izinkan ${menu.tool}?', 'Allow ${menu.tool}?')
+          : context.uiText(
+              '$agentName minta izin',
+              '$agentName is asking for permission',
             ),
+      onClose: _close,
+      maxHeight: maxHeight,
+      foot: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AskButtons(
+            no: (context.uiText('Tolak', 'Deny'), _tap(deny)),
+            yes: (context.uiText('Izinkan', 'Allow'), _tap(allow)),
           ),
-          const SizedBox(height: 8),
+          // Quiet, so that it is not tapped by mistake.
+          for (var i = 0; i < permission.length; i++)
+            if (i != allow && i != deny)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    foregroundColor: scheme.onSurfaceVariant,
+                  ),
+                  onPressed: _tap(i),
+                  child: Text(
+                    _other(context, permission[i], menu.options[i]),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
         ],
-        Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: JarwoColors.ask.withValues(alpha: .16),
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: const Icon(
-                Icons.terminal_rounded,
-                size: 20,
-                color: JarwoColors.ask,
-              ),
-            ),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    command.isNotEmpty
-                        ? context.uiText(
-                            'Izinkan menjalankan perintah?',
-                            'Allow this command?',
-                          )
-                        : menu.question.isNotEmpty
-                        ? menu.question
-                        : context.uiText(
-                            '$agentName minta izin',
-                            '$agentName is asking for permission',
-                          ),
-                    style: const TextStyle(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Text(
-                    tool.isEmpty ? agentName : '$agentName · $tool',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        if (command.isNotEmpty) ...[
-          const SizedBox(height: 12),
+      ),
+      children: [
+        if (command.isNotEmpty)
           Container(
-            padding: const EdgeInsets.all(11),
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: scheme.surfaceContainerHighest,
+              color: scheme.onSurface.withValues(alpha: .07),
               borderRadius: BorderRadius.circular(12),
             ),
             child: SelectableText(
               command,
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5),
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
             ),
           ),
-        ],
-        if (menu.reason.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Text(
-            menu.reason,
-            style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
-          ),
-        ],
-        const SizedBox(height: 12),
-        if (desktopApproval && order.length == 2)
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final sideBySide =
-                  constraints.maxWidth >=
-                  224 * MediaQuery.textScalerOf(context).scale(1);
-              final width = sideBySide
-                  ? (constraints.maxWidth - 8) / 2
-                  : constraints.maxWidth;
-              return Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final i in order)
-                    SizedBox(
-                      width: width,
-                      child: _answer(context, permission[i], i),
-                    ),
-                ],
-              );
-            },
-          )
-        else
-          for (final i in order)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: _answer(context, permission[i], i),
-            ),
+        if (menu.reason.isNotEmpty) AskText(menu.reason),
       ],
     );
   }
 
-  Widget _answer(BuildContext context, Permission kind, int i) {
-    final option = menu.options[i];
+  /// The answers beside plain yes and no, with what they reach.
+  String _other(BuildContext context, Permission kind, String option) {
+    if (kind != Permission.always) return option;
+    if (RegExp(r'\bsession\b', caseSensitive: false).hasMatch(option)) {
+      return context.uiText(
+        'Izinkan selama sesi ini',
+        'Allow for this session',
+      );
+    }
     final scope = RegExp(
       r'\bfor\s+(.+?)(?:\s+commands?\b|\s+in\b|$)',
       caseSensitive: false,
     ).firstMatch(option)?[1];
-    final label = switch (kind) {
-      Permission.allow => context.uiText('Izinkan', 'Allow'),
-      Permission.always => context.uiText('Selalu izinkan', 'Always allow'),
-      Permission.deny =>
-        RegExp(
-              r'tell|differently|instead',
-              caseSensitive: false,
-            ).hasMatch(option)
-            ? context.uiText(
-                'Tolak dan beri arahan…',
-                'Deny and give feedback…',
-              )
-            : context.uiText('Tolak', 'Deny'),
-    };
-    final child = Row(
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            textAlign: desktopApproval ? TextAlign.center : TextAlign.start,
-            style: _answerText,
-          ),
-        ),
-        if (kind == Permission.always && scope != null)
-          Flexible(
-            child: Text(
-              scope,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontFamily: 'monospace',
-                fontSize: 11.5,
-                fontWeight: FontWeight.w400,
-              ),
-            ),
-          ),
-      ],
-    );
-    final action = enabled ? () => onChoose(i) : null;
-    final style = desktopApproval
-        ? _answerStyle.copyWith(
-            minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
-          )
-        : _answerStyle;
-    final button = switch (kind) {
-      Permission.allow => FilledButton(
-        onPressed: action,
-        style: style,
-        child: child,
-      ),
-      Permission.always => FilledButton.tonal(
-        onPressed: action,
-        style: style,
-        child: child,
-      ),
-      Permission.deny when desktopApproval => OutlinedButton(
-        onPressed: action,
-        style: style,
-        child: child,
-      ),
-      Permission.deny => TextButton(
-        onPressed: action,
-        style: style,
-        child: child,
-      ),
-    };
-    return Tooltip(message: option, child: button);
+    return scope == null
+        ? context.uiText('Selalu izinkan', 'Always allow')
+        : context.uiText('Selalu izinkan $scope', 'Always allow $scope');
   }
 
   Widget _picker(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final [title, ...about] = menu.question.split('\n');
     final model = RegExp(
-      r'model',
+      r'^(?:select|choose|switch)\b.*\bmodel',
       caseSensitive: false,
-    ).hasMatch(menu.question);
+    ).hasMatch(title);
+    final options = [
+      for (final (i, text) in menu.options.indexed)
+        // The message box takes an answer in the owner's words, and the
+        // button below sends the ticked ones.
+        if (!menu.isTyped(i) &&
+            text != 'Chat about this' &&
+            !(menu.multiple && text == 'Submit'))
+          (i, _Option(text)),
+    ];
     // A picker marks what is in use with ✔ (Claude) or ✓ (Pi); the cursor is
     // only where it is.
-    final current = menu.options.indexWhere(_inUse.hasMatch);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            IconButton(
-              tooltip: context.uiText('Tutup (Esc)', 'Close (Esc)'),
-              visualDensity: VisualDensity.compact,
-              onPressed: () => onKey('\x1b'),
-              icon: const Icon(Icons.close, size: 20),
+    final inUse = options.where((o) => o.$2.current).firstOrNull?.$1;
+    final ticked = options.where((o) => o.$2.ticked ?? false).length;
+    final submit = menu.multiple ? menu.options.indexOf('Submit') : -1;
+    return AskCard(
+      title: model
+          ? context.uiText('Pilih model', 'Choose a model')
+          : title == 'Review your answers'
+          ? context.uiText('Periksa jawabanmu', 'Check your answers')
+          : title.isNotEmpty
+          ? title
+          : context.uiText(
+              'Pilih di $agentName',
+              'Choose an option in $agentName',
             ),
-            Expanded(
-              child: Text(
-                model
-                    ? context.uiText('Pilih model', 'Choose a model')
-                    : menu.question.isNotEmpty
-                    ? menu.question
+      onClose: _close,
+      maxHeight: maxHeight,
+      foot: submit < 0
+          ? null
+          : AskButtons(
+              yes: (
+                ticked == 0
+                    ? context.uiText('Kirim', 'Send')
                     : context.uiText(
-                        'Pilih di $agentName',
-                        'Choose an option in $agentName',
+                        'Kirim $ticked pilihan',
+                        'Send $ticked ${ticked == 1 ? 'choice' : 'choices'}',
                       ),
-                textAlign: menu.question.contains('\n')
-                    ? TextAlign.start
-                    : TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
+                ticked == 0 ? null : _tap(submit),
               ),
             ),
-            const SizedBox(width: 40),
-          ],
-        ),
-        if (menu.reason.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(
-            menu.reason,
-            style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+      children: [
+        if (about.isNotEmpty) AskText(about.join('\n')),
+        if (menu.reason.isNotEmpty) AskText(menu.reason),
+        if (menu.search case final search?)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: _Search(search, total: menu.total, onKey: onKey ?? (_) {}),
           ),
-        ],
-        const SizedBox(height: 8),
-        if (menu.search case final search?) ...[
-          _Search(search, total: menu.total, onKey: onKey),
-          const SizedBox(height: 8),
-        ],
-        Material(
-          color: scheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(16),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              for (var i = 0; i < menu.options.length; i++) ...[
-                if (i > 0) Divider(height: 1, color: scheme.surfaceContainer),
-                _OptionRow(
-                  menu.options[i],
-                  number: menu.keys == null && menu.numbered ? i + 1 : null,
-                  // Ticked options carry their own box.
-                  checked:
-                      !menu.multiple &&
-                      (current >= 0 ? i == current : i == menu.selected),
-                  onTap: () => onChoose(i),
-                ),
-              ],
-            ],
+        for (final (n, (i, option)) in options.indexed)
+          AskRow(
+            name: switch (option.name) {
+              'Submit answers' => context.uiText(
+                'Kirim jawaban',
+                'Send answers',
+              ),
+              'Cancel' => context.uiText('Batal', 'Cancel'),
+              final name => name,
+            },
+            about: option.about,
+            tag: option.current
+                ? context.uiText('dipakai', 'in use')
+                : option.tag.toLowerCase() == 'recommended'
+                ? context.uiText('disarankan', 'recommended')
+                : option.tag,
+            number: menu.keys == null && menu.numbered ? n + 1 : null,
+            ticked: menu.multiple ? option.ticked ?? false : null,
+            on: !menu.multiple && i == (inUse ?? menu.selected),
+            onTap: _tap(i),
           ),
-        ),
-        if (menu.effort.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          _Effort(menu.effort, onKey: onKey),
-        ],
+        if (menu.effort.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: _Effort(menu.effort, onKey: onKey ?? (_) {}),
+          ),
       ],
     );
   }
-
-  static final _inUse = RegExp('[✔✓]');
-
-  // Size and weight only: the family comes from the theme's labelLarge.
-  static const _answerText = TextStyle(
-    fontSize: 14,
-    fontWeight: FontWeight.w600,
-  );
-
-  static final _answerStyle = ButtonStyle(
-    alignment: Alignment.centerLeft,
-    minimumSize: const WidgetStatePropertyAll(Size(48, 44)),
-    padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 14)),
-    shape: WidgetStatePropertyAll(
-      RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-    ),
-  );
 }
 
-/// One option: its name (and a badge from its parentheses), then the
-/// description the CLI gives after `·` or a wide gap.
-class _OptionRow extends StatelessWidget {
-  const _OptionRow(
-    this.option, {
-    required this.number,
-    required this.checked,
-    required this.onTap,
-  });
-
-  final String option;
-  final int? number;
-  final bool checked;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final clean = option.replaceAll(MenuCard._inUse, '').trim();
-    final parts = clean.split(RegExp(r'\s+·\s+|\s{2,}'));
+/// An option's text taken apart: `☑ Name (tag) ✔ · what it means`.
+class _Option {
+  factory _Option(String text) {
+    final ticked = text.startsWith('☑')
+        ? true
+        : text.startsWith('☐')
+        ? false
+        : null;
+    if (ticked != null) text = text.substring(1);
+    final parts = text
+        .replaceAll(_mark, '  ')
+        .trim()
+        .split(RegExp(r'\s+·\s+|\s{2,}'));
     var name = parts.first;
-    final badge = RegExp(r'\(([^)]+)\)$').firstMatch(name)?[1];
-    if (badge != null) name = name.substring(0, name.lastIndexOf('(')).trim();
-    final description = parts.skip(1).join(' · ');
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: 7,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        number == null ? name : '$number. $name',
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      if (badge != null)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 1,
-                          ),
-                          decoration: BoxDecoration(
-                            border: Border.all(color: scheme.outlineVariant),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            badge,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  if (description.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        description,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            if (checked) Icon(Icons.check, size: 20, color: scheme.primary),
-          ],
-        ),
-      ),
+    final tag = RegExp(r'\(([^)]+)\)$').firstMatch(name)?[1] ?? '';
+    if (tag.isNotEmpty) name = name.substring(0, name.lastIndexOf('(')).trim();
+    return _Option._(
+      name,
+      parts.skip(1).join(' · '),
+      tag,
+      ticked,
+      _mark.hasMatch(text),
     );
   }
+
+  const _Option._(this.name, this.about, this.tag, this.ticked, this.current);
+
+  final String name, about, tag;
+  final bool? ticked;
+  final bool current;
+
+  static final _mark = RegExp('[✔✓]');
 }
 
 /// The list's own filter (Pi's `> `): what is typed here is typed into the

@@ -118,6 +118,17 @@ class ScreenMenu {
   bool isTyped(int index) =>
       RegExp(r'^(?:[☐☑] )?Type something\.?$').hasMatch(options[index]);
 
+  /// The row that takes the owner's words, or -1.
+  int get typedRow =>
+      [for (var i = 0; i < options.length; i++) isTyped(i)].indexOf(true);
+
+  /// The same question, wherever its cursor and ticks are now.
+  bool same(ScreenMenu other) {
+    String key(ScreenMenu m) =>
+        [m.question, m.command, ...m.options].join('\n').replaceAll('☑', '☐');
+    return key(this) == key(other);
+  }
+
   /// The command a permission prompt asks about, when the screen shows one,
   /// the line the CLI gives as its reason, and the tool's title (`Bash`).
   final String command, reason, tool;
@@ -210,6 +221,15 @@ final _footer = <RegExp>[
   RegExp(r'^(ctrl|shift)\+', caseSensitive: false),
   RegExp(r'^(recap:|\(disable recaps)', caseSensitive: false),
 ];
+
+/// Every row, with its indent, for what a CLI's command shows (CliPanel).
+List<String> screenRows(Terminal terminal) {
+  final lines = terminal.buffer.lines;
+  return [
+    for (var i = 0; i < lines.length; i++)
+      _cells(lines[i], 0, lines[i].getTrimmedLength()),
+  ];
+}
 
 String _lineText(BufferLine line) =>
     _cells(line, 0, line.getTrimmedLength()).trim();

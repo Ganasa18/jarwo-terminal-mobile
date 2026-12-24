@@ -9,17 +9,19 @@ import 'menu_card.dart';
 import '../../controllers/screen_reader.dart';
 import '../../../../shared/widgets/widgets.dart';
 
-/// The existing permission card, with data and answers from the PC hook.
+/// The permission card, with data and answers from the PC hook.
 class HookPermissionCard extends StatefulWidget {
   const HookPermissionCard({
     super.key,
     required this.permission,
     required this.agentName,
     this.compact = false,
+    this.maxHeight,
   });
   final AgentPermission permission;
   final String agentName;
   final bool compact;
+  final double? maxHeight;
 
   @override
   State<HookPermissionCard> createState() => _HookPermissionCardState();
@@ -140,7 +142,7 @@ class _HookPermissionCardState extends State<HookPermissionCard> {
     }
     return MenuCard(
       menu: ScreenMenu(
-        context.uiText('Permintaan izin', 'Permission request'),
+        '',
         labels,
         0,
         tool: p.tool,
@@ -148,12 +150,10 @@ class _HookPermissionCardState extends State<HookPermissionCard> {
         reason: [p.reason, p.cwd, status].where((s) => s.isNotEmpty).join('\n'),
       ),
       agentName: widget.agentName,
-      asking: true,
       detail: '',
       enabled: enabled,
-      desktopApproval: true,
+      maxHeight: widget.maxHeight,
       onChoose: (index) => unawaited(_answer(p.options[index])),
-      onKey: (_) {},
     );
   }
 }
