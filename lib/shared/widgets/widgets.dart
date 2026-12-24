@@ -140,10 +140,74 @@ String uiErrorText(BuildContext context, Object error) {
     'QR bukan pairing Jarwo Terminal.' =>
       'This QR code is not a Jarwo Terminal pairing code.',
     'Token pairing kosong.' => 'The pairing token is empty.',
+    'File sudah tidak ada di HP.' =>
+      'The file is no longer on this phone. Download it again.',
+    'Tidak ada aplikasi untuk membuka file ini.' =>
+      'No app on this phone can open this file.',
+    'Pemilih file masih terbuka.' => 'The file picker is still open.',
+    'File tidak bisa disimpan di HP.' || 'Folder Unduhan tidak bisa ditulis.' =>
+      'The file could not be saved on this phone.',
+    'File tidak bisa diunduh.' => 'The file could not be downloaded.',
+    'File kosong.' => 'The file is empty.',
+    'Pemilih gambar masih terbuka.' => 'The picture picker is still open.',
+    'Aplikasi kamera/galeri tidak ditemukan.' =>
+      'No camera or gallery app was found.',
+    'Izin kamera ditolak.' => 'Camera permission was denied.',
+    'Clipboard tidak berisi gambar.' => 'The clipboard has no picture.',
+    'Gambar clipboard tidak bisa dibaca.' =>
+      'The picture on the clipboard could not be read.',
+    'Pemilihan gambar dibatalkan.' => 'No picture was chosen.',
+    'Tidak ada gambar dipilih.' => 'No picture was chosen.',
+    'Foto tidak tersimpan.' => 'The photo was not saved.',
+    'Gambar tidak bisa dibaca.' ||
+    'Gambar tidak bisa dibuka.' => 'The picture could not be opened.',
+    'File yang dipilih bukan gambar.' => 'The chosen file is not a picture.',
+    'Ukuran gambar maksimal 10 MB.' => 'A picture can be at most 10 MB.',
+    'Ukuran gambar terlalu besar.' => 'The picture is too large.',
+    'Tidak ada file dipilih.' => 'No file was chosen.',
+    'File tidak bisa dibaca.' => 'The file could not be read.',
+    'Sesi tidak berjalan.' ||
+    'sesi tidak berjalan' => 'The session is not running.',
+    'Sesi tidak ditemukan.' ||
+    'sesi tidak ditemukan' => 'The session was not found.',
+    'Data file tidak valid.' ||
+    'Potongan file terlalu besar.' ||
+    'Potongan file tidak ada.' =>
+      'The file did not arrive in order. Try again.',
+    'Aplikasi file tidak ditemukan.' => 'No file app was found on this phone.',
+    'Penyimpanan HP tidak tersedia.' =>
+      'The storage of this phone is not available.',
+    'Unduhan terputus. Ketuk ulangi untuk melanjutkan.' =>
+      'The download was interrupted. Tap retry to continue.',
+    'Pengiriman file terputus. Kirim ulang.' =>
+      'Sending the file was interrupted. Send it again.',
+    'File berubah saat diunduh. Coba lagi.' =>
+      'The file changed while it was downloading. Try again.',
+    'File tidak ada lagi di PC, atau di luar workspace sesi.' =>
+      'The file is no longer on the PC, or lies outside the session workspace.',
+    'File lebih dari 200 MB. Ambil di PC.' =>
+      'The file is over 200 MB. Get it on the PC.',
+    'Ukuran file maksimal 25 MB.' => 'Files can be up to 25 MB.',
+    'Jenis file ini tidak bisa dikirim ke agen.' =>
+      'This type of file cannot be sent to the agent.',
+    'Terlalu banyak file sedang dikirim. Tunggu sebentar.' =>
+      'Too many files are being sent. Wait a moment.',
+    'Lampiran file tersedia di Android.' =>
+      'File attachments are available on Android.',
     'Pesan maksimal 64 KB.' => 'The maximum message size is 64 KB.',
     'Urutan tombol tidak valid.' => 'The key sequence is invalid.',
     'Teks belum terlihat di PC. Periksa tab Terminal sebelum kirim ulang.' =>
       'Your text has not appeared on the PC. Check the Terminal tab before resending.',
+    // These end with what the system said.
+    _ when message.startsWith('File tidak bisa disimpan: ') =>
+      message.replaceFirst('File tidak bisa disimpan', 'Could not save'),
+    _ when message.startsWith('File tidak bisa dibaca: ') =>
+      message.replaceFirst('File tidak bisa dibaca', 'Could not read'),
+    _ when message.startsWith('Folder lampiran tidak bisa dibuat: ') =>
+      message.replaceFirst(
+        'Folder lampiran tidak bisa dibuat',
+        'Could not create the attachments folder',
+      ),
     _ => null,
   };
   return english == null ? message : context.uiText(message, english);

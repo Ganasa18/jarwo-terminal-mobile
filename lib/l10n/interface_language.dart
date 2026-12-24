@@ -42,6 +42,8 @@ extension InterfaceText on BuildContext {
       Localizations.of<InterfaceLanguage>(this, InterfaceLanguage) ??
       InterfaceLanguage.indonesian;
 
+  bool get english => interfaceLanguage == InterfaceLanguage.english;
+
   String uiText(String indonesian, String english) =>
       interfaceLanguage.text(indonesian, english);
 }

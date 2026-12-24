@@ -12,6 +12,8 @@ import '../../../../domain/models.dart';
 import '../../../../l10n/interface_language.dart';
 import '../../../../theme/terminal_theme.dart';
 import '../../../../shared/widgets/code_view.dart';
+import '../../../../domain/shared_file.dart';
+import 'file_card.dart';
 
 /// Session cache of encoded originals. Evicted uploads can be read from PC.
 class ChatImages {
@@ -118,9 +120,13 @@ class ChatView extends StatefulWidget {
     this.cwd = '',
     this.agentName = '',
     this.special,
+    this.files,
   });
 
   final List<ChatItem> items;
+
+  /// For the documents under messages; null shows them without actions.
+  final FileActions? files;
 
   /// A widget of its own for some items (a design card), standing apart
   /// from the folded tool steps; null for the rest.
@@ -149,7 +155,8 @@ class ChatView extends StatefulWidget {
     for (final item in items) {
       if (item.kind == ChatKind.user &&
           item.words.isEmpty &&
-          item.images.isEmpty) {
+          item.images.isEmpty &&
+          item.files.isEmpty) {
         continue;
       }
       if (item.kind == ChatKind.agent &&
@@ -263,11 +270,13 @@ class _ChatViewState extends State<ChatView> {
                       block.first,
                       images,
                       widget.cwd,
+                      widget.files,
                     ),
                     ChatKind.agent => _AgentText(
                       block.first,
                       images,
                       widget.cwd,
+                      files: widget.files,
                       author:
                           position == 0 ||
                               blocks[position - 1].first.kind != ChatKind.agent
@@ -301,8 +310,9 @@ class _ChatViewState extends State<ChatView> {
 }
 
 class _UserBubble extends StatelessWidget {
-  const _UserBubble(this.item, this.images, this.cwd);
+  const _UserBubble(this.item, this.images, this.cwd, this.actions);
   final String cwd;
+  final FileActions? actions;
 
   final ChatItem item;
   final ChatImages images;
@@ -342,6 +352,11 @@ class _UserBubble extends StatelessWidget {
                     for (final path in paths) _Attachment(path, images),
                   ],
                 ),
+              ),
+            if (item.files.isNotEmpty)
+              Padding(
+                padding: EdgeInsets.only(bottom: item.words.isEmpty ? 0 : 6),
+                child: SentFiles(item.files, actions),
               ),
             if (item.words.isNotEmpty)
               Text(
@@ -724,17 +739,27 @@ class _ZoomPageState extends State<_ZoomPage> {
 /// The agent's reply as markdown; images it names (a preview it rendered,
 /// `![](…)`) follow as thumbnails, like Claude Code shows a shared file.
 class _AgentText extends StatelessWidget {
-  const _AgentText(this.item, this.images, this.cwd, {required this.author});
+  const _AgentText(
+    this.item,
+    this.images,
+    this.cwd, {
+    required this.author,
+    this.files,
+  });
 
   final ChatItem item;
   final String cwd, author;
+  final FileActions? files;
   String get text => item.words;
   final ChatImages images;
 
   @override
   Widget build(BuildContext context) {
     final pictures = item.pictures(cwd);
-    if (pictures.isEmpty && author.isEmpty) return _markdown(context);
+    final shared = files == null ? const <SharedFile>[] : item.files;
+    if (pictures.isEmpty && shared.isEmpty && author.isEmpty) {
+      return _markdown(context);
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -749,6 +774,11 @@ class _AgentText extends StatelessWidget {
           const SizedBox(height: 6),
         ],
         if (text.isNotEmpty) _markdown(context),
+        for (final file in shared)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: FileCard(file, files!),
+          ),
         if (pictures.isNotEmpty) ...[
           const SizedBox(height: 10),
           Wrap(

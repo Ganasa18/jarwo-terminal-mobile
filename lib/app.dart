@@ -30,6 +30,7 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
   ThemeMode _theme = ThemeMode.system;
   InterfaceLanguage _language = InterfaceLanguage.indonesian;
   bool _languageSelected = false;
+  bool get _english => _language == InterfaceLanguage.english;
   final _navigator = GlobalKey<NavigatorState>();
   final _shell = GlobalKey<ShellPageState>();
 
@@ -70,7 +71,7 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
       unawaited(
         Background.notify(
           id,
-          widget.client.state.sessionTitle(session),
+          widget.client.state.sessionTitle(session, english: _english),
           text(event, 'text'),
           kind: text(event, 'kind'),
         ),
@@ -109,6 +110,8 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_languageKey, language.code);
+      // The notifications are in the same language.
+      _watchState(widget.client.state);
     } on Exception {
       // Continue using the selected language for this app session.
     }
@@ -168,8 +171,14 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
       return;
     }
     final text = state.connected
-        ? 'Tersambung ke ${state.pc.isEmpty ? 'PC' : state.pc}'
-        : 'Menyambungkan ulang ke PC…';
+        ? _language.text(
+            'Tersambung ke ${state.pc.isEmpty ? 'PC' : state.pc}',
+            'Connected to ${state.pc.isEmpty ? 'PC' : state.pc}',
+          )
+        : _language.text(
+            'Menyambungkan ulang ke PC…',
+            'Reconnecting to the PC…',
+          );
     if (!_serviceOn && state.connected && _visible) {
       _serviceOn = true;
       _serviceText = text;
@@ -200,9 +209,15 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
         final s = event.session;
         if (state.permissionFor(s.id) != null) continue;
         final label = switch (event.kind) {
-          AlertKind.question => 'Menunggu jawaban',
-          AlertKind.done => 'Selesai',
-          AlertKind.error => 'Terjadi kesalahan',
+          AlertKind.question => _language.text(
+            'Menunggu jawaban',
+            'Waiting for an answer',
+          ),
+          AlertKind.done => _language.text('Selesai', 'Done'),
+          AlertKind.error => _language.text(
+            'Terjadi kesalahan',
+            'Something went wrong',
+          ),
         };
         if (event.kind == AlertKind.question) {
           _pendingAsk.remove(s.id)?.cancel();
@@ -216,7 +231,7 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
               unawaited(
                 Background.notify(
                   s.id,
-                  latest.sessionTitle(s),
+                  latest.sessionTitle(s, english: _english),
                   s.detail.isEmpty ? label : '$label · ${s.detail}',
                 ),
               );
@@ -227,7 +242,7 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
         unawaited(
           Background.notify(
             s.id,
-            state.sessionTitle(s),
+            state.sessionTitle(s, english: _english),
             s.detail.isEmpty ? label : '$label · ${s.detail}',
             kind: event.kind.name,
           ),
@@ -248,8 +263,18 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
           final session = state.session(p.sessionId);
           final shown = await Background.notify(
             p.sessionId,
-            session == null ? 'Agen minta izin' : state.sessionTitle(session),
-            p.command.isEmpty ? '${p.tool} meminta izin' : p.command,
+            session == null
+                ? _language.text(
+                    'Agen minta izin',
+                    'An agent asks for permission',
+                  )
+                : state.sessionTitle(session, english: _english),
+            p.command.isEmpty
+                ? _language.text(
+                    '${p.tool} meminta izin',
+                    '${p.tool} asks for permission',
+                  )
+                : p.command,
             kind: 'permission',
             permissionId: p.permissionId,
             options: p.options,
@@ -308,7 +333,11 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
     }
     _seenBlueprints = state.blueprints;
     _seenQuestions = state.questions;
-    final change = _pipelineAlerts.update(state.blueprints, state.questions);
+    final change = _pipelineAlerts.update(
+      state.blueprints,
+      state.questions,
+      english: _english,
+    );
     for (final name in change.resolved) {
       unawaited(Background.clear('$pipelineTagPrefix$name'));
     }

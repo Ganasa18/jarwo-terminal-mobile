@@ -359,7 +359,7 @@ class TaskTile extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    session.detail.isEmpty ? terminal.sessionTitle(session) : session.detail,
+                    session.detail.isEmpty ? terminal.sessionTitle(session, english: context.english) : session.detail,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(

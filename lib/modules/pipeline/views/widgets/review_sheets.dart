@@ -84,7 +84,7 @@ class ReceiverPicker extends StatelessWidget {
                 id: s.agent,
               ),
               title: Text(
-                s.title.isEmpty ? s.id : terminal.sessionTitle(s),
+                s.title.isEmpty ? s.id : terminal.sessionTitle(s, english: context.english),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),

@@ -170,7 +170,7 @@ class _ChangesPageState extends State<ChangesPage> {
                           ? _Summary(
                               title: session == null
                                   ? ''
-                                  : state.sessionTitle(session),
+                                  : state.sessionTitle(session, english: context.english),
                               files: _files.length,
                               added: complete
                                   ? _files.fold<int>(

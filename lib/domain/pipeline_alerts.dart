@@ -30,13 +30,13 @@ class PipelineAlerts {
 
   ({List<PipelineAlert> fresh, List<String> resolved}) update(
     List<BlueprintSummary> blueprints,
-    List<InterviewQuestion> questions,
-  ) {
+    List<InterviewQuestion> questions, {
+    bool english = false,
+  }) {
     String nameOf(String blueprint) =>
         blueprints
             .where(
-              (b) =>
-                  b.name == blueprint || blueprintSlug(b.name) == blueprint,
+              (b) => b.name == blueprint || blueprintSlug(b.name) == blueprint,
             )
             .firstOrNull
             ?.name ??
@@ -51,7 +51,11 @@ class PipelineAlerts {
       alerts[key] = PipelineAlert(
         name,
         'Interview · $name',
-        q.question.isEmpty ? 'Agen menunggu jawaban Anda.' : q.question,
+        q.question.isNotEmpty
+            ? q.question
+            : english
+            ? 'An agent is waiting for your answer.'
+            : 'Agen menunggu jawaban Anda.',
       );
     }
     for (final b in blueprints) {
@@ -62,7 +66,9 @@ class PipelineAlerts {
         alerts[key] = PipelineAlert(
           b.name,
           'Review ${stage.toUpperCase()} · ${b.name}',
-          'Voting seri. Putuskan setuju atau revisi.',
+          english
+              ? 'The vote is tied. Approve it or ask for a revision.'
+              : 'Voting seri. Putuskan setuju atau revisi.',
         );
       }
     }

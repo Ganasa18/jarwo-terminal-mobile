@@ -150,10 +150,11 @@ class TerminalState {
 
   /// Older PCs kept a previous agent's default title after a handoff.
   /// Only replace an exact placeholder from this session's history.
-  String sessionTitle(TerminalSession session) {
+  /// The PC names a session nobody named in Indonesian: "Codex baru".
+  String sessionTitle(TerminalSession session, {bool english = false}) {
     final title = session.title.trim();
     final chain = session.chain;
-    if (chain.length < 2 || !title.endsWith(' baru')) return title;
+    if (!title.endsWith(' baru')) return title;
 
     String name(String id) {
       final profile = agent(id)?.name.trim();
@@ -173,10 +174,12 @@ class TerminalState {
     }
 
     final inherited = chain
-        .take(chain.length - 1)
+        .take(chain.isEmpty ? 0 : chain.length - 1)
         .any((id) => title == '${name(id)} baru');
-    if (!inherited || session.agent.isEmpty) return title;
-    return '${name(session.agent)} baru';
+    final own = title == '${name(session.agent)} baru';
+    if (!inherited && !own || session.agent.isEmpty) return title;
+    final agentName = name(session.agent);
+    return english ? 'New $agentName' : '$agentName baru';
   }
 
   TerminalState copy({
