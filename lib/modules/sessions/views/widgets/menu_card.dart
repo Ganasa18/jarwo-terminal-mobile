@@ -152,7 +152,11 @@ class MenuCard extends StatelessWidget {
 
   /// The answers beside plain yes and no, with what they reach.
   String _other(BuildContext context, Permission kind, String option) {
-    if (kind != Permission.always) return option;
+    // What reaches further than the tool asked about is said in full.
+    if (kind != Permission.always ||
+        RegExp(r'\b(?:switch to|access to)\b').hasMatch(option)) {
+      return option;
+    }
     if (RegExp(r'\bsession\b', caseSensitive: false).hasMatch(option)) {
       return context.uiText(
         'Izinkan selama sesi ini',
@@ -164,7 +168,7 @@ class MenuCard extends StatelessWidget {
       caseSensitive: false,
     ).firstMatch(option)?[1];
     return scope == null
-        ? context.uiText('Selalu izinkan', 'Always allow')
+        ? option
         : context.uiText('Selalu izinkan $scope', 'Always allow $scope');
   }
 
@@ -274,7 +278,7 @@ class _Option {
       parts.skip(1).join(' · '),
       tag,
       ticked,
-      _mark.hasMatch(text),
+      _mark.hasMatch(text) || tag.toLowerCase() == 'current',
     );
   }
 
