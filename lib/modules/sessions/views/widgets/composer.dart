@@ -152,14 +152,18 @@ class Composer extends StatelessWidget {
                   ),
                   if (model.isNotEmpty || onModel != null) ...[
                     const SizedBox(width: 6),
-                    Flexible(
-                      child: _ModelButton(
-                        model.isEmpty ? 'Model' : model,
-                        onTap: onModel,
+                    // Takes all that is left: send stays at the right edge.
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: _ModelButton(
+                          model.isEmpty ? 'Model' : model,
+                          onTap: onModel,
+                        ),
                       ),
                     ),
-                  ],
-                  const Spacer(),
+                  ] else
+                    const Spacer(),
                   Padding(
                     padding: const EdgeInsets.all(3),
                     child: hasMessage || !busy
