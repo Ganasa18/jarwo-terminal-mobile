@@ -42,7 +42,8 @@ class _Pc extends TerminalCubit {
           'title': 'Checkout',
           'version': 2,
           'status': 'failed',
-          'ended': 150000,
+          'started': DateTime.now().millisecondsSinceEpoch - 150000,
+          'ended': DateTime.now().millisecondsSinceEpoch,
           'video': true,
           'cases': [
             {
@@ -195,6 +196,18 @@ void main() {
     final rows = qaItems([marker, marker, other], {'a': {}, 'b': {}});
     expect(rows.map((r) => r.result), ['[qa:a]', '[qa:unknown]', '[qa:b]']);
     expect(rows[1], same(other));
+  });
+  test('an old run does not stick to the end of the chat', () {
+    final said = ChatItem(ChatKind.user, 'halo');
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final rows = qaItems(
+      [said],
+      {
+        'old': {'ended': now - 3600000},
+        'new': {'ended': now - 60000},
+      },
+    );
+    expect(rows.map((r) => r.result), ['', '[qa:new]']);
   });
   test('recording uses byte offsets and rejects missing data', () async {
     final dir = await Directory.systemTemp.createTemp();

@@ -28,6 +28,9 @@ class DesignFeed {
   final String _session;
   final VoidCallback _changed;
   final _sets = <String, DesignSet>{};
+
+  /// When a set came in while the page was open.
+  final _arrived = <String, DateTime>{};
   late final StreamSubscription<DesignSet> _live;
   late final StreamSubscription<bool> _connection;
   Timer? _retry;
@@ -42,11 +45,20 @@ class DesignFeed {
     unawaited(_live.cancel());
   }
 
-  // Terminal text has no tool results. Keep the newest set accessible
-  // until its actual transcript row arrives, without replaying old cards.
-  List<ChatItem> items(List<ChatItem> rows) {
+  /// How long a set that just arrived may stand in for its transcript row.
+  static const _ahead = Duration(minutes: 1);
+
+  /// Terminal text has no tool results: the newest set stays at its end. In a
+  /// [transcript] a set has its own row, which may be further back than what
+  /// was loaded: only one that just arrived is shown ahead of it.
+  List<ChatItem> items(List<ChatItem> rows, {required bool transcript}) {
     if (_sets.isEmpty) return rows;
     final latest = _sets.values.reduce((a, b) => a.at > b.at ? a : b);
+    final arrived = _arrived[latest.id];
+    if (transcript &&
+        (arrived == null || DateTime.now().difference(arrived) > _ahead)) {
+      return rows;
+    }
     if (rows.any((row) => isDesignTool(row) && designIdOf(row) == latest.id)) {
       return rows;
     }
@@ -73,7 +85,9 @@ class DesignFeed {
   }
 
   void _add(DesignSet set) {
-    if (!_closed && _merge(set)) _changed();
+    if (_closed || !_merge(set)) return;
+    _arrived[set.id] = DateTime.now();
+    _changed();
   }
 
   void refresh() => unawaited(_fetch());
