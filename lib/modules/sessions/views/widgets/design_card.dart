@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -56,21 +57,30 @@ class DesignCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.image_outlined, size: 18, color: scheme.primary),
-              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   set == null
                       ? context.uiText('Rancangan desain', 'Design proposal')
-                      : '${_designKind(context, set)} · ${set.title} · v${set.version}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                      : [
+                          _designKind(context, set),
+                          if (set.version > 1) 'v${set.version}',
+                        ].join(' · '),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
               if (set != null) _Status(set, answered),
             ],
           ),
+          if (set != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              set.title,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            ),
+          ],
           if (set != null && set.note.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
@@ -85,26 +95,44 @@ class DesignCard extends StatelessWidget {
               child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
             )
           else
-            SizedBox(
-              height: 196,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: set.screens.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, i) => _Thumb(
-                  screen: set.screens[i],
-                  theme: theme,
-                  images: images,
-                  onTap: () => openDesign(
-                    context,
-                    set,
-                    images,
-                    actions,
-                    i,
-                    history: history,
+            LayoutBuilder(
+              builder: (context, room) {
+                final sizes = [
+                  for (final s in set.screens)
+                    _thumbSize(
+                      s.image(theme),
+                      // The next one shows at the edge: there is more.
+                      set.screens.length == 1
+                          ? room.maxWidth
+                          : room.maxWidth * .86,
+                    ),
+                ];
+                return SizedBox(
+                  height:
+                      sizes.map((s) => s.height).reduce(max) +
+                      5 +
+                      MediaQuery.textScalerOf(context).scale(11) * 1.5,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: set.screens.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (context, i) => _Thumb(
+                      size: sizes[i],
+                      screen: set.screens[i],
+                      theme: theme,
+                      images: images,
+                      onTap: () => openDesign(
+                        context,
+                        set,
+                        images,
+                        actions,
+                        i,
+                        history: history,
+                      ),
+                    ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
           if (set != null && !set.isResult) ...[
             const SizedBox(height: 10),
@@ -155,14 +183,23 @@ String _designKind(BuildContext context, DesignSet set) => set.isResult
     ? context.uiText('Hasil', 'Result')
     : context.uiText('Rancangan', 'Proposal');
 
+/// A PC screen fills the width in its own shape, so nothing is cut off; a
+/// phone screen stands, and a long page shows its top.
+Size _thumbSize(DesignImage image, double width) =>
+    image.height > 0 && image.width >= image.height
+    ? Size(width, width * image.height / image.width)
+    : const Size(98, 176);
+
 class _Thumb extends StatelessWidget {
   const _Thumb({
+    required this.size,
     required this.screen,
     required this.theme,
     required this.images,
     required this.onTap,
   });
 
+  final Size size;
   final DesignScreen screen;
   final String theme;
   final ChatImages images;
@@ -172,10 +209,11 @@ class _Thumb extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return SizedBox(
-      width: 98,
+      width: size.width,
       child: Column(
         children: [
-          Expanded(
+          SizedBox.fromSize(
+            size: size,
             child: InkWell(
               onTap: onTap,
               borderRadius: BorderRadius.circular(10),

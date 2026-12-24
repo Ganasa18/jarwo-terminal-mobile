@@ -282,4 +282,43 @@ void main() {
     await tester.tap(find.text('Setujui'));
     expect(filled, ['Rancangan "Kartu" v1 disetujui, lanjut implementasi.']);
   });
+
+  testWidgets('a PC screen shows whole, with its title in full', (
+    tester,
+  ) async {
+    const title = 'Tes screenshot host dari PC yang judulnya panjang';
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 340,
+            child: DesignCard(
+              set: DesignSet.fromJson({
+                'id': '1-t',
+                'title': title,
+                'kind': 'hasil',
+                'version': 1,
+                'screens': [
+                  {
+                    'name': 'Layar PC',
+                    'images': [
+                      {'path': 'C:/p/pc.png', 'width': 1920, 'height': 1080},
+                    ],
+                  },
+                ],
+              }),
+              answered: false,
+              images: ChatImages((_) async => null),
+              actions: DesignActions(fill: (_) {}, send: (_) async {}),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(title), findsOneWidget);
+    final box = tester.getSize(find.byType(ClipRRect).first);
+    expect(box.width / box.height, closeTo(16 / 9, .01));
+    expect(box.width, greaterThan(300));
+  });
 }

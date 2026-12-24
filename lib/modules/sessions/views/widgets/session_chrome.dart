@@ -268,19 +268,18 @@ class QueuedRow extends StatelessWidget {
           Expanded(
             child: Text(
               message,
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 14),
             ),
           ),
           const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              onDismiss == null
-                  ? context.uiText('Antre', 'Queued')
-                  : context.uiText('Belum terkonfirmasi', 'Unconfirmed'),
-              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-            ),
+          // Its own width only: the rest of the row is the message's.
+          Text(
+            onDismiss == null
+                ? context.uiText('Antre', 'Queued')
+                : context.uiText('Belum terkonfirmasi', 'Unconfirmed'),
+            style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
           ),
           if (onDismiss != null)
             IconButton(
