@@ -12,41 +12,66 @@ import '../../../../domain/models.dart';
 import '../../../../l10n/interface_language.dart';
 import '../../../../theme/terminal_theme.dart';
 import '../../../../shared/widgets/code_view.dart';
-import '../../../../shared/widgets/motion.dart';
 
-/// Images the conversation shows. Those sent from this phone are kept as
-/// they were picked; any other is fetched from the PC, and asked for again
-/// now and then in case it was rendered anew under the same name.
+/// Session cache of encoded originals. Evicted uploads can be read from PC.
 class ChatImages {
-  ChatImages(this._fetch);
+  ChatImages(this._fetch, {this.maxBytes = 24 * 1024 * 1024});
 
+  final int maxBytes;
+  int _size = 0;
   final Future<Uint8List?> Function(String path) _fetch;
   final _bytes = <String, Uint8List>{};
   final _loads = <String, Future<Uint8List?>>{};
 
   void keep(String path, Uint8List bytes) {
-    _bytes[path] = bytes;
     _picked.add(path);
+    _store(path, bytes);
   }
 
-  /// Picked on this phone: the bytes are the original, never asked again.
+  void _store(String path, Uint8List bytes) {
+    _size -= _bytes.remove(path)?.lengthInBytes ?? 0;
+    _size += bytes.lengthInBytes;
+    _bytes[path] = bytes;
+    while (_size > maxBytes || _bytes.length > 64) {
+      final first = _bytes.keys.first;
+      _size -= _bytes.remove(first)!.lengthInBytes;
+      _picked.remove(first);
+      _checked.remove(first);
+    }
+  }
+
   final _picked = <String>{};
 
-  Uint8List? cached(String path) => _bytes[path];
+  Uint8List? cached(String path) {
+    final bytes = _bytes.remove(path);
+    if (bytes != null) _bytes[path] = bytes;
+    return bytes;
+  }
 
   Future<Uint8List?> retry(String path) {
-    _loads.remove(path);
+    _checked.remove(path);
     return load(path);
   }
 
   Future<Uint8List?> load(String path) {
-    final cached = _bytes[path];
-    if (cached != null) return Future.value(cached);
+    final bytes = cached(path);
+    if (bytes != null) return Future.value(bytes);
+    final loading = _loads[path];
+    if (loading != null) return loading;
+    final last = _checked[path];
+    if (last != null && DateTime.now().difference(last).inSeconds < 15) {
+      return Future.value(null);
+    }
+    if (_checked.length >= 128) _checked.remove(_checked.keys.first);
     _checked[path] = DateTime.now();
-    return _loads[path] ??= _fetch(path).then((bytes) {
-      if (bytes != null) _bytes[path] = bytes;
-      return bytes;
-    }, onError: (Object _) => null);
+    return _loads[path] = _fetch(path)
+        .then((bytes) {
+          if (bytes != null) _store(path, bytes);
+          return bytes;
+        }, onError: (Object _) => null)
+        .whenComplete(() {
+          _loads.remove(path);
+        });
   }
 
   final _checked = <String, DateTime>{};
@@ -72,8 +97,7 @@ class ChatImages {
       return false;
     }
     if (bytes == null || listEquals(bytes, old)) return false;
-    _bytes[path] = bytes;
-    _loads.remove(path)?.ignore();
+    _store(path, bytes);
     return true;
   }
 }
@@ -128,7 +152,11 @@ class ChatView extends StatefulWidget {
           item.images.isEmpty) {
         continue;
       }
-      if (item.kind == ChatKind.agent && item.text.trim().isEmpty) continue;
+      if (item.kind == ChatKind.agent &&
+          item.text.trim().isEmpty &&
+          item.images.isEmpty) {
+        continue;
+      }
       if (item.kind == ChatKind.tool &&
           !alone(item) &&
           blocks.isNotEmpty &&
@@ -159,19 +187,16 @@ class _ChatViewState extends State<ChatView> {
   @override
   void didUpdateWidget(ChatView old) {
     super.didUpdateWidget(old);
-    final users = _users(widget.items);
-    final newest = widget.items.lastOrNull;
-    final previous = old.items.lastOrNull;
-    final replyChanged =
-        newest?.kind != previous?.kind ||
-        newest?.text != previous?.text ||
-        newest?.name != previous?.name ||
-        newest?.result != previous?.result;
-    // A new message of the owner, or a send, brings the bottom back; replies
-    // only follow when the reader is already near it.
+    final next = widget.items.lastOrNull, previous = old.items.lastOrNull;
+    final changed =
+        next?.kind != previous?.kind ||
+        next?.text != previous?.text ||
+        next?.result != previous?.result;
     if (widget.sent != old.sent ||
-        users > _users(old.items) ||
-        !_away && (replyChanged || widget.items.length != old.items.length)) {
+        (changed &&
+            !_away &&
+            _scroll.hasClients &&
+            !_scroll.position.isScrollingNotifier.value)) {
       _toBottom();
     }
   }
@@ -181,9 +206,6 @@ class _ChatViewState extends State<ChatView> {
     _scroll.dispose();
     super.dispose();
   }
-
-  static int _users(List<ChatItem> items) =>
-      items.where((i) => i.kind == ChatKind.user).length;
 
   void _toBottom() => WidgetsBinding.instance.addPostFrameCallback((_) {
     if (!_scroll.hasClients || _scroll.offset == 0) return;
@@ -220,7 +242,7 @@ class _ChatViewState extends State<ChatView> {
     }
     final count = blocks.length + (busy ? 1 : 0);
     final list = _ChatGallery(
-      paths: chatPictures(items, widget.cwd),
+      paths: () => chatPictures(items, widget.cwd),
       child: SelectionArea(
         child: ListView.builder(
           controller: _scroll,
@@ -237,9 +259,13 @@ class _ChatViewState extends State<ChatView> {
               child:
                   own ??
                   switch (block.first.kind) {
-                    ChatKind.user => _UserBubble(block.first, images),
+                    ChatKind.user => _UserBubble(
+                      block.first,
+                      images,
+                      widget.cwd,
+                    ),
                     ChatKind.agent => _AgentText(
-                      block.first.text,
+                      block.first,
                       images,
                       widget.cwd,
                       author:
@@ -248,21 +274,10 @@ class _ChatViewState extends State<ChatView> {
                           ? widget.agentName
                           : '',
                     ),
-                    ChatKind.tool => _ToolGroup(
-                      block,
-                      images,
-                      key: ValueKey(identityHashCode(block.first)),
-                    ),
+                    ChatKind.tool => _ToolGroup(block, images),
                   },
             );
-            // Only the newest message enters with a tween; older ones are
-            // built as they scroll in and must not move.
-            return position == blocks.length - 1
-                ? Appear(
-                    key: ValueKey(identityHashCode(block.first)),
-                    child: item,
-                  )
-                : item;
+            return item;
           },
         ),
       ),
@@ -286,7 +301,8 @@ class _ChatViewState extends State<ChatView> {
 }
 
 class _UserBubble extends StatelessWidget {
-  const _UserBubble(this.item, this.images);
+  const _UserBubble(this.item, this.images, this.cwd);
+  final String cwd;
 
   final ChatItem item;
   final ChatImages images;
@@ -294,7 +310,7 @@ class _UserBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final paths = item.images;
+    final paths = item.pictures(cwd);
     return Align(
       alignment: Alignment.centerRight,
       child: Container(
@@ -344,19 +360,11 @@ class _UserBubble extends StatelessWidget {
 }
 
 class _Attachment extends StatefulWidget {
-  const _Attachment(
-    this.path,
-    this.images, {
-    this.width = 150,
-    this.quiet = false,
-  });
+  const _Attachment(this.path, this.images, {this.width = 150});
 
   final String path;
   final ChatImages images;
   final double width;
-
-  /// A guessed path (named in a reply): show nothing when it does not load.
-  final bool quiet;
 
   @override
   State<_Attachment> createState() => _AttachmentState();
@@ -367,7 +375,6 @@ class _AttachmentState extends State<_Attachment> {
   String get path => widget.path;
   ChatImages get images => widget.images;
   double get width => widget.width;
-  bool get quiet => widget.quiet;
 
   @override
   void initState() {
@@ -395,11 +402,10 @@ class _AttachmentState extends State<_Attachment> {
     final cached = images.cached(path);
     if (cached != null) return _thumb(context, cached);
     return FutureBuilder<Uint8List?>(
+      key: ValueKey(path),
       future: _future,
       builder: (context, snap) => snap.data != null
           ? _thumb(context, snap.data!)
-          : quiet && snap.connectionState == ConnectionState.done
-          ? const SizedBox.shrink()
           : InkWell(
               onTap: snap.connectionState == ConnectionState.done
                   ? () => setState(() => _future = images.retry(path))
@@ -422,8 +428,11 @@ class _AttachmentState extends State<_Attachment> {
       borderRadius: BorderRadius.circular(12),
       child: Image.memory(
         bytes,
+        cacheWidth: (width * MediaQuery.devicePixelRatioOf(context)).round(),
         width: width,
         height: width * 2 / 3,
+        errorBuilder: (_, error, stack) =>
+            _placeholder(context, loading: false),
         fit: BoxFit.cover,
         gaplessPlayback: true,
       ),
@@ -481,9 +490,8 @@ List<String> chatPictures(List<ChatItem> items, String cwd) {
   return [
     for (final item in items)
       for (final path in switch (item.kind) {
-        ChatKind.user => item.images,
+        ChatKind.user || ChatKind.agent => item.pictures(cwd),
         ChatKind.tool => toolImages(item),
-        ChatKind.agent => mentionedImages(item.text, cwd),
       })
         if (seen.add(path)) path,
   ];
@@ -492,10 +500,11 @@ List<String> chatPictures(List<ChatItem> items, String cwd) {
 class _ChatGallery extends InheritedWidget {
   const _ChatGallery({required this.paths, required super.child});
 
-  final List<String> paths;
+  final List<String> Function() paths;
 
   static List<String> of(BuildContext context) =>
-      context.getInheritedWidgetOfExactType<_ChatGallery>()?.paths ?? const [];
+      context.getInheritedWidgetOfExactType<_ChatGallery>()?.paths() ??
+      const [];
 
   @override
   bool updateShouldNotify(_ChatGallery old) => false;
@@ -703,14 +712,16 @@ class _ZoomPageState extends State<_ZoomPage> {
 /// The agent's reply as markdown; images it names (a preview it rendered,
 /// `![](…)`) follow as thumbnails, like Claude Code shows a shared file.
 class _AgentText extends StatelessWidget {
-  const _AgentText(this.text, this.images, this.cwd, {required this.author});
+  const _AgentText(this.item, this.images, this.cwd, {required this.author});
 
-  final String text, cwd, author;
+  final ChatItem item;
+  final String cwd, author;
+  String get text => item.words;
   final ChatImages images;
 
   @override
   Widget build(BuildContext context) {
-    final pictures = mentionedImages(text, cwd);
+    final pictures = item.pictures(cwd);
     if (pictures.isEmpty && author.isEmpty) return _markdown(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -725,7 +736,7 @@ class _AgentText extends StatelessWidget {
           ),
           const SizedBox(height: 6),
         ],
-        _markdown(context),
+        if (text.isNotEmpty) _markdown(context),
         if (pictures.isNotEmpty) ...[
           const SizedBox(height: 10),
           Wrap(
@@ -733,7 +744,7 @@ class _AgentText extends StatelessWidget {
             runSpacing: 8,
             children: [
               for (final path in pictures)
-                _Attachment(path, images, width: 200, quiet: true),
+                _Attachment(path, images, width: 200),
             ],
           ),
         ],
@@ -773,6 +784,8 @@ class _AgentText extends StatelessWidget {
         strong: const TextStyle(fontWeight: FontWeight.w700),
         code: code,
         blockquote: body.copyWith(color: scheme.onSurfaceVariant),
+        blockquoteDecoration: quoteDecoration(scheme),
+        blockquotePadding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
         // [MarkdownCodeBuilder] draws the box itself.
         codeblockPadding: EdgeInsets.zero,
         codeblockDecoration: const BoxDecoration(),
@@ -801,6 +814,18 @@ IconData _toolIcon(String kind) => switch (kind) {
 (int, int) _diffStat(List<ChatItem> tools) {
   var added = 0, removed = 0;
   for (final tool in tools) {
+    if (tool.name == 'file_change') {
+      try {
+        final data = jsonDecode(tool.text);
+        if (data is Json) {
+          if (data['add'] case final int n) added += n;
+          if (data['del'] case final int n) removed += n;
+        }
+      } on FormatException {
+        // A truncated tool input has no reliable counts.
+      }
+      continue;
+    }
     if (summarizeTool(tool.name, tool.text).kind != 'edit') continue;
     for (final (mark, _) in _detail(tool)) {
       if (mark == '+') added++;
@@ -812,7 +837,7 @@ IconData _toolIcon(String kind) => switch (kind) {
 
 /// A short activity list for a run of tool steps. The sheet has the full run.
 class _ToolGroup extends StatelessWidget {
-  const _ToolGroup(this.tools, this.images, {super.key});
+  const _ToolGroup(this.tools, this.images);
 
   final List<ChatItem> tools;
   final ChatImages images;

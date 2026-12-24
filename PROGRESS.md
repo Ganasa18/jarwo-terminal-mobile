@@ -1,5 +1,48 @@
 # Jarwo Terminal Mobile — progres
 
+## 2026-12-22 — Pratinjau QA di chat dan Pipeline
+
+Chat memakai qa_chat_v1. Selama running, HP meminta screen setiap dua detik
+saat halaman aktif. Tombol waktu kegagalan hanya tampil setelah video tersedia.
+Pipeline memakai pipeline_qa_media_v1 dengan root, name, card, kind, offset
+dan tester untuk layar atau recording dari daftar kartu untuk video.
+Balasan berisi kind, offset, size (total byte), data (base64). Video diambil
+saat diputar. PC lama tetap menampilkan jumlah rekaman. UI mendukung EN dan ID.
+
+## 2026-12-22 — Review dan pemulihan dari chat
+
+PC menyediakan `turn_review_v1` untuk sesi Codex biasa. Kartu mengikuti
+perubahan yang tercatat dalam event FileChange yang berhasil. Tab Workspace
+memuat Git secara terpisah. Komentar masuk ke draf. Penanda tinjauan per
+giliran disimpan di HP dan tidak mengubah file.
+
+Checkpoint teks lokal dibuat di memori PC sebelum pengiriman dari HP atau
+ketika HP melihat giliran baru sebelum edit pertama. Riwayat lama, file tanpa
+checkpoint yang cocok, dan edit di luar folder sesi tidak dapat dipulihkan.
+Mengakhiri proses desktop menghapus checkpoint. Pemulihan membutuhkan
+konfirmasi eksplisit dan pengecekan ulang isi seluruh pilihan di PC. Jika ada
+edit lebih baru, bandingkan perubahan dan keluarkan file tersebut dari pilihan.
+
+Uji Flutter ada di `test/turn_review_test.dart`. Uji PC ada di
+`apps/jarwo-terminal/src/routes/ws/review/turns/tests.rs`.
+
+## 2026-12-21 — Uji mandiri dari chat v1
+
+Repo Flutter ada di `D:\Dev\Orange Pi\jarwo-terminal-mobile`. Pendamping PC ada di
+`D:\Dev\Rust\jarwo-terminal`, modul `apps/jarwo-terminal/src/domains/qa/standalone.rs`.
+Desain acuan ada di `design/mockup-mobile-qa/uji-mandiri-{chat,hasil}.png` di repo PC.
+
+Pada koneksi `qa_chat_v1`, kartu mengikuti `qa_changed` dan memuat ulang `qa_runs`
+saat tersambung kembali. Kartu dicocokkan dengan sesi induk dan ID pengujian,
+termasuk saat hasil MCP dibungkus Codex. Halaman pantau mengambil layar terakhir
+yang diamati penguji setiap dua detik. Pengguna bisa menghentikan uji lewat `qa_cancel`.
+
+Rekaman MP4 diambil lewat `qa_media` saat diputar, maksimal 128 MiB. Pemutar
+`video_player` 2.10.0 mendukung penanda waktu kegagalan. Tombol kirim temuan
+menambahkan laporan ke draf chat. Pengguna tetap menentukan kapan mengirimnya.
+Tes terarah ada di `test/qa_feed_test.dart`. Uji perangkat memerlukan PC dengan
+Docker dan image QA siap, aplikasi target berjalan, serta HP yang dipasangkan.
+
 ## 2026-11-01: kartu desain tidak muncul pada uji pertama Codex
 
 Uji nyata pertama: Codex memanggil `tampilkan_desain` dan Buddy merender

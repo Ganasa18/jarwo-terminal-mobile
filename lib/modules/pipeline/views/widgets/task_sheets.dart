@@ -10,6 +10,7 @@ import '../../../../domain/pipeline.dart';
 import '../../../../infrastructure/pipeline_api.dart';
 import '../../../../l10n/interface_language.dart';
 import '../../../../theme/terminal_theme.dart';
+import '../../../sessions/views/widgets/qa_media.dart';
 import 'pipeline_ui.dart';
 
 /// A task: dependencies, criteria, the agent's last note, and where it
@@ -128,8 +129,16 @@ class _TaskDetailState extends State<_TaskDetail> {
             ),
           ],
           _Sessions(card: c),
-          if (c.inQa || c.tester.isNotEmpty || c.qaFails > 0)
-            _QaMonitor(card: c),
+          if (c.hasQaEvidence)
+            QaMonitor(
+              card: c,
+              root: state.root,
+              name: widget.name,
+              online: state.online,
+              client: state.capabilities.contains('pipeline_qa_media_v1')
+                  ? context.read<TerminalCubit>()
+                  : null,
+            ),
           if (c.findings.isNotEmpty) ...[
             FieldLabel(
               context.uiText(
@@ -315,23 +324,51 @@ class _Sessions extends StatelessWidget {
   }
 }
 
-/// What the PC reports about a task's QA run. The phone has no live view of
-/// the QA VM, so it says so instead of showing a stand-in.
-class _QaMonitor extends StatelessWidget {
-  const _QaMonitor({required this.card});
+class QaMonitor extends StatelessWidget {
+  const QaMonitor({
+    super.key,
+    required this.card,
+    required this.root,
+    required this.name,
+    required this.online,
+    required this.client,
+  });
   final PipelineCard card;
+  final String root, name;
+  final bool online;
+  final TerminalCubit? client;
 
   @override
   Widget build(BuildContext context) {
     final c = card;
     final scheme = Theme.of(context).colorScheme;
-    final state = c.inQa
-        ? c.tester.isEmpty
-              ? context.uiText('Menunggu antrean QA', 'Waiting in the QA queue')
-              : context.uiText('Sedang diuji di VM', 'Being tested in a VM')
+    final running = c.inQa && c.tester.isNotEmpty;
+    final held = c.holdUntil > DateTime.now().millisecondsSinceEpoch;
+    final state = running
+        ? context.uiText('Sedang diuji di VM', 'Being tested in a VM')
+        : c.inQa
+        ? held
+              ? context.uiText('QA ditunda', 'QA on hold')
+              : context.uiText('Menunggu antrean QA', 'Waiting in the QA queue')
+        : c.status == 'terblokir'
+        ? context.uiText('Terblokir', 'Blocked')
         : c.status == 'selesai'
-        ? context.uiText('Lolos QA', 'Passed QA')
-        : context.uiText('Dikembalikan QA', 'Sent back by QA');
+        ? context.uiText('Selesai', 'Completed')
+        : context.uiText('Riwayat QA', 'QA history');
+
+    Widget media([String? recording]) => QaMedia(
+      key: ValueKey((root, name, c.id, recording ?? c.tester)),
+      live: recording == null,
+      times: const [],
+      fetch: (offset) => client!.request('pipeline_qa_media', {
+        'root': root,
+        'name': name,
+        'card': c.id,
+        'kind': recording == null ? 'screen' : 'video',
+        if (recording == null) 'tester': c.tester else 'recording': recording,
+        'offset': offset,
+      }),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -365,24 +402,47 @@ class _QaMonitor extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(c.qaWhy),
               ],
-              const SizedBox(height: 8),
-              Text(
-                [
-                  context.uiText(
-                    'Pratinjau langsung VM belum tersedia di HP.',
-                    'A live VM preview is not available on the phone yet.',
-                  ),
-                  if (c.recordings.isNotEmpty)
-                    context.uiText(
-                      '${c.recordings.length} rekaman QA tersimpan di PC.',
-                      '${c.recordings.length} QA recordings are saved on the PC.',
+              if (running || c.recordings.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                if (!online || client == null)
+                  Text(
+                    [
+                      if (c.recordings.isNotEmpty)
+                        context.uiText(
+                          'Rekaman QA di PC: ${c.recordings.length}.',
+                          'QA recordings on PC: ${c.recordings.length}.',
+                        ),
+                      !online
+                          ? context.uiText(
+                              'Hubungkan kembali ke PC.',
+                              'Reconnect to the PC.',
+                            )
+                          : context.uiText(
+                              'Perbarui Jarwo Terminal di PC untuk melihat pratinjau.',
+                              'Update Jarwo Terminal on the PC to preview QA.',
+                            ),
+                    ].join(' '),
+                    style: TextStyle(color: scheme.onSurfaceVariant),
+                  )
+                else ...[
+                  if (running) media(),
+                  for (var i = c.recordings.length - 1; i >= 0; i--)
+                    ExpansionTile(
+                      key: ValueKey((root, name, c.id, c.recordings[i])),
+                      tilePadding: EdgeInsets.zero,
+                      initiallyExpanded:
+                          !c.inQa && i == c.recordings.length - 1,
+                      leading: const Icon(Icons.movie_outlined),
+                      title: Text(
+                        context.uiText(
+                          'Rekaman ${i + 1}',
+                          'Recording ${i + 1}',
+                        ),
+                      ),
+                      children: [media(c.recordings[i])],
                     ),
-                ].join(' '),
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
+                ],
+              ],
             ],
           ),
         ),

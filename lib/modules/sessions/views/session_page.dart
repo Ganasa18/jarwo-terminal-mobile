@@ -4,8 +4,10 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xterm/xterm.dart' hide TerminalState;
 
 import '../controllers/terminal_cubit.dart';
@@ -22,6 +24,8 @@ import 'widgets/chat_view.dart';
 import 'widgets/composer.dart';
 import 'widgets/design_card.dart';
 import 'widgets/design_feed.dart';
+import 'widgets/qa_feed.dart';
+import 'changes_page.dart';
 import 'widgets/handoff_sheet.dart';
 import 'widgets/hook_permission_card.dart';
 import 'widgets/menu_card.dart';
@@ -62,18 +66,57 @@ final double _cellWidth =
 
 const _chatView = 0, _terminalView = 1, _summaryView = 2, _filesView = 3;
 
+bool _sameMessages(List<ChatItem>? before, List<ChatItem> after) {
+  if (before == null || before.length != after.length) return false;
+  for (var i = 0; i < before.length; i++) {
+    final a = before[i], b = after[i];
+    if (a.kind != b.kind ||
+        a.text != b.text ||
+        a.name != b.name ||
+        a.result != b.result ||
+        a.review != b.review ||
+        !listEquals(a.pics, b.pics)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /// Unsent text and pictures per session, kept while the app runs so leaving
 /// a session does not throw the message away. The text is also written to
 /// [DraftStore], so it outlives the app.
 final _drafts = <String, (String, List<PendingImage>)>{};
 
 class _QueuedMessage {
-  _QueuedMessage(this.message, this.imageCount, this.payload, this.occurrence);
+  _QueuedMessage(
+    this.message,
+    this.imageCount,
+    this.payload,
+    this.occurrence,
+    this.screenSeen,
+  );
 
   final String message, payload;
   final int imageCount, occurrence;
-  final deadline = DateTime.now().add(const Duration(seconds: 30));
-  bool overdue = false;
+
+  /// Copies of the message the screen showed as the owner's before it was
+  /// sent: one more confirms it when the CLI has no readable transcript.
+  final int screenSeen;
+
+  /// The CLI holds a queued message until its turn ends: the wait for proof
+  /// starts there, not at the send, so a long turn is no failure.
+  int _checksLeft = 10;
+  bool turnEnded = false;
+  bool get overdue => _checksLeft <= 0;
+
+  void endTurn() {
+    if (turnEnded) return;
+    turnEnded = true;
+    _checksLeft = 10;
+  }
+
+  /// One poll (every 3 s) went by without proof; true once that is too long.
+  bool missed() => --_checksLeft == 0;
 
   String label(BuildContext context) => message.isNotEmpty
       ? message
@@ -90,6 +133,8 @@ class _SessionPageState extends State<SessionPage> {
   late final TerminalCubit _client;
   late final ChatImages _chatImages;
   late final DesignFeed _designs;
+  late final QaFeed _qa;
+  late final TurnReviews _reviews;
   late final _designActions = DesignActions(
     fill: (text) {
       if (!mounted) return;
@@ -112,6 +157,23 @@ class _SessionPageState extends State<SessionPage> {
 
   /// Sticky modifiers for the next terminal key, and the terminal's keys.
   bool _ctrl = false, _alt = false, _moreKeys = true;
+  bool _keysChanged = false;
+  static const _keysPref = 'terminal.expandedKeys';
+
+  Future<void> _syncKeys({bool? save}) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (save != null) {
+        await prefs.setBool(_keysPref, save);
+      } else if (mounted && !_keysChanged) {
+        final expanded = prefs.getBool(_keysPref) ?? true;
+        if (_moreKeys != expanded) setState(() => _moreKeys = expanded);
+      }
+    } on Object {
+      // Keep the current selection if storage is unavailable.
+    }
+  }
+
   final _terminalFocus = FocusNode();
   LocalHistoryEntry? _subview;
   String? _markdown;
@@ -147,8 +209,9 @@ class _SessionPageState extends State<SessionPage> {
       (session?.status == 'busy' ||
           _screenStatusCurrent && _info.status.isNotEmpty);
 
-  String _promptText(String value) =>
-      stripTerminalReplies(value).replaceAll('\r\n', '\n').trim();
+  String _promptText(String value) => normalizePhoneAttachments(
+    stripTerminalReplies(value).replaceAll('\r\n', '\n').trim(),
+  ).replaceAll(RegExp(r'[ \t]*\n[ \t]*'), '\n');
 
   int _transcriptOccurrences(String payload) =>
       _transcript
@@ -170,8 +233,23 @@ class _SessionPageState extends State<SessionPage> {
     return previous + 1;
   }
 
+  int _screenOccurrences(String payload) => _screenItems
+      .where(
+        (item) =>
+            item.kind == ChatKind.user &&
+            screenShowsPrompt(item.text, payload),
+      )
+      .length;
+
   void _reconcileQueue() {
-    if (_transcript == null) return;
+    if (_transcript == null) {
+      _queued.removeWhere(
+        (pending) =>
+            pending.turnEnded &&
+            _screenOccurrences(pending.payload) > pending.screenSeen,
+      );
+      return;
+    }
     _queued.removeWhere(
       (pending) =>
           _transcriptOccurrences(pending.payload) >= pending.occurrence,
@@ -184,8 +262,23 @@ class _SessionPageState extends State<SessionPage> {
   @override
   void initState() {
     super.initState();
+    unawaited(_syncKeys());
     _client = context.read<TerminalCubit>();
+    _reviews = TurnReviews(_client, widget.id, (report) {
+      if (!mounted) return;
+      final draft = [
+        _message.text,
+        report,
+      ].where((s) => s.isNotEmpty).join('\n\n');
+      _message.value = TextEditingValue(
+        text: draft,
+        selection: TextSelection.collapsed(offset: draft.length),
+      );
+    });
     _chatImages = ChatImages(_fetchImage);
+    _qa = QaFeed(_client, widget.id, () {
+      if (mounted) setState(() {});
+    });
     _designs = DesignFeed(_client, widget.id, () {
       if (mounted) setState(() {});
     });
@@ -224,8 +317,10 @@ class _SessionPageState extends State<SessionPage> {
       // Even when the PC is offline or returns an unchanged transcript,
       // avoid claiming that an unverified message is still in the CLI queue.
       for (final item in _queued) {
-        if (!item.overdue && DateTime.now().isAfter(item.deadline)) {
-          setState(() => item.overdue = true);
+        if (!item.overdue &&
+            (item.turnEnded || !_client.state.connected) &&
+            item.missed()) {
+          setState(() {});
         }
       }
       unawaited(_poll());
@@ -248,6 +343,8 @@ class _SessionPageState extends State<SessionPage> {
     _draftTimer?.cancel();
     _client.detach(widget.id);
     _designs.dispose();
+    _qa.dispose();
+    _reviews.dispose();
     unawaited(_subscription?.cancel());
     _screenTimer?.cancel();
     _pollTimer?.cancel();
@@ -303,11 +400,31 @@ class _SessionPageState extends State<SessionPage> {
     if (_screenTimer?.isActive ?? false) return;
     _screenTimer = Timer(const Duration(milliseconds: 150), () {
       if (!mounted) return;
-      setState(() {
-        _info = readScreenInfo(_terminal);
-        if (_info.model.isNotEmpty) _model = _info.model;
-        if (_transcript == null) _screenItems = _readScreenItems();
-      });
+      final info = readScreenInfo(_terminal);
+      final rows = _transcript == null ? _readScreenItems() : null;
+      if (info.status != _info.status ||
+          info.elapsed != _info.elapsed ||
+          info.model != _info.model ||
+          info.context != _info.context ||
+          info.contextEnglish != _info.contextEnglish ||
+          info.completedTurn != _info.completedTurn ||
+          info.menu != _info.menu ||
+          rows != null && !_sameMessages(_screenItems, rows)) {
+        if (info.completedTurn.isNotEmpty &&
+            info.completedTurn != _info.completedTurn) {
+          for (final item in _queued) {
+            item.endTurn();
+          }
+        }
+        setState(() {
+          _info = info;
+          if (_info.model.isNotEmpty) _model = _info.model;
+          if (rows != null) {
+            _screenItems = rows;
+            _reconcileQueue();
+          }
+        });
+      }
       final agent = _client.state.session(widget.id)?.agent ?? '';
       if ((agent == 'codex' || agent.startsWith('codex-')) &&
           _info.completedTurn.isNotEmpty) {
@@ -342,14 +459,23 @@ class _SessionPageState extends State<SessionPage> {
       _transcriptTimedOut = false;
       if (!mounted || frame['unchanged'] == true) return;
       final items = transcriptItems(frame);
+      _version = text(frame, 'version');
+      final valid = text(frame, 'source') == 'jsonl' && items.isNotEmpty;
+      if (valid && _sameMessages(_transcript, items)) return;
+      final rows = valid ? null : _readScreenItems();
+      if (rows != null &&
+          _transcript == null &&
+          _sameMessages(_screenItems, rows)) {
+        return;
+      }
       setState(() {
-        _version = text(frame, 'version');
-        if (text(frame, 'source') == 'jsonl' && items.isNotEmpty) {
+        if (rows == null) {
           _transcript = items;
           _reconcileQueue();
         } else {
           _transcript = null;
-          _screenItems = _readScreenItems();
+          _screenItems = rows;
+          _reconcileQueue();
         }
       });
     } on TimeoutException {
@@ -448,9 +574,62 @@ class _SessionPageState extends State<SessionPage> {
       if (_sentTexts.length > 50) _sentTexts.removeAt(0);
     }
     final agent = _client.state.session(widget.id)?.agent ?? '';
+    if (agent.startsWith('codex') &&
+        !_isBusy(_client.state.session(widget.id)) &&
+        _client.state.capabilities.contains('turn_review_v1')) {
+      try {
+        await _client.request('review_begin', {
+          'id': widget.id,
+        }, const Duration(seconds: 4));
+      } on Object {
+        // A missing checkpoint still permits a read-only review.
+      }
+      if (!mounted) return;
+    }
     final paste =
         _terminal.bracketedPasteMode ||
         _pasteAware.any((id) => agent == id || agent.startsWith('$id-'));
+    void checkAllowed() {
+      if (!mounted) {
+        throw StateError(
+          language.text(
+            'Halaman sesi sudah ditutup.',
+            'The session page has closed.',
+          ),
+        );
+      }
+      if (_client.state.permissionFor(widget.id) != null ||
+          asking() ||
+          readScreenInfo(_terminal).menu != null) {
+        throw StateError(
+          language.text(
+            'Agen meminta jawaban. Jawab pertanyaan dahulu untuk mengirim pesan.',
+            'Answer the agent’s question to send your message.',
+          ),
+        );
+      }
+    }
+
+    // The PC pastes and presses Enter itself: the phone does not wait for
+    // the whole message to appear on its screen, which a long paste (taller
+    // than the terminal) never did until the wait ran out.
+    if (_client.state.capabilities.contains('submit_v1')) {
+      checkAllowed();
+      if (utf8.encode(message).length > 256 * 1024) {
+        throw StateError(
+          language.text(
+            'Pesan maksimal 256 KB.',
+            'Messages are 256 KB at most.',
+          ),
+        );
+      }
+      await _client.request('submit', {
+        'id': widget.id,
+        'text': message,
+        'paste': paste,
+      }, const Duration(seconds: 15));
+      return;
+    }
     await submitPrompt(
       input: paste
           ? '\x1b[200~$message\x1b[201~'
@@ -460,26 +639,7 @@ class _SessionPageState extends State<SessionPage> {
           .where((chunk) => chunk.id == widget.id && !chunk.snapshot)
           .map((_) {}),
       echoed: () => promptIsVisible(_terminal, message),
-      checkAllowed: () {
-        if (!mounted) {
-          throw StateError(
-            language.text(
-              'Halaman sesi sudah ditutup.',
-              'The session page has closed.',
-            ),
-          );
-        }
-        if (_client.state.permissionFor(widget.id) != null ||
-            asking() ||
-            readScreenInfo(_terminal).menu != null) {
-          throw StateError(
-            language.text(
-              'Agen meminta jawaban. Jawab pertanyaan dahulu untuk mengirim pesan.',
-              'Answer the agent’s question to send your message.',
-            ),
-          );
-        }
-      },
+      checkAllowed: checkAllowed,
     );
   }
 
@@ -532,13 +692,20 @@ class _SessionPageState extends State<SessionPage> {
       final queue = _isBusy(_client.state.session(widget.id));
       final queuedPayload = _promptText(payload);
       final occurrence = queue ? _nextOccurrence(queuedPayload) : 0;
+      final screenSeen = queue ? _screenOccurrences(queuedPayload) : 0;
       await _submit(payload, askConfirmed: askConfirmed);
       _message.clear();
       if (mounted) {
         setState(() {
           if (queue) {
             _queued.add(
-              _QueuedMessage(message, images.length, queuedPayload, occurrence),
+              _QueuedMessage(
+                message,
+                images.length,
+                queuedPayload,
+                occurrence,
+                screenSeen,
+              ),
             );
             _reconcileQueue();
           }
@@ -748,8 +915,12 @@ class _SessionPageState extends State<SessionPage> {
       setState(() {
         // A working line can stay on the screen after the PC reports idle.
         _screenStatusCurrent = false;
+        for (final item in _queued) {
+          item.endTurn();
+        }
         _reconcileQueue();
       });
+      _designs.refresh();
       unawaited(_poll(followUp: true));
     },
     builder: (context, state) {
@@ -795,7 +966,9 @@ class _SessionPageState extends State<SessionPage> {
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 760),
                       child: ChatView(
-                        items: _transcript ?? _screenItems,
+                        items: _designs.items(
+                          _qa.items(_transcript ?? _screenItems),
+                        ),
                         images: _chatImages,
                         busy: busy,
                         status: _info.status,
@@ -807,12 +980,27 @@ class _SessionPageState extends State<SessionPage> {
                         sent: _sent,
                         cwd: session.cwd,
                         agentName: agentName,
-                        special: (item) => _designs.card(
-                          item,
-                          _transcript ?? _screenItems,
-                          _chatImages,
-                          _designActions,
-                        ),
+                        special: (item) =>
+                            _reviews.card(item.review) ??
+                            _qa.card(item, session.cwd, (report) {
+                              if (!mounted) return;
+                              final draft = [
+                                _message.text,
+                                report,
+                              ].where((s) => s.isNotEmpty).join('\n\n');
+                              _message.value = TextEditingValue(
+                                text: draft,
+                                selection: TextSelection.collapsed(
+                                  offset: draft.length,
+                                ),
+                              );
+                            }) ??
+                            _designs.card(
+                              item,
+                              _transcript ?? _screenItems,
+                              _chatImages,
+                              _designActions,
+                            ),
                       ),
                     ),
                   ),
@@ -851,7 +1039,7 @@ class _SessionPageState extends State<SessionPage> {
                           for (final queued in _queued)
                             QueuedRow(
                               queued.label(context),
-                              onDismiss: _transcript == null || queued.overdue
+                              onDismiss: queued.overdue
                                   ? () => setState(() => _queued.remove(queued))
                                   : null,
                             ),
@@ -908,7 +1096,11 @@ class _SessionPageState extends State<SessionPage> {
                   onKey: _typed,
                   onCtrl: () => setState(() => _ctrl = !_ctrl),
                   onAlt: () => setState(() => _alt = !_alt),
-                  onExpanded: () => setState(() => _moreKeys = !_moreKeys),
+                  onExpanded: () {
+                    _keysChanged = true;
+                    setState(() => _moreKeys = !_moreKeys);
+                    unawaited(_syncKeys(save: _moreKeys));
+                  },
                   onKeyboard: () => _terminalFocus.hasFocus
                       ? _terminalFocus.unfocus()
                       : _terminalFocus.requestFocus(),

@@ -37,11 +37,30 @@ bool promptIsVisible(Terminal terminal, String message) {
       stripTerminalReplies(value).replaceAll(RegExp(r'\s+'), '');
   final expected = compact(message);
   if (expected.isEmpty) return false;
-  return compact(visible).contains(expected) ||
+  final shown = compact(visible);
+  // A message taller than the screen has its start scrolled out of view:
+  // its end, which the host paints last, is the proof.
+  const tail = 160;
+  return shown.contains(expected) ||
+      expected.length > tail &&
+          shown.contains(expected.substring(expected.length - tail)) ||
       RegExp(
         r'\[Pasted (?:Content|text)[^\]\n]*\]',
         caseSensitive: false,
       ).hasMatch(visible);
+}
+
+/// A user row read off the screen is [payload] sent from the phone. A
+/// message taller than the screen is known by its end.
+bool screenShowsPrompt(String row, String payload) {
+  String compact(String value) =>
+      stripTerminalReplies(value).replaceAll(RegExp(r'\s+'), '');
+  final shown = compact(row), expected = compact(payload);
+  if (expected.isEmpty) return false;
+  const tail = 160;
+  return shown == expected ||
+      expected.length > tail &&
+          shown.contains(expected.substring(expected.length - tail));
 }
 
 /// Rows used until the stream reveals the PC's own count.
@@ -161,6 +180,11 @@ final _menuOption = RegExp(r'^([❯›>▶]\s*)?(\d)[.)]\s+(.+)$');
 /// Footer and status lines of Claude Code, Codex and Pi: shown as chips or
 /// the working indicator, never as conversation.
 final _footer = <RegExp>[
+  RegExp(
+    r'^⚠\uFE0F?\s*weekly limit:\s*\d+%\s+left\s*[·•]\s*/status$',
+    caseSensitive: false,
+  ),
+  RegExp(r'^Local\s+ctrl\+x b cycle$', caseSensitive: false),
   RegExp(r'^[↑↓]\s?\d'), // Pi tokens: ↑167k ↓32k R4.5M …
   RegExp(r'^\([\w.\-]+\)\s+\S'), // Pi model: (openai-codex) gpt-5.6 • high
   RegExp(r'^[A-Za-z]:\\.*\([^()]+\)$'), // Pi cwd (branch)
@@ -229,7 +253,7 @@ final _codexModel = RegExp(
 );
 
 final _codexCompleted = RegExp(
-  '^[ $_frameChars•·]*'
+  '^[ $_frameChars•·▸▹▶‣]*'
   r'(Worked for \d+(?:\.\d+)?[hms](?:\s+\d+(?:\.\d+)?[hms])*\s*[•·]\s*\d{1,2}:\d{2})'
   '[ $_frameChars]*\$',
   caseSensitive: false,
@@ -578,6 +602,8 @@ List<ChatItem> readScreen(Terminal terminal) {
   final result = <ChatItem>[];
   var separated = true;
   var previousIndent = -1, userIndent = -1;
+  // Where the words of a bulleted line start: its wrapped lines hang there.
+  var hangIndent = -1;
   var lastMonospace = false;
   // Lines left of the banner after "Claude Code v…": model and folder.
   var banner = 0;
@@ -604,11 +630,17 @@ List<ChatItem> readScreen(Terminal terminal) {
     final raw = stripTerminalReplies(
       _cells(line, from, end).replaceAll(_blocks, ' '),
     ).trim();
+    if (_codexCompleted.hasMatch(raw)) {
+      userIndent = -1;
+      separated = true;
+      continue;
+    }
     if (raw.isEmpty || _ruleLabel(raw) != null || _onlyFrame(raw)) {
       separated = true;
       continue;
     }
     if (_isFooter(raw) ||
+        RegExp(r'^›\s*_?\s*OpenAI Codex \(v[\d.]+\)').hasMatch(raw) ||
         _menuOption.hasMatch(raw) && raw.startsWith(RegExp('[$_menuCursor]'))) {
       continue;
     }
@@ -676,6 +708,20 @@ List<ChatItem> readScreen(Terminal terminal) {
         result.last.kind == kind &&
         kind != ChatKind.tool &&
         from == previousIndent;
+    final hanging =
+        !separated &&
+        result.isNotEmpty &&
+        result.last.kind == kind &&
+        kind == ChatKind.agent &&
+        from == hangIndent &&
+        !_listItem.hasMatch(text) &&
+        !monospace;
+    if (hanging) {
+      // Codex wraps a `•` paragraph or list item under its first word.
+      result.last.text = _append(result.last.text, text);
+      separated = false;
+      continue;
+    }
     if (canJoin) {
       // Wrapped prose joins with a space; lists and code keep their lines.
       final keepLine = monospace || lastMonospace || _listItem.hasMatch(text);
@@ -688,6 +734,12 @@ List<ChatItem> readScreen(Terminal terminal) {
     lastMonospace = monospace;
     separated = false;
     previousIndent = from;
+    final bullet = _listItem.firstMatch(text);
+    hangIndent = raw != text
+        ? from + raw.length - text.length
+        : bullet != null
+        ? from + bullet.end
+        : -1;
   }
   return result;
 }

@@ -10,6 +10,55 @@ Terminal _screen(List<String> lines) {
 }
 
 void main() {
+  test('Codex folded completion ends the prompt and hides terminal chrome', () {
+    final terminal = _screen([
+      '› _ OpenAI Codex (v0.179.0) D:/work',
+      'Local ctrl+x b cycle',
+      '› kirim ke jarwo mobile',
+      '  ▸ Worked for 1m 45s • 06:39',
+      '  Sudah saya kirim 2 PNG.',
+      '  ⚠️ weekly limit: 20% left · /status',
+    ]);
+    expect(readScreenInfo(terminal).completedTurn, 'Worked for 1m 45s • 06:39');
+    expect(readScreen(terminal).map((row) => (row.kind, row.text)), [
+      (ChatKind.user, 'kirim ke jarwo mobile'),
+      (ChatKind.agent, 'Sudah saya kirim 2 PNG.'),
+    ]);
+  });
+
+  test('Codex lines wrapped under a bullet stay one paragraph', () {
+    final terminal = _screen([
+      '› ringkas',
+      '',
+      '• Chat ringkas — pesan panjang dilipat menjadi tiga baris, dengan tombol Baca',
+      '  lengkap.',
+      '',
+      '  - Mode baca — layar penuh, ukuran teks bisa diatur, tersedia pencarian dan',
+      '    salin.',
+      '  - Perubahan file',
+    ]);
+    expect(readScreen(terminal).map((row) => (row.kind, row.text)), [
+      (ChatKind.user, 'ringkas'),
+      (
+        ChatKind.agent,
+        'Chat ringkas — pesan panjang dilipat menjadi tiga baris, dengan '
+            'tombol Baca lengkap.',
+      ),
+      (
+        ChatKind.agent,
+        '- Mode baca — layar penuh, ukuran teks bisa diatur, tersedia '
+            'pencarian dan salin.\n- Perubahan file',
+      ),
+    ]);
+  });
+
+  test('a screen row confirms a sent prompt by its whole text or its end', () {
+    expect(screenShowsPrompt('cek\nlagi', 'cek lagi'), isTrue);
+    expect(screenShowsPrompt('cek', 'cek lagi'), isFalse);
+    final long = 'kata ' * 100;
+    expect(screenShowsPrompt('…${long.substring(200)}', long), isTrue);
+  });
+
   test('prompt echo survives host wrapping and collapsed large pastes', () {
     final wrapped = Terminal()..resize(20, 10);
     wrapped.write('› pesan yang panjang sekali dari HP');
@@ -22,6 +71,16 @@ void main() {
     expect(promptIsVisible(collapsed, 'long message' * 100), isTrue);
     final claude = _screen(['❯ [Pasted text #1 +25 lines]']);
     expect(promptIsVisible(claude, 'multiline\n' * 25), isTrue);
+  });
+
+  test('a message taller than the screen counts once its end is shown', () {
+    final words = List.generate(400, (i) => 'kata$i').join(' ');
+    final tall = Terminal()..resize(40, 10);
+    tall.write('› $words');
+    expect(promptIsVisible(tall, words), isTrue);
+    final partial = Terminal()..resize(40, 10);
+    partial.write('› ${words.substring(0, words.length ~/ 2)}');
+    expect(promptIsVisible(partial, words), isFalse);
   });
 
   test('an earlier message is not mistaken for the current prompt echo', () {

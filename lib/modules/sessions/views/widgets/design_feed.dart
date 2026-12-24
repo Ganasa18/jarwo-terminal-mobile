@@ -13,6 +13,14 @@ import 'design_card.dart';
 class DesignFeed {
   DesignFeed(this._client, this._session, this._changed) {
     _live = _client.designs.where((d) => d.session == _session).listen(_add);
+    _connection = _client.stream
+        .map(
+          (state) => state.connected && state.capabilities.contains('designs'),
+        )
+        .distinct()
+        .listen((ready) {
+          if (ready) refresh();
+        });
     unawaited(_fetch());
   }
 
@@ -21,29 +29,86 @@ class DesignFeed {
   final VoidCallback _changed;
   final _sets = <String, DesignSet>{};
   late final StreamSubscription<DesignSet> _live;
+  late final StreamSubscription<bool> _connection;
+  Timer? _retry;
+  bool _closed = false, _fetching = false, _again = false;
   DateTime _fetched = DateTime(0);
   bool _loaded = false;
 
-  void dispose() => unawaited(_live.cancel());
+  void dispose() {
+    _closed = true;
+    _retry?.cancel();
+    unawaited(_connection.cancel());
+    unawaited(_live.cancel());
+  }
+
+  // Terminal text has no tool results. Keep the newest set accessible
+  // until its actual transcript row arrives, without replaying old cards.
+  List<ChatItem> items(List<ChatItem> rows) {
+    if (_sets.isEmpty) return rows;
+    final latest = _sets.values.reduce((a, b) => a.at > b.at ? a : b);
+    if (rows.any((row) => isDesignTool(row) && designIdOf(row) == latest.id)) {
+      return rows;
+    }
+    return [
+      ...rows,
+      ChatItem(
+        ChatKind.tool,
+        '',
+        name: 'tampilkan_desain',
+        result: '[design:${latest.id}]',
+      ),
+    ];
+  }
+
+  bool _merge(DesignSet set) {
+    if (set.id.isEmpty ||
+        set.screens.isEmpty ||
+        set.session.isNotEmpty && set.session != _session ||
+        _sets.containsKey(set.id)) {
+      return false;
+    }
+    _sets[set.id] = set;
+    return true;
+  }
 
   void _add(DesignSet set) {
-    _sets[set.id] = set;
-    _changed();
+    if (!_closed && _merge(set)) _changed();
   }
+
+  void refresh() => unawaited(_fetch());
 
   Future<void> _fetch() async {
     final state = _client.state;
-    if (!state.connected || !state.capabilities.contains('designs')) return;
+    if (_closed ||
+        !state.connected ||
+        !state.capabilities.contains('designs')) {
+      return;
+    }
+    if (_fetching) {
+      _again = true;
+      return;
+    }
+    _retry?.cancel();
+    _fetching = true;
     _fetched = DateTime.now();
     try {
       final frame = await _client.request('designs', {'id': _session});
+      if (_closed) return;
+      var changed = !_loaded;
       for (final item in frame['items'] as List? ?? const []) {
-        if (item is Json) _sets[text(item, 'id')] = DesignSet.fromJson(item);
+        if (item is Json && _merge(DesignSet.fromJson(item))) changed = true;
       }
       _loaded = true;
-      _changed();
+      if (changed) _changed();
     } on Object {
-      // Shown as loading; a later build asks again.
+      if (!_closed) _retry = Timer(const Duration(seconds: 10), refresh);
+    } finally {
+      _fetching = false;
+      if (_again && !_closed) {
+        _again = false;
+        refresh();
+      }
     }
   }
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../controllers/terminal_cubit.dart';
 import '../../home/views/shell_header.dart';
@@ -10,6 +11,9 @@ import '../../../l10n/interface_language.dart';
 import '../../../routes/app_routes.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../../theme/terminal_theme.dart';
+
+part 'turn_review.dart';
+part 'turn_restore.dart';
 
 class _FileDiff {
   bool loading = true, binary = false, truncated = false;
@@ -164,7 +168,9 @@ class _ChangesPageState extends State<ChangesPage> {
                       itemCount: rows.length + 1,
                       itemBuilder: (context, i) => i == 0
                           ? _Summary(
-                              title: session == null ? '' : state.sessionTitle(session),
+                              title: session == null
+                                  ? ''
+                                  : state.sessionTitle(session),
                               files: _files.length,
                               added: complete
                                   ? _files.fold<int>(
