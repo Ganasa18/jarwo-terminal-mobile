@@ -73,7 +73,21 @@ class _DocumentPageState extends State<DocumentPage> {
                 data: text,
                 softLineBreak: true,
                 builders: {'pre': MarkdownCodeBuilder()},
-                styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)),
+                styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context))
+                    .copyWith(
+                      blockquote: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                      blockquoteDecoration: quoteDecoration(
+                        Theme.of(context).colorScheme,
+                      ),
+                      blockquotePadding: const EdgeInsets.fromLTRB(
+                        14,
+                        10,
+                        14,
+                        10,
+                      ),
+                    ),
               ),
             ],
           ),

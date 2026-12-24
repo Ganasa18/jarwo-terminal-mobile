@@ -7,6 +7,7 @@ import 'package:jarwo_terminal_mobile/app.dart';
 import 'package:jarwo_terminal_mobile/modules/sessions/controllers/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/domain/credentials.dart';
 import 'package:jarwo_terminal_mobile/modules/sessions/views/widgets/chat_view.dart';
+import 'package:jarwo_terminal_mobile/modules/sessions/views/widgets/design_card.dart';
 import 'package:jarwo_terminal_mobile/infrastructure/pipeline_api.dart';
 import 'package:jarwo_terminal_mobile/modules/home/views/shell_page.dart';
 import 'package:jarwo_terminal_mobile/modules/pipeline/controllers/pipeline_cubit.dart';
@@ -36,11 +37,13 @@ class _Pc extends TerminalCubit {
   List<Json> items = [];
   Completer<Json>? nextTranscript;
   int version = 1, polls = 0;
+  bool screenOnly = false;
+  List<Json>? designsOnPc;
 
   void status(String value) => emit(
     state.copy(
       phase: ConnectionPhase.connected,
-      capabilities: const {'transcript'},
+      capabilities: {'transcript', if (designsOnPc != null) 'designs'},
       sessions: [
         TerminalSession.fromJson({
           'id': id,
@@ -123,12 +126,14 @@ class _Pc extends TerminalCubit {
     Json params = const {},
     Duration timeout = const Duration(seconds: 30),
   ]) async {
+    if (type == 'designs') return {'items': designsOnPc};
     expect(type, 'transcript');
     polls++;
     final pending = nextTranscript;
     nextTranscript = null;
     if (pending != null) return pending.future.timeout(timeout);
     final current = '$version';
+    if (screenOnly) return {'source': 'screen', 'version': current};
     return {
       'source': 'jsonl',
       'version': current,
@@ -200,6 +205,57 @@ Json _user(String message) => {'k': 'user', 'text': message};
 Json _agent(String message) => {'k': 'agent', 'text': message};
 
 void main() {
+  testWidgets('missing design event recovers at idle without duplicate cards', (
+    tester,
+  ) async {
+    final pc = _Pc('mobile-preview')..designsOnPc = [];
+    pc.status('busy');
+    await _open(tester, pc);
+    expect(find.byType(DesignCard), findsNothing);
+    pc.designsOnPc = [
+      for (final session in [pc.id, 'different-session'])
+        {
+          'session': session,
+          'id': '123-$session',
+          'kind': 'hasil',
+          'title': 'Chat mobile',
+          'at': 123,
+          'screens': [
+            for (final name in ['Thumbnail', 'Aktivitas'])
+              {
+                'name': name,
+                'images': [
+                  {'path': '/tmp/$name.png'},
+                ],
+              },
+          ],
+        },
+    ];
+    pc.status('idle');
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(DesignCard), findsOneWidget);
+    expect(find.text('Thumbnail'), findsOneWidget);
+    expect(find.text('Aktivitas'), findsOneWidget);
+    pc.items = [
+      {
+        'k': 'tool',
+        'name': 'tampilkan_desain',
+        'result': '[design:123-mobile-preview]',
+      },
+      _agent('PNG terkirim'),
+    ];
+    pc.version++;
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    expect(find.byType(DesignCard), findsOneWidget);
+    expect(
+      tester.widget<DesignCard>(find.byType(DesignCard)).set!.session,
+      pc.id,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets('handoff header follows the active agent on older hosts', (
@@ -456,14 +512,61 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
       await tester.pump();
       expect(find.text('internal decision'), findsNothing);
-      expect(find.text('Belum terkonfirmasi'), findsOneWidget);
-      await tester.tap(find.byTooltip('Sembunyikan status di HP'));
-      await tester.pump();
-      expect(find.text('Belum terkonfirmasi'), findsNothing);
+      // Still waiting for the CLI's turn to end, not confirmed by the log.
+      expect(find.text('Antre'), findsOneWidget);
       expect(pc.inputs, ['\x1b[200~$message\x1b[201~', '\r']);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('without a transcript the screen confirms a queued message', (
+    tester,
+  ) async {
+    const message = 'Periksa kartu perubahan';
+    final pc = _Pc('screen-queue')..screenOnly = true;
+    await _open(tester, pc);
+    await _send(tester, pc, message);
+    // Codex redraws: the composer echo is gone while the turn goes on.
+    pc.chunk('\x1b[2J\x1b[H✻ Working…\r\n');
+    await tester.pump(const Duration(milliseconds: 200));
+    // A long turn: the message waits in the CLI, never "Unconfirmed".
+    await tester.pump(const Duration(seconds: 45));
+    expect(find.text('Antre'), findsOneWidget);
+    expect(find.text('Belum terkonfirmasi'), findsNothing);
+
+    pc.status('idle');
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Antre'), findsOneWidget);
+    pc.chunk('\r\n› $message\r\n\r\n• Sudah saya periksa.\r\n');
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump();
+    expect(find.text('Antre'), findsNothing);
+    expect(find.text('Belum terkonfirmasi'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a message the screen never shows ends as dismissible', (
+    tester,
+  ) async {
+    const message = 'Pesan yang hilang';
+    final pc = _Pc('screen-lost')..screenOnly = true;
+    await _open(tester, pc);
+    await _send(tester, pc, message);
+    pc.chunk('\x1b[2J\x1b[H✻ Working…\r\n');
+    await tester.pump(const Duration(milliseconds: 200));
+    pc.status('idle');
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Antre'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 33));
+    await tester.pump();
+    expect(find.text('Belum terkonfirmasi'), findsOneWidget);
+    await tester.tap(find.byTooltip('Sembunyikan status di HP'));
+    await tester.pump();
+    expect(find.text('Belum terkonfirmasi'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('idle after the final output updates the composer and polls', (
     tester,

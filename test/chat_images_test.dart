@@ -12,6 +12,102 @@ void main() {
   const hp = r'C:\work\app\.jarwo\attachments\1-photo.jpg';
   const open = '<image name=[Image #1] path="$temp">';
 
+  test('PC paths resolve once for both sides without fetching web URLs', () {
+    final items = transcriptItems({
+      'items': [
+        {'k': 'user', 'text': 'cek "$temp"'},
+        {'k': 'agent', 'text': '![hasil](docs/preview.png)'},
+        {'k': 'agent', 'text': 'https://example.org/out/pic.jpg'},
+        {
+          'k': 'agent',
+          'text': '',
+          'pics': [pc],
+        },
+      ],
+    });
+    expect(chatPictures(items, r'D:\Orange Pi'), [
+      temp,
+      r'D:\Orange Pi\docs\preview.png',
+      pc,
+    ]);
+    expect(mentionedImages('file:///D:/Orange%20Pi/shot.png', ''), [
+      'D:/Orange Pi/shot.png',
+    ]);
+  });
+
+  test(
+    'cache evicts the least recently viewed bytes and reloads from PC',
+    () async {
+      final images = ChatImages((_) async => Uint8List(2), maxBytes: 4);
+      images.keep('a', Uint8List(2));
+      await images.load('b');
+      expect(images.cached('a'), isNotNull);
+      await images.load('c');
+      expect(images.cached('b'), isNull);
+      expect(await images.load('b'), isNotNull);
+    },
+  );
+
+  testWidgets('user and agent paths render thumbnails across refreshes', (
+    tester,
+  ) async {
+    final fetched = <String>[];
+    final images = ChatImages((path) async {
+      fetched.add(path);
+      return base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      );
+    });
+    for (var i = 0; i < 2; i++) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ChatView(
+              items: [
+                ChatItem(ChatKind.user, temp),
+                ChatItem(ChatKind.agent, '![hasil](docs/out.png)'),
+              ],
+              cwd: r'D:\app',
+              images: images,
+              busy: false,
+              status: '',
+              elapsed: '',
+              empty: '',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(Image), findsNWidgets(2));
+    }
+    expect(fetched, unorderedEquals([temp, r'D:\app\docs\out.png']));
+  });
+
+  test('flattened phone uploads keep the caption and gallery order', () {
+    const other = r'D:\Orange Pi\.jarwo\attachments\2-next.png';
+    final first = attachmentText(hp);
+    final second = attachmentText(other);
+    for (final gap in ['', ' ', '\n\n', '\r\n']) {
+      final raw = 'bug di mobile$gap$first$gap$second';
+      final item = ChatItem(ChatKind.user, raw);
+      expect(item.words, 'bug di mobile');
+      expect(item.images, [hp, other]);
+      expect(chatPictures([item], ''), [hp, other]);
+      expect(
+        normalizePhoneAttachments(raw),
+        'bug di mobile\n\n$first\n\n$second',
+      );
+    }
+    for (final caption in [
+      'contoh $first di pesan',
+      'cek ${attachmentText(pc)}',
+    ]) {
+      final item = ChatItem(ChatKind.user, caption);
+      expect(item.words, caption);
+      expect(item.images, isEmpty);
+    }
+  });
+
   test('split Codex tags use the saved picture or the clipboard path', () {
     for (final saved in [true, false]) {
       final items = transcriptItems({
@@ -116,7 +212,7 @@ void main() {
                   'text': '',
                   'pics': [pc],
                 },
-                {'k': 'user', 'text': attachmentText(hp)},
+                {'k': 'user', 'text': 'bug di mobile${attachmentText(hp)}'},
               ],
             }),
             images: images,
@@ -130,6 +226,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(fetched, [pc]);
+    expect(find.text('bug di mobile'), findsOneWidget);
+    expect(find.textContaining(attachmentPrefix), findsNothing);
     expect(find.byType(Image), findsNWidgets(2));
     for (var i = 0; i < 2; i++) {
       await tester.tap(find.byType(Image).at(i));

@@ -4,6 +4,15 @@ import 'package:markdown/markdown.dart' as md;
 
 import '../../l10n/interface_language.dart';
 
+/// A markdown quote (`> …`): an accent bar on the left over a quiet card.
+/// flutter_markdown's own is light blue in both themes, which hides the
+/// muted text drawn on it.
+BoxDecoration quoteDecoration(ColorScheme scheme) => BoxDecoration(
+  color: scheme.surfaceContainerHigh,
+  border: Border(left: BorderSide(color: scheme.primary, width: 3)),
+  borderRadius: const BorderRadius.horizontal(right: Radius.circular(10)),
+);
+
 /// Colors for code, like Claude Code's file view: One Dark at night,
 /// GitHub's palette by day.
 class CodeColors {

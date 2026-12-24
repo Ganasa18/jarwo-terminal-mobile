@@ -116,6 +116,7 @@ class PipelineCard {
       revisions = number(j, 'revisions'),
       retries = number(j, 'retries'),
       qaFails = number(j, 'qa_fails'),
+      holdUntil = number(j, 'hold_until'),
       recordings = strings(j['recordings']);
   final String id, title, body, priority, estimate, status, session;
   final List<String> criteria, deps, labels, notes;
@@ -126,7 +127,8 @@ class PipelineCard {
 
   /// The QA session testing it in a VM; empty while it waits in the queue.
   final String tester, qaWhy;
-  final int revisions, retries, qaFails;
+  final int revisions, retries, qaFails, holdUntil;
+  bool get hasQaEvidence => inQa || qaFails > 0 || recordings.isNotEmpty;
 
   /// QA recordings on the PC, relative to the workspace.
   final List<String> recordings;
