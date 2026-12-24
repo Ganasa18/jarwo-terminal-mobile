@@ -409,9 +409,11 @@ String _duration(double seconds) {
   return s < 60 ? '${s}s' : '${s ~/ 60}m ${s % 60}s';
 }
 
-/// A line below a menu saying which key answers it.
+/// A line below a menu saying which key answers it. A permission names only
+/// Esc; "esc to interrupt" is an agent at work.
 final _menuHint = RegExp(
-  r'\benter\b\s+(?:to\s+)?(?:select|confirm|continue|submit|save)\b',
+  r'\benter\b\s+(?:to\s+)?(?:select|confirm|continue|submit|save)\b'
+  r'|\besc(?:ape)?\b[^·•]*\b(?:cancel|back|skip|exit)\b',
   caseSensitive: false,
 );
 
@@ -480,7 +482,8 @@ ScreenMenu? _menu(List<String> visible, List<int> indents) {
     if (details.isNotEmpty) {
       // A description that began beside the name goes on below it.
       final beside = option.contains(RegExp(r'\s{2,}'));
-      option = '$option${beside ? ' ' : ' · '}${details.join(' ')}';
+      final wrapped = RegExp(r'^(?:Yes|No),').hasMatch(option);
+      option = '$option${beside || wrapped ? ' ' : ' · '}${details.join(' ')}';
       details.clear();
     }
     add(option, m[1] != null);
@@ -514,6 +517,11 @@ ScreenMenu? _menu(List<String> visible, List<int> indents) {
     }
     if (text.isNotEmpty) question = '$text';
     break;
+  }
+  // A picker's title stands over what it says about the choice.
+  final (title, _) = _dialogText(visible, start);
+  if (title != question && _pickerTitle.hasMatch(title)) {
+    question = question.isEmpty ? title : '$title\n$question';
   }
   final (tool, shown, reason) = _toolBlock(visible, start);
   var effort = '';
@@ -617,6 +625,11 @@ ScreenMenu? _arrowMenu(List<String> visible, List<int> indents) {
   );
 }
 
+final _pickerTitle = RegExp(
+  r'^(?:select|choose|switch)\b.*\bmodel',
+  caseSensitive: false,
+);
+
 /// What a dialog says between the rule over it and its options at [from]:
 /// its title (with the folder a trust prompt names), then the rest.
 (String, String) _dialogText(List<String> visible, int from) {
@@ -651,7 +664,40 @@ final _toolTitle = RegExp(
   r'^(Bash|Shell|PowerShell|Edit|Write|Create|Read|Fetch|WebFetch|WebSearch|MCP|Notebook)\b[\w ]{0,20}$',
 );
 
+/// Claude Code's lines around what a permission is about.
+final _dashes = RegExp(r'^╌{8,}$');
+
+/// The block with dashed lines around the whole command, or the file's text:
+/// (tool, command or file, the rest). Null without them.
+(String, String, String)? _dashedBlock(List<String> visible, int from) {
+  final rows = [for (final l in visible.take(from)) _unframed(l)];
+  final last = rows.lastIndexWhere(_dashes.hasMatch);
+  if (last < 0 || from - last > 6) return null;
+  var top = last - 1, first = -1;
+  while (top >= 0 &&
+      (_dashes.hasMatch(rows[top]) || _ruleLabel(rows[top]) == null)) {
+    if (_dashes.hasMatch(rows[top])) first = top;
+    top--;
+  }
+  final head = [
+    for (final l in rows.sublist(top + 1, max(first, top + 1)))
+      if (l.isNotEmpty && !l.startsWith('Tip: ')) l,
+  ];
+  final inside = rows
+      .sublist(first < 0 ? top + 1 : first + 1, last)
+      .where((l) => l.isNotEmpty)
+      .join('\n');
+  final tool = head.isEmpty ? '' : _toolTitle.firstMatch(head.first)?[1] ?? '';
+  // Around a command the lines hold the command; else a file's text.
+  if (head.length > 1 &&
+      !RegExp(r'^(?:Bash|Shell|PowerShell)$').hasMatch(tool)) {
+    return (tool, head[1], [...head.skip(2), inside].join('\n'));
+  }
+  return (tool, inside, head.skip(1).join('\n'));
+}
+
 (String, String, String) _toolBlock(List<String> visible, int from) {
+  if (_dashedBlock(visible, from) case final block?) return block;
   for (var i = from - 1; i >= max(0, from - 14); i--) {
     final line = visible[i].replaceAll(RegExp(r'^[│┃]\s*|\s*[│┃]$'), '').trim();
     final m = _toolTitle.firstMatch(line);

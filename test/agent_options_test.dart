@@ -353,6 +353,56 @@ void main() {
     expect(find.byType(MenuCard), findsNothing);
   });
 
+  testWidgets('a permission shows the whole command, not a tip', (
+    tester,
+  ) async {
+    // Claude Code 2.1.334, recorded.
+    final dashes = '╌' * 100;
+    final pc = await _open(tester, [
+      _rule,
+      ' Bash command',
+      ' Tip: auto mode handles these prompts for you',
+      '',
+      ' Create directory named satu',
+      dashes,
+      ' mkdir satu',
+      ' rm -rf dua',
+      dashes,
+      ' Do you want to proceed?',
+      ' ❯ 1. Yes',
+      r'   2. Yes, and always allow access to D:\satu from this',
+      '      project',
+      '   3. Yes, and switch to auto mode · auto mode handles these prompts',
+      '   4. No',
+      '',
+      ' Esc to cancel · Tab to amend',
+    ]);
+    expect(find.text('mkdir satu\nrm -rf dua'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(MenuCard),
+        matching: find.text('Create directory named satu'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(MenuCard),
+        matching: find.textContaining('Tip:'),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.text(r'Yes, and always allow access to D:\satu from this project'),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(find.text('Tolak'));
+    await tester.pump();
+    await tester.tap(find.text('Tolak'));
+    await _settle(tester);
+    expect(pc.keys.expand((k) => k).join(), '\x1b[B\x1b[B\x1b[B\r');
+  });
+
   testWidgets('trusting a folder is one of two buttons', (tester) async {
     final pc = await _open(tester, _trust);
     expect(find.text('Percayai folder ini?'), findsOneWidget);
