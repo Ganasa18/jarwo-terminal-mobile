@@ -25,6 +25,7 @@ import 'widgets/composer.dart';
 import 'widgets/design_card.dart';
 import 'widgets/design_feed.dart';
 import 'widgets/qa_feed.dart';
+import 'widgets/test_feed.dart';
 import 'changes_page.dart';
 import 'widgets/handoff_sheet.dart';
 import 'widgets/hook_permission_card.dart';
@@ -153,6 +154,7 @@ class _SessionPageState extends State<SessionPage> {
   late final ChatImages _chatImages;
   late final DesignFeed _designs;
   late final QaFeed _qa;
+  late final TestFeed _tests;
   late final TurnReviews _reviews;
   late final _designActions = DesignActions(
     fill: (text) {
@@ -293,19 +295,12 @@ class _SessionPageState extends State<SessionPage> {
     super.initState();
     unawaited(_syncKeys());
     _client = context.read<TerminalCubit>();
-    _reviews = TurnReviews(_client, widget.id, (report) {
-      if (!mounted) return;
-      final draft = [
-        _message.text,
-        report,
-      ].where((s) => s.isNotEmpty).join('\n\n');
-      _message.value = TextEditingValue(
-        text: draft,
-        selection: TextSelection.collapsed(offset: draft.length),
-      );
-    });
+    _reviews = TurnReviews(_client, widget.id, _addDraft);
     _chatImages = ChatImages(_fetchImage);
     _qa = QaFeed(_client, widget.id, () {
+      if (mounted) setState(() {});
+    });
+    _tests = TestFeed(_client, widget.id, () {
       if (mounted) setState(() {});
     });
     _designs = DesignFeed(_client, widget.id, () {
@@ -360,6 +355,19 @@ class _SessionPageState extends State<SessionPage> {
     unawaited(_poll());
   }
 
+  /// What a card hands over goes below what is in the message box.
+  void _addDraft(String report) {
+    if (!mounted) return;
+    final draft = [
+      _message.text,
+      report,
+    ].where((s) => s.isNotEmpty).join('\n\n');
+    _message.value = TextEditingValue(
+      text: draft,
+      selection: TextSelection.collapsed(offset: draft.length),
+    );
+  }
+
   void _saveDraft() => unawaited(
     DraftStore.write(widget.id, _message.text).catchError((Object _) {}),
   );
@@ -380,6 +388,7 @@ class _SessionPageState extends State<SessionPage> {
     _client.detach(widget.id);
     _designs.dispose();
     _qa.dispose();
+    _tests.dispose();
     _reviews.dispose();
     unawaited(_subscription?.cancel());
     _screenTimer?.cancel();
@@ -1238,7 +1247,9 @@ class _SessionPageState extends State<SessionPage> {
                         constraints: const BoxConstraints(maxWidth: 760),
                         child: ChatView(
                           items: _designs.items(
-                            _qa.items(_transcript ?? _screenItems),
+                            _tests.items(
+                              _qa.items(_transcript ?? _screenItems),
+                            ),
                             transcript: _transcript != null,
                           ),
                           images: _chatImages,
@@ -1257,19 +1268,15 @@ class _SessionPageState extends State<SessionPage> {
                               : null,
                           special: (item) =>
                               _reviews.card(item.review) ??
-                              _qa.card(item, session.cwd, (report) {
-                                if (!mounted) return;
-                                final draft = [
-                                  _message.text,
-                                  report,
-                                ].where((s) => s.isNotEmpty).join('\n\n');
-                                _message.value = TextEditingValue(
-                                  text: draft,
-                                  selection: TextSelection.collapsed(
-                                    offset: draft.length,
-                                  ),
-                                );
-                              }) ??
+                              _qa.card(item, session.cwd, _addDraft) ??
+                              _tests.card(
+                                item,
+                                session.cwd.split(RegExp(r'[/\\]')).last,
+                                state.capabilities.contains('files_v1')
+                                    ? _fileActions
+                                    : null,
+                                _addDraft,
+                              ) ??
                               _designs.card(
                                 item,
                                 _transcript ?? _screenItems,

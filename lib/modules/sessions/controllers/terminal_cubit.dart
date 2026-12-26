@@ -26,6 +26,10 @@ class TerminalCubit extends Cubit<TerminalState> {
   final _designs = StreamController<DesignSet>.broadcast();
   final _qa = StreamController<Json>.broadcast();
   Stream<Json> get qaUpdates => _qa.stream;
+
+  /// Sessions whose automatic tests changed; '' when some news was missed.
+  final _tests = StreamController<String>.broadcast();
+  Stream<String> get testUpdates => _tests.stream;
   Stream<DesignSet> get designs => _designs.stream;
 
   /// Pipeline and interview changes the PC announces (`pipeline_changed`,
@@ -237,6 +241,8 @@ class TerminalCubit extends Cubit<TerminalState> {
       }
     } else if (type == 'qa_changed' && frame['run'] is Json) {
       _qa.add(frame['run'] as Json);
+    } else if (type == 'uji_changed') {
+      _tests.add(text(frame, 'id'));
     } else if (type == 'design') {
       if (frame['design'] is Json) {
         _designs.add(DesignSet.fromJson(frame['design'] as Json));
@@ -333,6 +339,7 @@ class TerminalCubit extends Cubit<TerminalState> {
       }
     } else if (type == 'lagged') {
       _qa.add(const {});
+      _tests.add('');
       if (_attached != null) _snapshot(_attached!);
       send({'type': 'sessions'});
       if (state.capabilities.contains('permissions'))
@@ -671,6 +678,7 @@ class TerminalCubit extends Cubit<TerminalState> {
     await _activity.close();
     await _designs.close();
     await _qa.close();
+    await _tests.close();
     await _pipelineEvents.close();
     return super.close();
   }

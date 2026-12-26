@@ -68,8 +68,16 @@ class QaMedia extends StatefulWidget {
     required this.live,
     required this.times,
     required this.fetch,
+    this.poster,
+    this.square = false,
   });
   final bool live;
+
+  /// Shown until the recording plays.
+  final ImageProvider? poster;
+
+  /// Its frame rounds the corners itself.
+  final bool square;
   final List<int> times;
   final QaFetch fetch;
   @override
@@ -166,6 +174,58 @@ class _QaMediaState extends State<QaMedia> {
     super.dispose();
   }
 
+  Widget _cover(BuildContext context, ImageProvider poster) => Stack(
+    alignment: Alignment.center,
+    fit: StackFit.expand,
+    children: [
+      Image(
+        image: poster,
+        fit: BoxFit.cover,
+        alignment: Alignment.topCenter,
+        gaplessPlayback: true,
+        errorBuilder: (_, _, _) => const SizedBox.expand(),
+      ),
+      Center(
+        child: IconButton.filled(
+          style: IconButton.styleFrom(
+            backgroundColor: Colors.black87,
+            foregroundColor: Colors.white,
+            disabledBackgroundColor: Colors.black87,
+            minimumSize: const Size.square(56),
+          ),
+          tooltip: context.uiText('Putar rekaman', 'Play recording'),
+          onPressed: busy ? null : () => play(0),
+          icon: busy
+              ? const SizedBox.square(
+                  dimension: 26,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    color: Colors.white,
+                  ),
+                )
+              : const Icon(Icons.play_arrow, size: 32),
+        ),
+      ),
+      if (error && !busy)
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: Container(
+            width: double.infinity,
+            color: Colors.black87,
+            padding: const EdgeInsets.all(8),
+            child: Text(
+              context.uiText(
+                'Rekaman tidak bisa diputar. Ketuk untuk mencoba lagi.',
+                'The recording cannot play. Tap to try again.',
+              ),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontSize: 13),
+            ),
+          ),
+        ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final p = player;
@@ -177,11 +237,13 @@ class _QaMediaState extends State<QaMedia> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(widget.square ? 0 : 12),
           child: ColoredBox(
             color: Colors.black,
             child: AspectRatio(
-              aspectRatio: p?.value.aspectRatio ?? 16 / 9,
+              aspectRatio:
+                  p?.value.aspectRatio ??
+                  (widget.poster == null ? 16 / 9 : 1.6),
               child: Center(
                 child: widget.live
                     ? screen != null
@@ -201,10 +263,12 @@ class _QaMediaState extends State<QaMedia> {
                               ),
                               style: const TextStyle(color: Colors.white),
                             )
-                    : busy
+                    : busy && widget.poster == null
                     ? const CircularProgressIndicator()
-                    : p != null
+                    : p != null && !busy
                     ? _Player(p, fullscreen: false)
+                    : widget.poster != null
+                    ? _cover(context, widget.poster!)
                     : TextButton.icon(
                         onPressed: () => play(0),
                         icon: const Icon(Icons.play_circle_outline, size: 38),
