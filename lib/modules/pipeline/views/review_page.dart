@@ -694,24 +694,55 @@ class _UiMaterial extends StatefulWidget {
 }
 
 class _UiMaterialState extends State<_UiMaterial> {
-  Future<UiManifest>? _manifest;
-  String _design = '';
+  UiManifest? _manifest;
+  Object? _error;
+
+  /// Counts the loads, so an answer for an earlier design is dropped.
+  int _load = 0;
   final _images = <String, Future<Uint8List?>>{};
 
-  void _load() {
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_read());
+  }
+
+  @override
+  void didUpdateWidget(_UiMaterial old) {
+    super.didUpdateWidget(old);
+    if (old.p.design == widget.p.design) return;
+    _manifest = null;
+    _error = null;
+    _images.clear();
+    unawaited(_read());
+  }
+
+  /// Until the PC has drawn every screen; those that are ready show meanwhile.
+  Future<void> _read() async {
+    final load = ++_load;
+    if (widget.p.design.isEmpty) return;
     final cubit = context.read<PipelineCubit>();
-    _design = widget.p.design;
-    _manifest = widget.p.design.isEmpty
-        ? null
-        : cubit.api.uiManifest(cubit.state.root, widget.name);
+    while (true) {
+      try {
+        final next = await cubit.api.uiManifest(cubit.state.root, widget.name);
+        if (!mounted || load != _load) return;
+        setState(() => _manifest = next);
+        if (!next.drawing) return;
+      } catch (e) {
+        if (!mounted || load != _load) return;
+        // Lost halfway: what is shown stays, and it asks again.
+        if (_manifest == null) {
+          setState(() => _error = e);
+          return;
+        }
+      }
+      await Future<void>.delayed(const Duration(seconds: 2));
+      if (!mounted || load != _load) return;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_manifest == null && widget.p.design.isNotEmpty ||
-        _design != widget.p.design) {
-      _load();
-    }
     final p = widget.p;
     final state = context.watch<PipelineCubit>().state;
     final online = state.canAct(PipelineCaps.review);
@@ -747,21 +778,34 @@ class _UiMaterialState extends State<_UiMaterial> {
               ),
             ],
           ),
-          if (_manifest != null)
-            FutureBuilder<UiManifest>(
-              future: _manifest,
-              builder: (context, snap) {
-                if (snap.connectionState != ConnectionState.done) {
-                  return const SizedBox(
+          if (p.design.isNotEmpty)
+            Builder(
+              builder: (context) {
+                final manifest = _manifest;
+                if (manifest == null && _error == null) {
+                  return SizedBox(
                     height: 120,
-                    child: Center(child: CircularProgressIndicator()),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const CircularProgressIndicator(),
+                        const SizedBox(height: 14),
+                        Text(
+                          context.uiText(
+                            'PC sedang menyiapkan gambar layar',
+                            'The PC is preparing the screens',
+                          ),
+                          style: TextStyle(color: scheme.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
                   );
                 }
-                final screens = snap.data?.screens ?? const <UiScreen>[];
-                if (snap.hasError || screens.isEmpty) {
+                final screens = manifest?.screens ?? const <UiScreen>[];
+                if (screens.isEmpty) {
                   return Text(
-                    snap.hasError
-                        ? uiErrorText(context, snap.error!)
+                    _error != null
+                        ? uiErrorText(context, _error!)
                         : context.uiText(
                             'Desain belum punya layar.',
                             'The design has no screens yet.',
@@ -769,6 +813,7 @@ class _UiMaterialState extends State<_UiMaterial> {
                     style: TextStyle(color: scheme.onSurfaceVariant),
                   );
                 }
+                final ready = screens.where((s) => s.path.isNotEmpty).length;
                 final covered = {for (final s in screens) ...s.flows};
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -790,6 +835,29 @@ class _UiMaterialState extends State<_UiMaterial> {
                         ),
                       ),
                     ),
+                    if (manifest!.drawing)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            LinearProgressIndicator(
+                              value: ready / screens.length,
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              context.uiText(
+                                '$ready dari ${screens.length} layar siap',
+                                '$ready of ${screens.length} screens ready',
+                              ),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     if (p.flows.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       Text(
