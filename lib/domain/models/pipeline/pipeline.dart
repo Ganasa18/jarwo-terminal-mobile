@@ -103,6 +103,7 @@ class PipelineCard {
       criteria = strings(j['criteria']),
       priority = text(j, 'priority', 'P2'),
       deps = strings(j['deps']),
+      chain = strings(j['chain']),
       labels = strings(j['labels']),
       estimate = text(j, 'estimate'),
       status = text(j, 'status', 'backlog'),
@@ -121,6 +122,9 @@ class PipelineCard {
       recordings = strings(j['recordings']);
   final String id, title, body, priority, estimate, status, session;
   final List<String> criteria, deps, labels, notes;
+
+  /// Cards done just before it in the same session: decided together with it.
+  final List<String> chain;
   final int updated;
 
   /// The AI reviewer session and its last findings (empty when none).
@@ -322,6 +326,7 @@ class PipelineSnapshot {
     if (card.locked) return 'Dikunci selama dikerjakan agen.';
     if (status == 'dikerjakan' || status == 'selesai') {
       final open = card.deps
+          .where((d) => !card.chain.contains(d))
           .where((d) => this.card(d)?.status != 'selesai')
           .toList();
       if (open.isNotEmpty) return '${open.join(', ')} belum selesai.';
