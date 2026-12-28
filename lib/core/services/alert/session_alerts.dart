@@ -1,4 +1,4 @@
-import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_models.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_session.dart';
 
 enum AlertKind { question, done, error }
 

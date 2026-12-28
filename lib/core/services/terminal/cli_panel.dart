@@ -1,5 +1,6 @@
 import 'dart:math';
 
+
 /// What a CLI's own command (`/usage`) put on its screen, told apart from the
 /// conversation and the input box around it, and read as things to draw. The
 /// PC reads the same screens (cli-screen.ts, cli-blocks.ts): made from Claude

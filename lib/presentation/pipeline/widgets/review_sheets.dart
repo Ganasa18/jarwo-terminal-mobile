@@ -2,13 +2,18 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_state.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
+import 'package:jarwo_terminal_mobile/core/components/badge/agent_badge.dart';
+import 'package:jarwo_terminal_mobile/core/components/empty/empty_message.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
-import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/pipeline_repository_impl.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_action.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_caps.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_session.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/core/components/widgets.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
 
 /// Who receives a request: a live session in this workspace, or a new

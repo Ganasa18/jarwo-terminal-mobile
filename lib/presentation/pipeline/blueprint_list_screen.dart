@@ -1,27 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_state.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
+import 'package:jarwo_terminal_mobile/core/components/empty/empty_message.dart';
+import 'package:jarwo_terminal_mobile/core/components/motion/motion.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
-import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/pipeline_repository_impl.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_caps.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/theme/app_theme.dart';
-import 'package:jarwo_terminal_mobile/core/components/widgets.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
+import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
 enum _Filter { all, owner, active, done }
 
 /// The Pipeline tab: the blueprints of one workspace on the PC.
-class BlueprintListPage extends StatefulWidget {
-  const BlueprintListPage({super.key});
+class BlueprintListScreen extends StatefulWidget {
+  const BlueprintListScreen({super.key});
 
   @override
-  State<BlueprintListPage> createState() => _BlueprintListPageState();
+  State<BlueprintListScreen> createState() => _BlueprintListScreenState();
 }
 
-class _BlueprintListPageState extends State<BlueprintListPage> {
+class _BlueprintListScreenState extends State<BlueprintListScreen> {
   _Filter _filter = _Filter.all;
 
   bool _shows(BlueprintSummary b) => switch (_filter) {
@@ -235,7 +237,7 @@ class BlueprintTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final (label, color) = _headline(context, b);
     return Panel(
-      accent: b.needsOwner ? JarwoColors.ask : null,
+      accent: b.needsOwner ? AppColors.ask : null,
       onTap: () => AppRoutes.openBlueprint(context, b.name),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -278,7 +280,7 @@ class BlueprintTile extends StatelessWidget {
     if (b.question) {
       return (
         context.uiText('Pertanyaan menunggu', 'Question waiting'),
-        JarwoColors.ask,
+        AppColors.ask,
       );
     }
     for (final s in reviewStages) {
@@ -288,7 +290,7 @@ class BlueprintTile extends StatelessWidget {
             '${stageLabel(context, s)} seri',
             '${stageLabel(context, s)} tie',
           ),
-          JarwoColors.ask,
+          AppColors.ask,
         );
       }
     }
@@ -302,9 +304,9 @@ class BlueprintTile extends StatelessWidget {
       );
     }
     if (b.finished) {
-      return (context.uiText('Selesai', 'Done'), JarwoColors.done);
+      return (context.uiText('Selesai', 'Done'), AppColors.done);
     }
-    if (b.running) return ('Orchestrator', JarwoColors.busy);
+    if (b.running) return ('Orchestrator', AppColors.busy);
     for (final s in reviewStages) {
       if (b.status(s) == 'berjalan') {
         return (
@@ -312,13 +314,13 @@ class BlueprintTile extends StatelessWidget {
             'Review ${stageLabel(context, s)}',
             '${stageLabel(context, s)} review',
           ),
-          JarwoColors.busy,
+          AppColors.busy,
         );
       }
     }
     if (b.stage != 'selesai' && b.stage.isNotEmpty) {
-      return ('Interview', JarwoColors.busy);
+      return ('Interview', AppColors.busy);
     }
-    return (context.uiText('Siap lanjut', 'Ready'), JarwoColors.accent);
+    return (context.uiText('Siap lanjut', 'Ready'), AppColors.accent);
   }
 }

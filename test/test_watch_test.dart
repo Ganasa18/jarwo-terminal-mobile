@@ -5,13 +5,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
-import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
-import 'package:jarwo_terminal_mobile/domain/models/session/feature_test.dart';
-import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/feature_test.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
+import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/test_full_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/test_watch_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/test_card.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/test_feed.dart';
-import 'package:jarwo_terminal_mobile/presentation/session/widgets/test_watch.dart';
 
 const _wide =
     '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDACgcHiMeGSgjISMtKygwPGRBPDc3PHtYXUlkkYCZ'
@@ -27,7 +31,7 @@ const _tall =
     '/9oACAEBAAA/ANYAAAYIDbwfHx/SPx2AKmnYd1+Y6NOw7r8x0adh3X5jo07DuvzHS1SsUpWs'
     'eqx4SAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/Z';
 
-class _Store extends Fake implements CredentialStore {}
+class _Store extends Fake implements CredentialRepository {}
 
 class _Pc extends TerminalCubit {
   _Pc() : super(_Store()) {
@@ -183,7 +187,7 @@ void main() {
     await tester.pump();
   }
 
-  Widget page([String id = 't1']) => TestWatchPage(
+  Widget page([String id = 't1']) => TestWatchScreen(
     feed: feed,
     id: id,
     project: 'toko',

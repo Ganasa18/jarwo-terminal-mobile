@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-
-import 'package:jarwo_terminal_mobile/presentation/main/widgets/main_header.dart';
-import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
-import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_models.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
+import 'package:jarwo_terminal_mobile/core/components/status/status_dot.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_session.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/theme/app_theme.dart';
-import 'package:jarwo_terminal_mobile/core/components/widgets.dart';
+import 'package:jarwo_terminal_mobile/presentation/main/widgets/main_header.dart';
+import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
 /// A view of the session the menu can switch to: id, icon, label.
 typedef SessionView = (int, IconData, String);
@@ -313,7 +312,7 @@ class AskHint extends StatelessWidget {
     margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
     padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
     decoration: BoxDecoration(
-      border: Border.all(color: JarwoColors.ask.withValues(alpha: .55)),
+      border: Border.all(color: AppColors.ask.withValues(alpha: .55)),
       borderRadius: BorderRadius.circular(16),
     ),
     child: Row(

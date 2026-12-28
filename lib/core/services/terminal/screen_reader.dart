@@ -1,9 +1,8 @@
 import 'dart:math';
 
-import 'package:xterm/xterm.dart';
-
-import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
 import 'package:jarwo_terminal_mobile/core/services/terminal/pi_gate.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
+import 'package:xterm/xterm.dart';
 
 /// Columns of the local emulator: the most Buddy accepts for a PTY. Being
 /// wider than the PC only leaves blank cells, while a narrower grid wraps

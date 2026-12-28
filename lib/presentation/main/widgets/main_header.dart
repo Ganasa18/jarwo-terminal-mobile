@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/theme/app_theme.dart';
 import 'package:jarwo_terminal_mobile/presentation/main/main_screen.dart';
+import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
 /// "Connected", "Reconnecting…" or "Not paired", in the interface language.
 String connectionText(BuildContext context, TerminalState state) =>
@@ -37,7 +37,7 @@ PreferredSizeWidget shellAppBar(
   List<Widget> actions = const [],
 }) {
   final state = context.watch<TerminalCubit>().state;
-  final shell = ShellPage.of(context);
+  final shell = MainScreen.of(context);
   return AppBar(
     titleSpacing: 0,
     leading: IconButton(
@@ -117,7 +117,7 @@ class ShellTitle extends StatelessWidget {
                 height: 7,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: connected ? JarwoColors.done : JarwoColors.ask,
+                  color: connected ? AppColors.done : AppColors.ask,
                 ),
               ),
               const SizedBox(width: 6),

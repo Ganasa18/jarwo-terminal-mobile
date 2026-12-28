@@ -1,4 +1,4 @@
-import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_models.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 
 /// Pipeline data as Jarwo Terminal on the PC reports it (`pipeline::open`
 /// and `spec::open` in apps/jarwo-terminal). The PC owns every rule; these

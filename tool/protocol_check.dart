@@ -3,11 +3,15 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
-import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
-import 'package:jarwo_terminal_mobile/domain/models/terminal/pairing_code.dart';
 
-class _MemoryStore implements CredentialStore {
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/pairing_code.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/saved_pc.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_chunk.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
+
+class _MemoryStore implements CredentialRepository {
   SavedPc? value;
   @override
   Future<SavedPc?> read() async => value;

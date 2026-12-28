@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
-import 'package:video_player/video_player.dart';
-import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_models.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/theme/app_theme.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/qa_player.dart';
+import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
+import 'package:video_player/video_player.dart';
 
 String qaTime(int ms) {
   final seconds = ms.clamp(0, 1 << 50) ~/ 1000;
@@ -266,7 +268,7 @@ class _QaMediaState extends State<QaMedia> {
                     : busy && widget.poster == null
                     ? const CircularProgressIndicator()
                     : p != null && !busy
-                    ? _Player(p, fullscreen: false)
+                    ? QaPlayer(p, fullscreen: false)
                     : widget.poster != null
                     ? _cover(context, widget.poster!)
                     : TextButton.icon(
@@ -291,7 +293,7 @@ class _QaMediaState extends State<QaMedia> {
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
                 onPressed: busy ? null : () => play(ms),
-                icon: const Icon(Icons.timer_outlined, color: JarwoColors.qa),
+                icon: const Icon(Icons.timer_outlined, color: AppColors.qa),
                 label: Text(
                   [
                     context.uiText('Putar dari', 'Play from'),
@@ -303,76 +305,4 @@ class _QaMediaState extends State<QaMedia> {
       ],
     );
   }
-}
-
-class _Player extends StatelessWidget {
-  const _Player(this.player, {required this.fullscreen});
-  final VideoPlayerController player;
-  final bool fullscreen;
-  @override
-  Widget build(BuildContext context) => AspectRatio(
-    aspectRatio: player.value.aspectRatio,
-    child: Stack(
-      fit: StackFit.expand,
-      children: [
-        VideoPlayer(player),
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: ColoredBox(
-            color: Colors.black54,
-            child: ValueListenableBuilder(
-              valueListenable: player,
-              builder: (context, v, _) => Row(
-                children: [
-                  IconButton(
-                    color: Colors.white,
-                    onPressed: v.isPlaying ? player.pause : player.play,
-                    icon: Icon(v.isPlaying ? Icons.pause : Icons.play_arrow),
-                  ),
-                  Expanded(
-                    child: VideoProgressIndicator(
-                      player,
-                      allowScrubbing: true,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                  ),
-                  Text(
-                    [
-                      qaTime(v.position.inMilliseconds),
-                      qaTime(v.duration.inMilliseconds),
-                    ].join(' / '),
-                    style: const TextStyle(color: Colors.white, fontSize: 12),
-                  ),
-                  IconButton(
-                    color: Colors.white,
-                    onPressed: () {
-                      if (fullscreen) {
-                        Navigator.pop(context);
-                        return;
-                      }
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => Scaffold(
-                            backgroundColor: Colors.black,
-                            body: SafeArea(
-                              child: Center(
-                                child: _Player(player, fullscreen: true),
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                    icon: Icon(
-                      fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
 }

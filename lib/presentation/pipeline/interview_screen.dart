@@ -2,26 +2,27 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
+import 'package:jarwo_terminal_mobile/core/components/empty/empty_message.dart';
+import 'package:jarwo_terminal_mobile/core/components/label/section_label.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
-import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/pipeline_repository_impl.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_action.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_caps.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/theme/app_theme.dart';
-import 'package:jarwo_terminal_mobile/core/components/widgets.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
+import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
 /// The interview question an agent waits on (`tanya_pengguna`): choose an
 /// option, type your own, or skip with the agent's suggestion.
-class InterviewPage extends StatefulWidget {
-  const InterviewPage({super.key, required this.name});
+class InterviewScreen extends StatefulWidget {
+  const InterviewScreen({super.key, required this.name});
   final String name;
 
   @override
-  State<InterviewPage> createState() => _InterviewPageState();
+  State<InterviewScreen> createState() => _InterviewScreenState();
 }
 
-class _InterviewPageState extends State<InterviewPage> {
+class _InterviewScreenState extends State<InterviewScreen> {
   final _own = TextEditingController();
   int _questionId = -1;
   int _choice = -1;
@@ -270,7 +271,7 @@ class _Option extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
     child: Panel(
-      accent: selected ? JarwoColors.accent : null,
+      accent: selected ? AppColors.accent : null,
       padding: const EdgeInsets.fromLTRB(4, 8, 12, 8),
       onTap: onTap,
       child: Row(
@@ -298,7 +299,7 @@ class _Option extends StatelessWidget {
           if (recommended)
             Pill(
               context.uiText('Disarankan agen', 'Suggested'),
-              JarwoColors.done,
+              AppColors.done,
             ),
         ],
       ),

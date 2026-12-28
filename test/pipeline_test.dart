@@ -3,15 +3,21 @@ import 'dart:typed_data';
 
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
-import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/flow_diagram.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_action.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_caps.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_opened.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_steps.dart';
-import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/pipeline_repository_impl.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/ui_manifest.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/saved_pc.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/pipeline/pipeline_repository.dart';
 import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/demo_pipeline_repository.dart';
 import 'package:test/test.dart';
 
-class _NoCredentials implements CredentialStore {
+class _NoCredentials implements CredentialRepository {
   @override
   Future<SavedPc?> read() async => null;
   @override
@@ -83,7 +89,7 @@ Json _opened({
 };
 
 /// Answers like a PC; counts every action it was sent.
-class _FakeApi implements PipelineApi {
+class _FakeApi implements PipelineRepository {
   final sent = <String>[];
   ActionOutcome Function(PipelineAction action) reply = (_) =>
       const ActionOutcome(OutcomeKind.done);
@@ -321,7 +327,7 @@ void main() {
 
     setUp(() {
       terminal = TerminalCubit(_NoCredentials());
-      cubit = PipelineCubit(DemoPipelineApi(), terminal);
+      cubit = PipelineCubit(DemoPipelineRepository(), terminal);
     });
     tearDown(() async {
       await cubit.close();

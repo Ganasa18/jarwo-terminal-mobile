@@ -1,11 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-
+import 'package:jarwo_terminal_mobile/core/utils/error_text.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/shared_file.dart';
-import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/core/components/widgets.dart';
 import 'package:jarwo_terminal_mobile/infrastructure/services/file_transfer_service.dart';
+import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 
 /// What a page can do with the files it shows.
 class FileActions {

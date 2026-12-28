@@ -2,33 +2,33 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
-
-import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/pipeline_repository_impl.dart';
+import 'package:jarwo_terminal_mobile/core/components/code/code_view.dart';
+import 'package:jarwo_terminal_mobile/core/components/empty/empty_message.dart';
+import 'package:jarwo_terminal_mobile/core/utils/error_text.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/pipeline/pipeline_repository.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/routing/route.dart';
-import 'package:jarwo_terminal_mobile/core/components/code/code_view.dart';
-import 'package:jarwo_terminal_mobile/core/components/widgets.dart';
 
 Future<void> openDocument(BuildContext context, String name, String file) =>
     Navigator.of(context).push<void>(AppRoutes.document(context, name, file));
 
 /// A blueprint document (PRD.md, USER_FLOW.md…) read from the PC.
-class DocumentPage extends StatefulWidget {
-  const DocumentPage({
+class DocumentScreen extends StatefulWidget {
+  const DocumentScreen({
     super.key,
     required this.api,
     required this.root,
     required this.name,
     required this.file,
   });
-  final PipelineApi api;
+  final PipelineRepository api;
   final String root, name, file;
 
   @override
-  State<DocumentPage> createState() => _DocumentPageState();
+  State<DocumentScreen> createState() => _DocumentScreenState();
 }
 
-class _DocumentPageState extends State<DocumentPage> {
+class _DocumentScreenState extends State<DocumentScreen> {
   late Future<String> _text = _load();
 
   Future<String> _load() =>

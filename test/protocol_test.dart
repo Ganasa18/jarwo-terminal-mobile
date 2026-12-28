@@ -2,13 +2,18 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:test/test.dart';
-import 'package:jarwo_terminal_mobile/core/services/terminal/conpty.dart';
-import 'package:jarwo_terminal_mobile/domain/models/terminal/pairing_code.dart';
-import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
+import 'package:jarwo_terminal_mobile/core/services/terminal/conpty.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/pairing_code.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/saved_pc.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_chunk.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/credential/serial_credential_repository.dart';
+import 'package:test/test.dart';
 
-class MemoryCredentials implements CredentialStore {
+class MemoryCredentials implements CredentialRepository {
   SavedPc? saved;
   @override
   Future<SavedPc?> read() async => saved;
@@ -40,7 +45,7 @@ Future<void> until(bool Function() condition) async {
 void main() {
   test('forget cannot be overtaken by a delayed secure token write', () async {
     final memory = DelayedCredentials();
-    final store = SerialCredentialStore(memory);
+    final store = SerialCredentialRepository(memory);
     final saving = store.save(
       const SavedPc(url: 'wss://pc.ts.net/', token: 'test'),
     );

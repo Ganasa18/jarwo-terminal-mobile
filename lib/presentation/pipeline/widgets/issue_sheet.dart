@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
-import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/pipeline_repository_impl.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_action.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_caps.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/theme/app_theme.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
+import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
 /// "Issue Generator": one agent session turns the approved documents into
 /// Kanban issues (pipeline.rs `issues_start`).
@@ -89,7 +89,7 @@ class _IssueSheetState extends State<_IssueSheet> {
           const SizedBox(height: 4),
           Row(
             children: [
-              const Icon(Icons.lock_open, size: 16, color: JarwoColors.done),
+              const Icon(Icons.lock_open, size: 16, color: AppColors.done),
               const SizedBox(width: 6),
               Text(context.uiText('Gerbang terbuka', 'Gate open')),
             ],
@@ -110,7 +110,7 @@ class _IssueSheetState extends State<_IssueSheet> {
                 children: [
                   CircleAvatar(
                     radius: 11,
-                    backgroundColor: JarwoColors.accent.withValues(alpha: .2),
+                    backgroundColor: AppColors.accent.withValues(alpha: .2),
                     child: Text(
                       '${i + 1}',
                       style: const TextStyle(

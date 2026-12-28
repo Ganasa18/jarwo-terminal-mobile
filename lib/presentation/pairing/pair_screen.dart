@@ -2,18 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
+import 'package:jarwo_terminal_mobile/core/utils/error_text.dart';
 import 'package:jarwo_terminal_mobile/domain/models/terminal/pairing_code.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/routing/route.dart';
-import 'package:jarwo_terminal_mobile/core/components/widgets.dart';
 
-class PairPage extends StatefulWidget {
-  const PairPage({super.key});
+class PairScreen extends StatefulWidget {
+  const PairScreen({super.key});
   @override
-  State<PairPage> createState() => _PairPageState();
+  State<PairScreen> createState() => _PairScreenState();
 }
 
-class _PairPageState extends State<PairPage> {
+class _PairScreenState extends State<PairScreen> {
   final _form = GlobalKey<FormState>();
   final _url = TextEditingController();
   final _code = TextEditingController();

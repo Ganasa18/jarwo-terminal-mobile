@@ -1,7 +1,7 @@
 import 'dart:convert';
 
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
-import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_models.dart';
 
 enum TaskStatus { pending, running, completed }
 

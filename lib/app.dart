@@ -1,21 +1,25 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_state.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
-import 'package:jarwo_terminal_mobile/infrastructure/services/background_service.dart';
-import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/pipeline_repository_impl.dart';
-import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/demo_pipeline_repository.dart';
-import 'package:jarwo_terminal_mobile/presentation/main/main_screen.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
-import 'package:jarwo_terminal_mobile/core/components/widgets.dart';
-import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
 import 'package:jarwo_terminal_mobile/core/services/alert/pipeline_alerts.dart';
 import 'package:jarwo_terminal_mobile/core/services/alert/session_alerts.dart';
+import 'package:jarwo_terminal_mobile/core/utils/error_text.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
+import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/demo_pipeline_repository.dart';
+import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/pipeline_repository_impl.dart';
+import 'package:jarwo_terminal_mobile/infrastructure/services/background_service.dart';
+import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
+import 'package:jarwo_terminal_mobile/presentation/main/main_screen.dart';
+import 'package:jarwo_terminal_mobile/routing/route.dart';
 import 'package:jarwo_terminal_mobile/theme/app_theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class JarwoApp extends StatefulWidget {
   const JarwoApp({super.key, required this.client});
@@ -32,13 +36,13 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
   bool _languageSelected = false;
   bool get _english => _language == InterfaceLanguage.english;
   final _navigator = GlobalKey<NavigatorState>();
-  final _shell = GlobalKey<ShellPageState>();
+  final _shell = GlobalKey<MainScreenState>();
 
   /// Sample Pipeline data until the PC supports it:
   /// `--dart-define=JARWO_PIPELINE_DEMO=true`.
   static const _pipelineDemo = bool.fromEnvironment('JARWO_PIPELINE_DEMO');
   late final PipelineCubit _pipeline = PipelineCubit(
-    _pipelineDemo ? DemoPipelineApi() : RemotePipelineApi(widget.client),
+    _pipelineDemo ? DemoPipelineRepository() : PipelineRepositoryImpl(widget.client),
     widget.client,
   );
   StreamSubscription<TerminalState>? _watch;
@@ -69,7 +73,7 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
       final session = widget.client.state.session(id);
       if (session == null) return;
       unawaited(
-        Background.notify(
+        BackgroundService.notify(
           id,
           widget.client.state.sessionTitle(session, english: _english),
           text(event, 'text'),
@@ -79,11 +83,11 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
     });
     _watchState(widget.client.state);
     _pipelineWatch = _pipeline.stream.listen(_watchPipeline);
-    Background.onOpen(_openSession, action: _notificationAction);
+    BackgroundService.onOpen(_openSession, action: _notificationAction);
     // The navigator exists only after the first frame.
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => unawaited(
-        Background.initialAction().then((action) {
+        BackgroundService.initialAction().then((action) {
           if (action != null) _notificationAction(action);
         }),
       ),
@@ -158,14 +162,14 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
       _pendingAsk.clear();
     }
     if (state.phase == ConnectionPhase.unpaired) {
-      if (_serviceOn) unawaited(Background.stop());
+      if (_serviceOn) unawaited(BackgroundService.stop());
       _serviceOn = false;
       for (final id in _asking) {
-        unawaited(Background.clear(id));
+        unawaited(BackgroundService.clear(id));
       }
       _asking = {};
       for (final id in _hookRequests) {
-        unawaited(Background.clear('permission:$id'));
+        unawaited(BackgroundService.clear('permission:$id'));
       }
       _hookRequests = {};
       return;
@@ -182,15 +186,15 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
     if (!_serviceOn && state.connected && _visible) {
       _serviceOn = true;
       _serviceText = text;
-      unawaited(Background.requestPermission());
+      unawaited(BackgroundService.requestPermission());
       unawaited(
-        Background.start(text).then((started) {
+        BackgroundService.start(text).then((started) {
           if (!started) _serviceOn = false;
         }),
       );
     } else if (_serviceOn && text != _serviceText) {
       _serviceText = text;
-      unawaited(Background.status(text));
+      unawaited(BackgroundService.status(text));
     }
 
     final asking = {
@@ -199,7 +203,7 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
     };
     for (final id in _asking.difference(asking)) {
       _pendingAsk.remove(id)?.cancel();
-      unawaited(Background.clear(id));
+      unawaited(BackgroundService.clear(id));
     }
     final events = state.connected
         ? _alerts.update(state.sessions)
@@ -229,7 +233,7 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
                 latest.session(s.id)?.status == 'ask' &&
                 latest.permissionFor(s.id) == null) {
               unawaited(
-                Background.notify(
+                BackgroundService.notify(
                   s.id,
                   latest.sessionTitle(s, english: _english),
                   s.detail.isEmpty ? label : '$label · ${s.detail}',
@@ -240,7 +244,7 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
           continue;
         }
         unawaited(
-          Background.notify(
+          BackgroundService.notify(
             s.id,
             state.sessionTitle(s, english: _english),
             s.detail.isEmpty ? label : '$label · ${s.detail}',
@@ -254,14 +258,14 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
             !p.actionableAt(DateTime.now().millisecondsSinceEpoch))
           continue;
         unawaited(() async {
-          await Background.clear(p.sessionId);
+          await BackgroundService.clear(p.sessionId);
           if (_visible ||
               !widget.client.state.connected ||
               widget.client.state.permissionFor(p.sessionId)?.permissionId !=
                   p.permissionId)
             return;
           final session = state.session(p.sessionId);
-          final shown = await Background.notify(
+          final shown = await BackgroundService.notify(
             p.sessionId,
             session == null
                 ? _language.text(
@@ -289,7 +293,7 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
         state.permissions.map((p) => p.permissionId).toSet(),
       )) {
         // Hook notifications have their own tag, so a completion is not erased.
-        unawaited(Background.clear('permission:$id'));
+        unawaited(BackgroundService.clear('permission:$id'));
       }
     if (state.connected)
       _hookRequests = state.permissions.map((p) => p.permissionId).toSet();
@@ -339,11 +343,11 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
       english: _english,
     );
     for (final name in change.resolved) {
-      unawaited(Background.clear('$pipelineTagPrefix$name'));
+      unawaited(BackgroundService.clear('$pipelineTagPrefix$name'));
     }
     if (_visible || !state.online || state.demo) return;
     for (final alert in change.fresh) {
-      unawaited(Background.notify(alert.tag, alert.title, alert.text));
+      unawaited(BackgroundService.notify(alert.tag, alert.title, alert.text));
     }
   }
 
@@ -383,10 +387,10 @@ class _JarwoAppState extends State<JarwoApp> with WidgetsBindingObserver {
       ],
       navigatorKey: _navigator,
       debugShowCheckedModeBanner: false,
-      theme: terminalTheme(Brightness.light),
-      darkTheme: terminalTheme(Brightness.dark),
+      theme: appTheme(Brightness.light),
+      darkTheme: appTheme(Brightness.dark),
       themeMode: _theme,
-      home: ShellPage(
+      home: MainScreen(
         key: _shell,
         themeMode: _theme,
         languageButton: PopupMenuButton<InterfaceLanguage>(

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-
-import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_models.dart';
+import 'package:jarwo_terminal_mobile/core/components/empty/empty_message.dart';
+import 'package:jarwo_terminal_mobile/core/utils/error_text.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/shared_file.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/core/components/widgets.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/file_card.dart';
 
 /// Every document of a session: made by its agent, and sent from the phone.

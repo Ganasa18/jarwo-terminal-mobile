@@ -1,5 +1,5 @@
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
-import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_models.dart';
 
 /// One picture of a screen, in one colour scheme, as a PNG on the PC.
 class DesignImage {

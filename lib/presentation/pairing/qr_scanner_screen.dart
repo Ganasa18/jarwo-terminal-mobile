@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
-import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-
-class QrScannerPage extends StatefulWidget {
-  const QrScannerPage({super.key});
+class QrScannerScreen extends StatefulWidget {
+  const QrScannerScreen({super.key});
   @override
-  State<QrScannerPage> createState() => _QrScannerPageState();
+  State<QrScannerScreen> createState() => _QrScannerScreenState();
 }
 
-class _QrScannerPageState extends State<QrScannerPage> {
+class _QrScannerScreenState extends State<QrScannerScreen> {
   bool _read = false;
   @override
   Widget build(BuildContext context) => Scaffold(

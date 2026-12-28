@@ -2,30 +2,32 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
-import 'package:jarwo_terminal_mobile/presentation/main/widgets/main_header.dart';
+import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_state.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
+import 'package:jarwo_terminal_mobile/core/components/empty/empty_message.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
-import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/pipeline_repository_impl.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_caps.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
-import 'package:jarwo_terminal_mobile/core/components/widgets.dart';
+import 'package:jarwo_terminal_mobile/presentation/main/widgets/main_header.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/add_task_sheet.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/task_sheets.dart';
+import 'package:jarwo_terminal_mobile/routing/route.dart';
 
 /// Status filters, as the PC names card states.
 const _filters = ['', 'dikerjakan', 'review', 'qa', 'terblokir', 'selesai'];
 
 /// The Kanban of one blueprint as a vertical list, filtered by status.
-class TaskListTab extends StatefulWidget {
-  const TaskListTab({super.key});
+class TaskListScreen extends StatefulWidget {
+  const TaskListScreen({super.key});
 
   @override
-  State<TaskListTab> createState() => _TaskListTabState();
+  State<TaskListScreen> createState() => _TaskListScreenState();
 }
 
-class _TaskListTabState extends State<TaskListTab> {
+class _TaskListScreenState extends State<TaskListScreen> {
   String _status = '';
 
   /// The blueprint picked here. Another page may open a different one; when

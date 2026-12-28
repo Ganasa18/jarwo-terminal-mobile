@@ -1,11 +1,12 @@
 import 'dart:convert';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:jarwo_terminal_mobile/domain/models/terminal/pairing_code.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/saved_pc.dart';
 import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
-export 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
 
-class SecureCredentialStore implements CredentialStore {
-  const SecureCredentialStore();
+class CredentialRepositoryImpl implements CredentialRepository {
+  const CredentialRepositoryImpl();
   static const _storage = FlutterSecureStorage();
   static const _key = 'jarwo_terminal.pc.v1';
   @override

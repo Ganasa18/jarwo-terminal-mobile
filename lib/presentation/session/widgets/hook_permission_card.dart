@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/core/services/terminal/screen_reader.dart';
+import 'package:jarwo_terminal_mobile/core/utils/error_text.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/agent_permission.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/menu_card.dart';
-import 'package:jarwo_terminal_mobile/core/services/terminal/screen_reader.dart';
-import 'package:jarwo_terminal_mobile/core/components/widgets.dart';
 
 /// The permission card, with data and answers from the PC hook.
 class HookPermissionCard extends StatefulWidget {

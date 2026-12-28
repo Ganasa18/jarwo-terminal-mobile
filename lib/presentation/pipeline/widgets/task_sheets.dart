@@ -2,16 +2,16 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
-import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/pipeline_repository_impl.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_action.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_caps.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/theme/app_theme.dart';
-import 'package:jarwo_terminal_mobile/presentation/session/widgets/qa_media.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/qa_media.dart';
+import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
 /// A task: dependencies, criteria, the agent's last note, and where it
 /// may move. Locked moves show the PC's reason before the owner tries.
@@ -88,7 +88,7 @@ class _TaskDetailState extends State<_TaskDetail> {
                 ),
               ),
               const SizedBox(width: 8),
-              Pill(c.priority, JarwoColors.accent),
+              Pill(c.priority, AppColors.accent),
               const SizedBox(width: 6),
               Pill(
                 cardStatusLabel(context, c.status),
@@ -122,8 +122,8 @@ class _TaskDetailState extends State<_TaskDetail> {
                   Pill(
                     '$d · ${cardStatusLabel(context, p.card(d)?.status ?? '')}',
                     p.card(d)?.status == 'selesai'
-                        ? JarwoColors.done
-                        : JarwoColors.ask,
+                        ? AppColors.done
+                        : AppColors.ask,
                   ),
               ],
             ),
@@ -380,7 +380,7 @@ class QaMonitor extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.science_outlined, color: JarwoColors.qa),
+                  const Icon(Icons.science_outlined, color: AppColors.qa),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -469,7 +469,7 @@ class _HistoryRow extends StatelessWidget {
             child: Icon(
               Icons.circle,
               size: 8,
-              color: latest ? JarwoColors.accent : scheme.outlineVariant,
+              color: latest ? AppColors.accent : scheme.outlineVariant,
             ),
           ),
           const SizedBox(width: 10),
@@ -506,12 +506,12 @@ class _MoveOption extends StatelessWidget {
     final enabled = !current && reason == null;
     return Material(
       color: selected
-          ? JarwoColors.accent.withValues(alpha: .18)
+          ? AppColors.accent.withValues(alpha: .18)
           : scheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(
-          color: selected ? JarwoColors.accent : scheme.outlineVariant,
+          color: selected ? AppColors.accent : scheme.outlineVariant,
         ),
       ),
       child: InkWell(
@@ -562,246 +562,6 @@ class _MoveOption extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// "Tambah tugas": a card the owner writes; the PC gives it an ISS id.
-Future<void> showAddTask(
-  BuildContext context, {
-  required String name,
-  required PipelineSnapshot p,
-}) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  builder: (_) => _AddTask(name: name, p: p),
-);
-
-class _AddTask extends StatefulWidget {
-  const _AddTask({required this.name, required this.p});
-  final String name;
-  final PipelineSnapshot p;
-
-  @override
-  State<_AddTask> createState() => _AddTaskState();
-}
-
-class _AddTaskState extends State<_AddTask> {
-  final _title = TextEditingController();
-  final _body = TextEditingController();
-  final _criteria = TextEditingController();
-  String _priority = 'P2';
-  final _deps = <String>{};
-
-  @override
-  void dispose() {
-    _title.dispose();
-    _body.dispose();
-    _criteria.dispose();
-    super.dispose();
-  }
-
-  Future<void> _add() async {
-    final ok = await runPipelineAction(
-      context,
-      PipelineCaps.control,
-      PipelineAction('pipeline_card_add', {
-        'name': widget.name,
-        'issue': {
-          'judul': _title.text.trim(),
-          'deskripsi': _body.text.trim(),
-          'kriteria': [
-            for (final line in _criteria.text.split('\n'))
-              if (line.trim().isNotEmpty)
-                line.trim().replaceFirst(RegExp(r'^[-*]\s*'), ''),
-          ],
-          'prioritas': _priority,
-          'tergantung': _deps.toList(),
-        },
-      }, key: 'card_add'),
-      label: context.uiText('Tambah tugas', 'Add task'),
-      success: context.uiText(
-        'Tugas masuk Backlog.',
-        'Task added to the backlog.',
-      ),
-    );
-    if (ok && mounted) Navigator.of(context).pop();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final state = context.watch<PipelineCubit>().state;
-    final busy = state.busy.contains('card_add');
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          children: [
-            Text(
-              context.uiText('Tambah tugas', 'Add task'),
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-            FieldLabel(context.uiText('Judul', 'Title')),
-            TextField(controller: _title, onChanged: (_) => setState(() {})),
-            FieldLabel(context.uiText('Deskripsi', 'Description')),
-            TextField(controller: _body, minLines: 2, maxLines: 5),
-            FieldLabel(
-              context.uiText('Kriteria selesai', 'Acceptance criteria'),
-              hint: context.uiText('Satu per baris.', 'One per line.'),
-            ),
-            TextField(controller: _criteria, minLines: 2, maxLines: 6),
-            FieldLabel(context.uiText('Prioritas', 'Priority')),
-            SegmentedButton<String>(
-              segments: [
-                for (final p in cardPriorities)
-                  ButtonSegment(value: p, label: Text(p)),
-              ],
-              selected: {_priority},
-              showSelectedIcon: false,
-              onSelectionChanged: (v) => setState(() => _priority = v.first),
-            ),
-            if (widget.p.cards.isNotEmpty) ...[
-              FieldLabel(context.uiText('Bergantung pada', 'Depends on')),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final c in widget.p.cards)
-                    FilterChip(
-                      label: Text(c.id),
-                      tooltip: c.title,
-                      selected: _deps.contains(c.id),
-                      onSelected: (on) => setState(
-                        () => on ? _deps.add(c.id) : _deps.remove(c.id),
-                      ),
-                    ),
-                ],
-              ),
-            ],
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed:
-                  !state.canAct(PipelineCaps.control) ||
-                      busy ||
-                      _title.text.trim().isEmpty
-                  ? null
-                  : () => unawaited(_add()),
-              child: BusyLabel(
-                context.uiText('Tambah ke Backlog', 'Add to backlog'),
-                busy: busy,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// "Jalankan orchestrator": which agent works the backlog, how many at once.
-Future<void> showRunOrchestrator(
-  BuildContext context, {
-  required String name,
-  required PipelineSnapshot p,
-}) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  builder: (_) => _RunSheet(name: name, p: p),
-);
-
-class _RunSheet extends StatefulWidget {
-  const _RunSheet({required this.name, required this.p});
-  final String name;
-  final PipelineSnapshot p;
-
-  @override
-  State<_RunSheet> createState() => _RunSheetState();
-}
-
-class _RunSheetState extends State<_RunSheet> {
-  late List<String> _agent = [
-    if (widget.p.settings.worker.isNotEmpty)
-      widget.p.settings.worker
-    else if (widget.p.orchestrator.agent.isNotEmpty)
-      widget.p.orchestrator.agent,
-  ];
-  late int _parallel = widget.p.settings.parallel.clamp(1, maxParallel);
-
-  Future<void> _run() async {
-    final ok = await runPipelineAction(
-      context,
-      PipelineCaps.control,
-      PipelineAction('pipeline_orchestrate', {
-        'name': widget.name,
-        'run': true,
-        'agent': _agent.first,
-        'parallel': _parallel,
-      }, key: 'orchestrate'),
-      label: context.uiText('Jalankan orchestrator', 'Run orchestrator'),
-      success: context.uiText(
-        'Orchestrator berjalan di PC.',
-        'Orchestrator running on the PC.',
-      ),
-    );
-    if (ok && mounted) Navigator.of(context).pop();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final state = context.watch<PipelineCubit>().state;
-    final busy = state.busy.contains('orchestrate');
-    return SafeArea(
-      child: ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        children: [
-          Text(
-            context.uiText('Jalankan orchestrator', 'Run orchestrator'),
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-          ),
-          FieldLabel(context.uiText('Agen pengerja', 'Worker agent')),
-          AgentChips(
-            selected: _agent,
-            onChanged: (v) => setState(() => _agent = v),
-          ),
-          FieldLabel(context.uiText('Tugas paralel', 'Parallel tasks')),
-          SegmentedButton<int>(
-            segments: [
-              for (var i = 1; i <= maxParallel; i++)
-                ButtonSegment(value: i, label: Text('$i')),
-            ],
-            selected: {_parallel},
-            showSelectedIcon: false,
-            onSelectionChanged: (v) => setState(() => _parallel = v.first),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            context.uiText(
-              'Orchestrator mengambil tugas Backlog yang dependensinya selesai, urut prioritas. '
-                  '${widget.p.ready.length} tugas siap sekarang.',
-              'The orchestrator takes backlog tasks whose dependencies are done, by priority. '
-                  '${widget.p.ready.length} tasks are ready now.',
-            ),
-            style: TextStyle(
-              fontSize: 12.5,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed:
-                !state.canAct(PipelineCaps.control) || busy || _agent.isEmpty
-                ? null
-                : () => unawaited(_run()),
-            child: BusyLabel(
-              context.uiText('Mulai orchestrator', 'Start orchestrator'),
-              busy: busy,
-            ),
-          ),
-        ],
       ),
     );
   }

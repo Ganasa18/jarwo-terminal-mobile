@@ -4,21 +4,21 @@ import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
-import 'package:jarwo_terminal_mobile/presentation/pipeline/task_list_screen.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
-import 'package:jarwo_terminal_mobile/presentation/session/widgets/session_drawer.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/activity/activity_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/home/home_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/more/more_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/task_list_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/open_chat_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/session_drawer.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Chat · Tasks · Activity · More. Each tab has its own navigator, so
 /// switching tabs keeps its pages, scroll position and drafts.
-class ShellPage extends StatefulWidget {
-  const ShellPage({
+class MainScreen extends StatefulWidget {
+  const MainScreen({
     super.key,
     required this.onToggleTheme,
     this.languageButton,
@@ -29,20 +29,20 @@ class ShellPage extends StatefulWidget {
   final ThemeMode themeMode;
 
   /// The shell around [context], or null on pages pushed above it.
-  static ShellPageState? maybeOf(BuildContext context) =>
-      context.findAncestorStateOfType<ShellPageState>();
+  static MainScreenState? maybeOf(BuildContext context) =>
+      context.findAncestorStateOfType<MainScreenState>();
 
   /// The shell's current values; [context] rebuilds when they change.
   static ShellScope of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ShellScope>()!;
 
   @override
-  State<ShellPage> createState() => ShellPageState();
+  State<MainScreen> createState() => MainScreenState();
 }
 
 const chatTab = 0, tasksTab = 1, activityTab = 2, moreTab = 3;
 
-class ShellPageState extends State<ShellPage> {
+class MainScreenState extends State<MainScreen> {
   static const _activeKey = 'jarwo_terminal.active_session';
   static const _pinnedKey = 'jarwo_terminal.pinned_sessions';
 
@@ -133,7 +133,7 @@ class ShellPageState extends State<ShellPage> {
     if (existing == null) {
       final route = _chatRoute = CupertinoPageRoute<void>(
         settings: const RouteSettings(name: '/sessions/detail'),
-        builder: (_) => const OpenChat(),
+        builder: (_) => const OpenChatScreen(),
       );
       unawaited(
         navigator.push<void>(route).then((_) {
@@ -216,10 +216,10 @@ class ShellPageState extends State<ShellPage> {
       DateTime.now().millisecondsSinceEpoch,
     );
     const pages = <Widget>[
-      ChatTab(),
-      TaskListTab(),
-      ActivityPage(),
-      MorePage(),
+      HomeScreen(),
+      TaskListScreen(),
+      ActivityScreen(),
+      MoreScreen(),
     ];
     return ShellScope(
       shell: this,
@@ -312,7 +312,7 @@ class ShellScope extends InheritedWidget {
     required this.languageButton,
     required super.child,
   });
-  final ShellPageState shell;
+  final MainScreenState shell;
   final int tab;
   final String active, workspace;
   final Set<String> pinned;

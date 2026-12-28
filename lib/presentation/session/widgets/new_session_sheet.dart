@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
+import 'package:jarwo_terminal_mobile/core/components/badge/agent_badge.dart';
+import 'package:jarwo_terminal_mobile/core/components/empty/empty_message.dart';
+import 'package:jarwo_terminal_mobile/core/utils/error_text.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/agent_profile.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/folder_picker.dart';
 import 'package:jarwo_terminal_mobile/routing/route.dart';
-import 'package:jarwo_terminal_mobile/core/components/widgets.dart';
 
 Future<void> showNewSession(BuildContext context) async {
   final result = await showModalBottomSheet<(String, String, bool)>(

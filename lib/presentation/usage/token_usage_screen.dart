@@ -1,8 +1,8 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/routing/route.dart';
 
@@ -279,16 +279,16 @@ class _Legend extends StatelessWidget {
 }
 
 /// Tokens per model for 7 days, 30 days or everything logged.
-class TokenUsagePage extends StatefulWidget {
-  const TokenUsagePage(this.client, {super.key});
+class TokenUsageScreen extends StatefulWidget {
+  const TokenUsageScreen(this.client, {super.key});
 
   final TerminalCubit client;
 
   @override
-  State<TokenUsagePage> createState() => _TokenUsagePageState();
+  State<TokenUsageScreen> createState() => _TokenUsageScreenState();
 }
 
-class _TokenUsagePageState extends State<TokenUsagePage> {
+class _TokenUsageScreenState extends State<TokenUsageScreen> {
   int _days = 30;
   late Future<TokenReport> _report = fetchTokens(widget.client, _days);
 

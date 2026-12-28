@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
-import 'package:markdown/markdown.dart' as md;
-
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
+import 'package:markdown/markdown.dart' as md;
 
 /// A markdown quote (`> …`): an accent bar on the left over a quiet card.
 /// flutter_markdown's own is light blue in both themes, which hides the

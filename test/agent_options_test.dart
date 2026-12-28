@@ -3,9 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
-import 'package:jarwo_terminal_mobile/core/services/terminal/screen_reader.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
+import 'package:jarwo_terminal_mobile/core/services/terminal/screen_reader.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/saved_pc.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_chunk.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_session.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/session_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/menu_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -74,7 +79,7 @@ ScreenMenu? _menu(List<String> lines) {
   return readScreenInfo(t).menu;
 }
 
-class _NoCredentials implements CredentialStore {
+class _NoCredentials implements CredentialRepository {
   @override
   Future<SavedPc?> read() async => null;
 
@@ -152,7 +157,7 @@ Future<_Pc> _open(WidgetTester tester, List<String> lines) async {
   await tester.pumpWidget(
     BlocProvider<TerminalCubit>.value(
       value: pc,
-      child: const MaterialApp(home: SessionPage(id: 's1')),
+      child: const MaterialApp(home: SessionScreen(id: 's1')),
     ),
   );
   await _settle(tester);
@@ -446,7 +451,7 @@ void main() {
     await tester.pumpWidget(
       BlocProvider<TerminalCubit>.value(
         value: pc,
-        child: const MaterialApp(home: SessionPage(id: 's1')),
+        child: const MaterialApp(home: SessionScreen(id: 's1')),
       ),
     );
     await _settle(tester);

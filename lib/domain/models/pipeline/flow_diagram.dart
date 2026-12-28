@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_models.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 
 /// A shape of a diagram the owner drew on the PC (`.jarwo/diagrams/*.diag`,
 /// ui/src/shared/api/types.ts `DiagNode`).

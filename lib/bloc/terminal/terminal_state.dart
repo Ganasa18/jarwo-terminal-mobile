@@ -1,82 +1,8 @@
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/agent_permission.dart';
-
-export 'package:jarwo_terminal_mobile/domain/models/session/agent_permission.dart';
-
-typedef Json = Map<String, dynamic>;
-
-String text(Json json, String key, [String fallback = '']) =>
-    json[key] is String ? json[key] as String : fallback;
-int number(Json json, String key) => (json[key] as num?)?.toInt() ?? 0;
-List<Json> objects(Object? value) =>
-    value is List ? value.whereType<Json>().toList(growable: false) : const [];
-
-class TerminalSession {
-  TerminalSession.fromJson(Json j)
-    : id = text(j, 'id'),
-      title = text(j, 'title', 'Terminal'),
-      agent = text(j, 'agent'),
-      cwd = text(j, 'cwd'),
-      workspace = text(j, 'workspace'),
-      branch = text(j, 'branch'),
-      status = text(j, 'state', 'idle'),
-      detail = text(j, 'detail'),
-      alive = j['alive'] == true,
-      startedMs = number(j, 'started_ms'),
-      lastMs = number(j, 'last_ms'),
-      turns = number(j, 'turns'),
-      chain = List.unmodifiable(
-        (j['chain'] as List? ?? []).whereType<String>(),
-      );
-  final String id, title, agent, cwd, workspace, branch, status, detail;
-  final bool alive;
-  final int startedMs, lastMs, turns;
-  final List<String> chain;
-
-  String get projectName {
-    final name = workspace.trim();
-    if (name.isNotEmpty) return name;
-    return cwd
-            .trim()
-            .split(RegExp(r'[\\/]'))
-            .where((part) => part.isNotEmpty)
-            .lastOrNull ??
-        '';
-  }
-
-  String get statusLabel => switch (status) {
-    'busy' => 'bekerja',
-    'ask' => 'minta izin',
-    'done' => 'selesai',
-    _ => alive ? 'menunggu' : 'terputus',
-  };
-}
-
-class AgentProfile {
-  AgentProfile.fromJson(Json j)
-    : id = text(j, 'id'),
-      name = text(j, 'name'),
-      short = text(j, 'short', '>_'),
-      color = text(j, 'color', '#899cac'),
-      version = text(j, 'version'),
-      runtime = text(j, 'runtime'),
-      nvm = j['nvm'] == true,
-      enabled = j['enabled'] == true,
-      found = j['found'] == true,
-      login = j['login'] is Json
-          ? Map.unmodifiable(j['login'] as Json)
-          : const {};
-  final String id, name, short, color, version, runtime;
-  final bool nvm, enabled, found;
-  final Json login;
-}
-
-class Workspace {
-  Workspace.fromJson(Json j)
-    : name = text(j, 'name'),
-      path = text(j, 'path'),
-      branch = text(j, 'branch');
-  final String name, path, branch;
-}
+import 'package:jarwo_terminal_mobile/domain/models/terminal/agent_profile.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_session.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/workspace.dart';
 
 enum ConnectionPhase {
   unpaired,
@@ -213,17 +139,4 @@ class TerminalState {
     answeringPermissions: answeringPermissions ?? this.answeringPermissions,
     syncedMs: syncedMs ?? this.syncedMs,
   );
-}
-
-class TerminalChunk {
-  const TerminalChunk(this.id, this.data, {this.snapshot = false});
-  final String id, data;
-  final bool snapshot;
-}
-
-/// Sessions in a stable order: newest started first, then by id. Sorting by
-/// the last output made running sessions and their folders swap places.
-int bySessionStart(TerminalSession a, TerminalSession b) {
-  final started = b.startedMs.compareTo(a.startedMs);
-  return started != 0 ? started : a.id.compareTo(b.id);
 }

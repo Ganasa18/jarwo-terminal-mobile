@@ -2,18 +2,16 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
-import 'package:jarwo_terminal_mobile/presentation/main/widgets/main_header.dart';
+import 'package:jarwo_terminal_mobile/core/components/banner/connection_banner.dart';
+import 'package:jarwo_terminal_mobile/core/components/empty/empty_message.dart';
+import 'package:jarwo_terminal_mobile/core/utils/error_text.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/session_review.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
+import 'package:jarwo_terminal_mobile/presentation/main/widgets/main_header.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/diff_widgets.dart';
 import 'package:jarwo_terminal_mobile/routing/route.dart';
-import 'package:jarwo_terminal_mobile/core/components/widgets.dart';
-import 'package:jarwo_terminal_mobile/theme/app_theme.dart';
-
-part 'turn_review.dart';
-part 'turn_restore.dart';
 
 class _FileDiff {
   bool loading = true, binary = false, truncated = false;
@@ -26,18 +24,18 @@ class _FileDiff {
 /// The session folder's working-tree changes as unified diffs. Each file's
 /// diff is fetched only when it is opened; counts show only for complete
 /// diffs. Read-only: nothing here changes the repository.
-class ChangesPage extends StatefulWidget {
-  const ChangesPage({super.key, required this.sessionId, this.onDraft});
+class ChangesScreen extends StatefulWidget {
+  const ChangesScreen({super.key, required this.sessionId, this.onDraft});
   final String sessionId;
 
   /// Puts a request about [path] into the session's composer (Chat).
   final void Function(String? path, bool proceed)? onDraft;
 
   @override
-  State<ChangesPage> createState() => _ChangesPageState();
+  State<ChangesScreen> createState() => _ChangesScreenState();
 }
 
-class _ChangesPageState extends State<ChangesPage> {
+class _ChangesScreenState extends State<ChangesScreen> {
   List<(String, String, String)> _files = const [];
   bool _loading = true;
   String? _error;
@@ -270,12 +268,12 @@ class _ChangesPageState extends State<ChangesPage> {
         continue;
       }
       if (diff.error != null) {
-        rows.add(_Note(diff.error!));
+        rows.add(DiffNote(diff.error!));
         continue;
       }
       if (diff.binary) {
         rows.add(
-          _Note(
+          DiffNote(
             context.uiText(
               'File biner. Diff teks tidak tersedia.',
               'This is a binary file. A text diff is unavailable.',
@@ -286,7 +284,7 @@ class _ChangesPageState extends State<ChangesPage> {
       }
       if (diff.hunks.isEmpty) {
         rows.add(
-          _Note(
+          DiffNote(
             context.uiText(
               'Tidak ada diff teks yang bisa ditampilkan.',
               'No text diff to display.',
@@ -311,13 +309,13 @@ class _ChangesPageState extends State<ChangesPage> {
         );
         if (hunkOpen) {
           for (final line in hunk.lines) {
-            rows.add(_Line(line));
+            rows.add(DiffLineRow(line));
           }
         }
       }
       if (diff.truncated) {
         rows.add(
-          _Note(
+          DiffNote(
             context.uiText(
               'Diff terlalu besar; hanya sebagian ditampilkan. Tinjau lengkap di PC.',
               'Showing part of the diff. Review the full diff on the PC.',
@@ -395,36 +393,13 @@ class _Summary extends StatelessWidget {
                   style: TextStyle(color: scheme.onSurfaceVariant),
                 ),
               ),
-              if (added != null && removed != null) _Counts(added!, removed!),
+              if (added != null && removed != null) DiffCounts(added!, removed!),
             ],
           ),
         ],
       ),
     );
   }
-}
-
-class _Counts extends StatelessWidget {
-  const _Counts(this.added, this.removed);
-  final int added, removed;
-
-  @override
-  Widget build(BuildContext context) => Text.rich(
-    TextSpan(
-      children: [
-        TextSpan(
-          text: '+$added',
-          style: const TextStyle(color: JarwoColors.done),
-        ),
-        const TextSpan(text: '  '),
-        TextSpan(
-          text: '−$removed',
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
-        ),
-      ],
-    ),
-    style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
-  );
 }
 
 class _FileRow extends StatelessWidget {
@@ -500,7 +475,7 @@ class _FileRow extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               if (added != null && removed != null)
-                _Counts(added!, removed!)
+                DiffCounts(added!, removed!)
               else
                 Text(
                   status,
@@ -560,82 +535,6 @@ class _HunkHeader extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Line extends StatelessWidget {
-  const _Line(this.line);
-  final HunkLine line;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final (background, foreground) = switch (line.mark) {
-      '+' => (
-        JarwoColors.done.withValues(alpha: dark ? .16 : .2),
-        dark ? const Color(0xffa8d5b8) : const Color(0xff1f5c38),
-      ),
-      '-' => (
-        scheme.error.withValues(alpha: dark ? .18 : .12),
-        dark ? const Color(0xfff0a8a8) : const Color(0xff8c1d1d),
-      ),
-      _ => (Colors.transparent, scheme.onSurface),
-    };
-    final number = line.mark == '-' ? line.oldNo : line.newNo;
-    const mono = TextStyle(fontFamily: 'monospace', fontSize: 13, height: 1.4);
-    return Container(
-      color: background,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 40,
-            child: Text(
-              number == 0 ? '' : '$number',
-              textAlign: TextAlign.end,
-              style: mono.copyWith(color: scheme.onSurfaceVariant),
-            ),
-          ),
-          const SizedBox(width: 10),
-          SizedBox(
-            width: 12,
-            child: Text(
-              line.mark == ' ' || line.mark == r'\' ? '' : line.mark,
-              style: mono.copyWith(color: foreground),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              line.text,
-              semanticsLabel:
-                  switch (line.mark) {
-                    '+' => context.uiText('Ditambah: ', 'Added: '),
-                    '-' => context.uiText('Dihapus: ', 'Removed: '),
-                    _ => '',
-                  } +
-                  line.text,
-              style: mono.copyWith(color: foreground),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Note extends StatelessWidget {
-  const _Note(this.message);
-  final String message;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-    child: Text(
-      message,
-      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-    ),
-  );
 }
 
 class _Problem extends StatelessWidget {

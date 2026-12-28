@@ -5,8 +5,8 @@ import 'package:flutter/services.dart';
 /// Android's side of staying connected in the background: a foreground
 /// service with its own notification, and a notification per session that
 /// asks for permission. Elsewhere every call does nothing.
-class Background {
-  const Background._();
+class BackgroundService {
+  const BackgroundService._();
 
   static const _channel = MethodChannel('id.jarwo.terminal/background');
 

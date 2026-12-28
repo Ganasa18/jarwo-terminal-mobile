@@ -1,5 +1,5 @@
-import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
 import 'package:jarwo_terminal_mobile/core/services/terminal/screen_reader.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
 import 'package:test/test.dart';
 import 'package:xterm/xterm.dart';
 

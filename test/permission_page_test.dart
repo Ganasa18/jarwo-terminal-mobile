@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/agent_permission.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/saved_pc.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_session.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/permission_screen.dart';
 
-class _None implements CredentialStore {
+class _None implements CredentialRepository {
   @override
   Future<SavedPc?> read() async => null;
   @override
@@ -69,7 +74,7 @@ Future<_Pc> _show(WidgetTester tester, String command) async {
     BlocProvider<TerminalCubit>.value(
       value: pc,
       child: const MaterialApp(
-        home: PermissionPage(sessionId: 's1', permissionId: 'p1'),
+        home: PermissionScreen(sessionId: 's1', permissionId: 'p1'),
       ),
     ),
   );

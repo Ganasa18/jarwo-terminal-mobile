@@ -1,13 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
-import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
-import 'package:jarwo_terminal_mobile/domain/models/session/design.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/design.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/saved_pc.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/design_feed.dart';
 
-class _Store implements CredentialStore {
+class _Store implements CredentialRepository {
   @override
   Future<SavedPc?> read() async => null;
   @override

@@ -1,94 +1,25 @@
-part of 'changes_screen.dart';
+import 'dart:async';
 
-class TurnReviews {
-  TurnReviews(this.pc, this.session, this.draft);
-  final TerminalCubit pc;
-  final String session;
-  final ValueChanged<String> draft;
-  final _turns = <String, _Turn>{};
-  Widget? card(Json? data) {
-    if (data == null ||
-        text(data, 'turn').isEmpty ||
-        objects(data['files']).isEmpty) {
-      return null;
-    }
-    final key = text(data, 'turn');
-    final turn = _turns.putIfAbsent(key, () => _Turn(this, data));
-    return _ReviewList(key: ValueKey(key), turn: turn, inline: true);
-  }
+import 'package:flutter/material.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/session_review.dart';
+import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/turn_comment_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/turn_restore_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/diff_widgets.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/turn_reviews.dart';
+import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
-  void dispose() {
-    for (final t in _turns.values) {
-      t.dispose();
-    }
-  }
-}
-
-class _Turn extends ChangeNotifier {
-  _Turn(this.feed, this.data) {
-    unawaited(_load());
-  }
-  final TurnReviews feed;
-  Json data;
-  String get key => text(data, 'turn');
-  String get pref => 'turnReview.${feed.session}.$key';
-  List<Json> get files => objects(data['files']);
-  final reviewed = <String>{};
-  bool closed = false;
-  bool editedLocally = false;
-  @override
-  void dispose() {
-    closed = true;
-    super.dispose();
-  }
-
-  Future<void> _load() async {
-    try {
-      final store = await SharedPreferences.getInstance();
-      if (!closed && !editedLocally) {
-        reviewed.addAll(store.getStringList(pref) ?? []);
-        notifyListeners();
-      }
-    } on Object {
-      /* Progress remains available in this chat. */
-    }
-  }
-
-  void mark(String path) {
-    if (!reviewed.add(path)) reviewed.remove(path);
-    notifyListeners();
-    editedLocally = true;
-    unawaited(_save());
-  }
-
-  Future<void> _save() async {
-    try {
-      final store = await SharedPreferences.getInstance();
-      await store.setStringList(pref, reviewed.toList());
-    } on Object {
-      /* In-memory progress still works. */
-    }
-  }
-
-  Future<Json> call(String type, [Json args = const {}]) =>
-      feed.pc.request(type, {'id': feed.session, 'turn': key, ...args});
-  void update(Json next) {
-    if (closed || next['turn'] != key) return;
-    data = next;
-    notifyListeners();
-  }
-}
-
-class _ReviewList extends StatefulWidget {
-  const _ReviewList({super.key, required this.turn, this.inline = false});
-  final _Turn turn;
+class TurnReviewList extends StatefulWidget {
+  const TurnReviewList({super.key, required this.turn, this.inline = false});
+  final ReviewTurn turn;
   final bool inline;
   @override
-  State<_ReviewList> createState() => _ReviewListState();
+  State<TurnReviewList> createState() => _TurnReviewListState();
 }
 
-class _ReviewListState extends State<_ReviewList> {
-  _Turn get turn => widget.turn;
+class _TurnReviewListState extends State<TurnReviewList> {
+  ReviewTurn get turn => widget.turn;
   bool workspace = false,
       onlyNew = false,
       loading = false,
@@ -133,7 +64,7 @@ class _ReviewListState extends State<_ReviewList> {
   Future<void> _detail() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => _ReviewList(turn: turn, key: ValueKey(turn.key)),
+        builder: (_) => TurnReviewList(turn: turn, key: ValueKey(turn.key)),
       ),
     );
   }
@@ -141,7 +72,7 @@ class _ReviewListState extends State<_ReviewList> {
   Future<void> _restore([Json? file]) async {
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => _Restore(turn: turn, initial: file),
+        builder: (_) => TurnRestoreScreen(turn: turn, initial: file),
       ),
     );
     if (changed == true && mounted && !widget.inline) {
@@ -158,7 +89,7 @@ class _ReviewListState extends State<_ReviewList> {
         : line.newNo;
     final report = await Navigator.of(context).push<String>(
       MaterialPageRoute(
-        builder: (_) => _Comment(path: path, line: line, number: no),
+        builder: (_) => TurnCommentScreen(path: path, line: line, number: no),
       ),
     );
     if (report == null || !mounted) return;
@@ -208,9 +139,9 @@ class _ReviewListState extends State<_ReviewList> {
         final hunks = parseHunks(text(data, 'patch'));
         final lines = <Widget>[];
         for (final h in hunks) {
-          lines.add(_Note(h.header));
+          lines.add(DiffNote(h.header));
           for (final l in h.lines) {
-            lines.add(InkWell(onTap: () => _comment(f, l), child: _Line(l)));
+            lines.add(InkWell(onTap: () => _comment(f, l), child: DiffLineRow(l)));
           }
         }
         final done = seen.contains(path);
@@ -218,7 +149,7 @@ class _ReviewListState extends State<_ReviewList> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (lines.isEmpty)
-              _Note(
+              DiffNote(
                 data['binary'] == true
                     ? c.uiText('File biner', 'Binary file')
                     : c.uiText('Tidak ada perbedaan teks', 'No text diff'),
@@ -236,7 +167,7 @@ class _ReviewListState extends State<_ReviewList> {
                 ),
               ),
             if (data['truncated'] == true)
-              _Note(
+              DiffNote(
                 c.uiText(
                   'Diff dipotong. Buka di PC untuk melihat seluruhnya.',
                   'Diff truncated. Open on PC for the full file.',
@@ -298,7 +229,7 @@ class _ReviewListState extends State<_ReviewList> {
                       ? Icons.check_circle_outline
                       : Icons.insert_drive_file_outlined,
                   size: 18,
-                  color: done ? JarwoColors.done : null,
+                  color: done ? AppColors.done : null,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -325,7 +256,7 @@ class _ReviewListState extends State<_ReviewList> {
                 if (f['restored'] == true)
                   Text(context.uiText('Dipulihkan', 'Restored'))
                 else if (f['add'] != null)
-                  _Counts(number(f, 'add'), number(f, 'del'))
+                  DiffCounts(number(f, 'add'), number(f, 'del'))
                 else
                   Text(text(f, 'status')),
                 Icon(
@@ -376,7 +307,7 @@ class _ReviewListState extends State<_ReviewList> {
                   ),
                 ),
                 if (all.every((e) => e['add'] != null))
-                  _Counts(
+                  DiffCounts(
                     all.fold<int>(0, (a, f) => a + number(f, 'add')),
                     all.fold<int>(0, (a, f) => a + number(f, 'del')),
                   ),
@@ -408,7 +339,7 @@ class _ReviewListState extends State<_ReviewList> {
               ],
             ),
             if (!inline && n > 0)
-              LinearProgressIndicator(value: done / n, color: JarwoColors.done),
+              LinearProgressIndicator(value: done / n, color: AppColors.done),
           ],
         ),
       );
@@ -532,14 +463,14 @@ class _ReviewListState extends State<_ReviewList> {
                     children: [
                       header,
                       if (workspace)
-                        _Note(
+                        DiffNote(
                           c.uiText(
                             'Termasuk edit di luar giliran ini.',
                             'Includes edits made outside this turn.',
                           ),
                         ),
                       if (!workspace && turn.data['partial'] == true)
-                        _Note(
+                        DiffNote(
                           c.uiText(
                             'Hanya sebagian file dapat ditinjau. Buka Ruang kerja untuk daftar Git.',
                             'Some files are unavailable. See Workspace for the Git list.',
@@ -548,14 +479,14 @@ class _ReviewListState extends State<_ReviewList> {
                       if (list.isNotEmpty)
                         card
                       else
-                        _Note(
+                        DiffNote(
                           c.uiText(
                             'Tidak ada file yang cocok.',
                             'No matching files.',
                           ),
                         ),
                       if (!workspace) ...[
-                        _Note(
+                        DiffNote(
                           c.uiText(
                             'Perubahan langsung diterapkan. Status tinjauan hanya mencatat progres.',
                             'Changes are applied automatically. Reviewing only tracks your progress.',
@@ -570,7 +501,7 @@ class _ReviewListState extends State<_ReviewList> {
                             ),
                           ),
                         if (pending.any((e) => e['can_restore'] != true))
-                          _Note(
+                          DiffNote(
                             c.uiText(
                               'File tanpa checkpoint terverifikasi hanya bisa ditinjau.',
                               'Files without a verified checkpoint are read-only.',
@@ -627,73 +558,4 @@ class _ReviewListState extends State<_ReviewList> {
   );
   final keys = <String, GlobalKey>{};
   GlobalKey _keyFor(String path) => keys.putIfAbsent(path, () => GlobalKey());
-}
-
-class _Comment extends StatefulWidget {
-  const _Comment({
-    required this.path,
-    required this.line,
-    required this.number,
-  });
-  final String path;
-  final HunkLine? line;
-  final int? number;
-  @override
-  State<_Comment> createState() => _CommentState();
-}
-
-class _CommentState extends State<_Comment> {
-  String comment = '';
-  @override
-  Widget build(BuildContext context) {
-    final n = widget.number;
-    final ref = n == null ? widget.path : '${widget.path}:$n';
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          n == null
-              ? context.uiText('Komentari file', 'Comment on file')
-              : context.uiText('Komentari baris $n', 'Comment on line $n'),
-        ),
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text(ref),
-            if (widget.line != null) _Line(widget.line!),
-            const SizedBox(height: 16),
-            TextField(
-              autofocus: true,
-              minLines: 3,
-              maxLines: 7,
-              decoration: InputDecoration(
-                labelText: context.uiText('Komentar kamu', 'Your comment'),
-                border: const OutlineInputBorder(),
-              ),
-              onChanged: (v) => setState(() => comment = v.trim()),
-            ),
-            _Note(
-              context.uiText(
-                'Kamu bisa mengedit draf sebelum mengirim.',
-                'You can edit the draft before sending.',
-              ),
-            ),
-            FilledButton(
-              onPressed: comment.isEmpty
-                  ? null
-                  : () => Navigator.pop(context, '$ref\n$comment'),
-              child: Text(
-                context.uiText('Tambahkan ke draf chat', 'Add to chat draft'),
-              ),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(context.uiText('Batal', 'Cancel')),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_models.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/shared_file.dart';
 
 /// One row of the conversation view, from the CLI's transcript (Buddy

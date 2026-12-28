@@ -1,120 +1,19 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/flow_diagram.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
-
-/// Capabilities the PC advertises for Pipeline (proposed protocol; see
-/// docs/PIPELINE_TERMINAL_INTEGRATION.md). Never guess support.
-abstract final class PipelineCaps {
-  static const read = 'pipeline_read_v1';
-  static const review = 'pipeline_review_v1';
-  static const control = 'pipeline_control_v1';
-  static const interview = 'spec_v1';
-
-  /// Flow diagrams read as shapes (`pipeline_diagram`).
-  static const diagram = 'pipeline_diagram_v1';
-
-  /// Archive a blueprint, empty its Kanban (`pipeline_archive`,
-  /// `pipeline_cards_clear`).
-  static const manage = 'pipeline_manage_v1';
-}
-
-class PipelineList {
-  const PipelineList(this.blueprints, this.questions);
-  final List<BlueprintSummary> blueprints;
-  final List<InterviewQuestion> questions;
-}
-
-class PipelineOpened {
-  const PipelineOpened(this.snapshot, this.spec);
-  final PipelineSnapshot? snapshot;
-  final BlueprintSpec? spec;
-
-  static PipelineOpened fromJson(Json frame) => PipelineOpened(
-    frame['pipeline'] is Json ? PipelineSnapshot.fromJson(frame) : null,
-    frame['spec'] is Json
-        ? BlueprintSpec.fromJson(frame['spec'] as Json)
-        : null,
-  );
-}
-
-class UiScreen {
-  UiScreen.fromJson(Json j)
-    : name = text(j, 'name'),
-      path = text(j, 'path'),
-      width = number(j, 'width'),
-      height = number(j, 'height'),
-      flows = strings(j['flows']);
-  final String name, path;
-  final int width, height;
-  final List<String> flows;
-}
-
-class UiManifest {
-  UiManifest.fromJson(Json j)
-    : design = text(j, 'design'),
-      version = text(j, 'version'),
-      drawing = j['drawing'] == true,
-      screens = objects(j['screens']).map(UiScreen.fromJson).toList();
-  final String design, version;
-
-  /// The PC is still drawing: screens without a picture get one later.
-  final bool drawing;
-  final List<UiScreen> screens;
-}
-
-/// One change the owner asks the PC to make. [key] names the button, so a
-/// second tap while the first is on its way does nothing.
-class PipelineAction {
-  const PipelineAction(this.type, this.params, {required this.key});
-  final String type;
-  final Json params;
-  final String key;
-}
-
-enum OutcomeKind { done, failed, unknown }
-
-class ActionOutcome {
-  const ActionOutcome(this.kind, {this.message = '', this.opened});
-  final OutcomeKind kind;
-  final String message;
-  final PipelineOpened? opened;
-  bool get ok => kind == OutcomeKind.done;
-}
-
-abstract class PipelineApi {
-  bool get demo => false;
-  Stream<Json> get events;
-  Future<PipelineList> list(String root);
-  Future<PipelineOpened> open(String root, String name);
-  Future<String> document(String root, String name, String file);
-  Future<UiManifest> uiManifest(String root, String name);
-  Future<Uint8List?> image(String path);
-  Future<FlowDiagram> diagram(String root, String name, String diagram);
-  Future<void> subscribe(String root, String name);
-  Future<void> unsubscribe(String root, String name);
-
-  /// Sends once. A timeout or a lost connection is [OutcomeKind.unknown]:
-  /// the caller asks [status] later and never sends the action again.
-  Future<ActionOutcome> act(PipelineAction action, String operationId);
-  Future<ActionOutcome> status(String operationId);
-}
-
-String newOperationId() {
-  final random = Random.secure();
-  return List.generate(
-    16,
-    (_) => random.nextInt(256),
-  ).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-}
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_action.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_opened.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/ui_manifest.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/pipeline/pipeline_repository.dart';
 
 /// The PC over the paired WebSocket, through [TerminalCubit.request].
-class RemotePipelineApi implements PipelineApi {
-  RemotePipelineApi(this._client);
+class PipelineRepositoryImpl implements PipelineRepository {
+  PipelineRepositoryImpl(this._client);
   final TerminalCubit _client;
 
   @override

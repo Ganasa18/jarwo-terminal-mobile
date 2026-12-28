@@ -10,11 +10,15 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
-import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_action.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_caps.dart';
 import 'package:jarwo_terminal_mobile/domain/models/terminal/pairing_code.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/saved_pc.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
 import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/pipeline_repository_impl.dart';
 
-class _MemoryStore implements CredentialStore {
+class _MemoryStore implements CredentialRepository {
   SavedPc? value;
   @override
   Future<SavedPc?> read() async => value;
@@ -52,7 +56,7 @@ Future<void> main(List<String> args) async {
     exit(64);
   }
   final client = TerminalCubit(_MemoryStore());
-  final api = RemotePipelineApi(client);
+  final api = PipelineRepositoryImpl(client);
   final events = <Json>[];
   final watch = client.pipelineEvents.listen(events.add);
   try {

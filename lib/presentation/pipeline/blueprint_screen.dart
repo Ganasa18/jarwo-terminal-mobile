@@ -2,30 +2,33 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_state.dart';
+import 'package:jarwo_terminal_mobile/core/components/empty/empty_message.dart';
+import 'package:jarwo_terminal_mobile/core/components/label/section_label.dart';
+import 'package:jarwo_terminal_mobile/core/components/motion/motion.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_action.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_caps.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_steps.dart';
-import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/pipeline_repository_impl.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/theme/app_theme.dart';
-import 'package:jarwo_terminal_mobile/core/components/widgets.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/document_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/issue_sheet.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
+import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
 /// One blueprint from interview to Kanban: six steps, each with what the
 /// owner can do now. Mirrors the "Ringkasan v2" mockup.
-class BlueprintPage extends StatefulWidget {
-  const BlueprintPage({super.key, required this.name});
+class BlueprintScreen extends StatefulWidget {
+  const BlueprintScreen({super.key, required this.name});
   final String name;
 
   @override
-  State<BlueprintPage> createState() => _BlueprintPageState();
+  State<BlueprintScreen> createState() => _BlueprintScreenState();
 }
 
-class _BlueprintPageState extends State<BlueprintPage> {
+class _BlueprintScreenState extends State<BlueprintScreen> {
   late final PipelineCubit _cubit = context.read<PipelineCubit>();
 
   Future<bool> _confirm(
@@ -330,17 +333,17 @@ class _Header extends StatelessWidget {
             spacing: 8,
             runSpacing: 6,
             children: [
-              if (p.platform.isNotEmpty) Pill(p.platform, JarwoColors.accent),
+              if (p.platform.isNotEmpty) Pill(p.platform, AppColors.accent),
               if (p.cards.isNotEmpty)
                 Pill(
                   context.uiText(
                     '$done/${p.cards.length} tugas',
                     '$done/${p.cards.length} tasks',
                   ),
-                  JarwoColors.done,
+                  AppColors.done,
                 ),
               if (p.orchestrator.running)
-                Pill('Orchestrator', JarwoColors.busy, icon: Icons.play_arrow),
+                Pill('Orchestrator', AppColors.busy, icon: Icons.play_arrow),
             ],
           ),
           if (state.openSyncedMs > 0)
@@ -387,7 +390,7 @@ class _StepCard extends StatelessWidget {
     final locked = step.state == StepStatus.locked;
     final (status, detail) = _describe(context);
     return Panel(
-      accent: focus && step.state == StepStatus.owner ? JarwoColors.ask : null,
+      accent: focus && step.state == StepStatus.owner ? AppColors.ask : null,
       onTap: locked ? null : onOpen,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

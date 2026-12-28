@@ -2,28 +2,32 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/core/components/badge/agent_badge.dart';
+import 'package:jarwo_terminal_mobile/core/components/empty/empty_message.dart';
+import 'package:jarwo_terminal_mobile/core/components/status/status_dot.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
-import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/pipeline_repository_impl.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_action.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_caps.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/theme/app_theme.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
-import 'package:jarwo_terminal_mobile/core/components/widgets.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/add_task_sheet.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/run_orchestrator_sheet.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/task_sheets.dart';
+import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
 /// The Kanban as a list: the orchestrator on top, cards by status.
-class TasksPage extends StatefulWidget {
-  const TasksPage({super.key, required this.name});
+class TasksScreen extends StatefulWidget {
+  const TasksScreen({super.key, required this.name});
   final String name;
 
   @override
-  State<TasksPage> createState() => _TasksPageState();
+  State<TasksScreen> createState() => _TasksScreenState();
 }
 
-class _TasksPageState extends State<TasksPage> {
+class _TasksScreenState extends State<TasksScreen> {
   String _status = '';
 
   @override
@@ -151,7 +155,7 @@ class _OrchestratorCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final active = p.count('dikerjakan');
     return Panel(
-      accent: o.running ? JarwoColors.busy : null,
+      accent: o.running ? AppColors.busy : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -161,7 +165,7 @@ class _OrchestratorCard extends StatelessWidget {
                 o.running
                     ? Icons.play_circle_outline
                     : Icons.pause_circle_outline,
-                color: o.running ? JarwoColors.busy : scheme.onSurfaceVariant,
+                color: o.running ? AppColors.busy : scheme.onSurfaceVariant,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -306,20 +310,20 @@ class TaskTile extends StatelessWidget {
               Pill(
                 c.priority,
                 c.priority == 'P0' || c.priority == 'P1'
-                    ? JarwoColors.working
-                    : JarwoColors.accent,
+                    ? AppColors.working
+                    : AppColors.accent,
               ),
               const Spacer(),
               if (c.locked)
                 Pill(
                   context.uiText('Dikerjakan agen', 'Agent working'),
-                  JarwoColors.busy,
+                  AppColors.busy,
                   icon: Icons.lock_outline,
                 )
               else if (c.status == 'backlog' && ready)
                 Pill(
                   context.uiText('Backlog · siap', 'Backlog · ready'),
-                  JarwoColors.done,
+                  AppColors.done,
                 )
               else
                 Pill(

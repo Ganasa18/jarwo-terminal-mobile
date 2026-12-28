@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
+import 'package:jarwo_terminal_mobile/core/components/badge/agent_badge.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_action.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_caps.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_steps.dart';
-import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/pipeline_repository_impl.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/agent_profile.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/theme/app_theme.dart';
-import 'package:jarwo_terminal_mobile/core/components/widgets.dart';
+import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
 /// Shared pieces of the Pipeline screens: labels, colours, cards, the
 /// bottom action bar, and the one way an action is sent and reported.
@@ -62,33 +64,33 @@ String verdictLabel(BuildContext context, String verdict) => switch (verdict) {
 };
 
 Color verdictColor(BuildContext context, String verdict) => switch (verdict) {
-  'setuju' => JarwoColors.done,
-  'revisi' => JarwoColors.ask,
+  'setuju' => AppColors.done,
+  'revisi' => AppColors.ask,
   _ => Theme.of(context).colorScheme.error,
 };
 
 Color stepColor(BuildContext context, StepStatus state) => switch (state) {
-  StepStatus.done => JarwoColors.done,
-  StepStatus.owner => JarwoColors.ask,
-  StepStatus.working => JarwoColors.busy,
-  StepStatus.open => JarwoColors.accent,
+  StepStatus.done => AppColors.done,
+  StepStatus.owner => AppColors.ask,
+  StepStatus.working => AppColors.busy,
+  StepStatus.open => AppColors.accent,
   StepStatus.locked => Theme.of(context).colorScheme.onSurfaceVariant,
 };
 
 Color reviewColor(BuildContext context, String status) => switch (status) {
-  'disetujui' || 'dilewati' => JarwoColors.done,
-  'seri' || 'revisi' => JarwoColors.ask,
+  'disetujui' || 'dilewati' => AppColors.done,
+  'seri' || 'revisi' => AppColors.ask,
   'ditolak' => Theme.of(context).colorScheme.error,
-  'berjalan' => JarwoColors.busy,
+  'berjalan' => AppColors.busy,
   _ => Theme.of(context).colorScheme.onSurfaceVariant,
 };
 
 Color cardColor(BuildContext context, String status) => switch (status) {
-  'dikerjakan' => JarwoColors.busy,
-  'review' => JarwoColors.ask,
-  'qa' => JarwoColors.qa,
+  'dikerjakan' => AppColors.busy,
+  'review' => AppColors.ask,
+  'qa' => AppColors.qa,
   'terblokir' => Theme.of(context).colorScheme.error,
-  'selesai' => JarwoColors.done,
+  'selesai' => AppColors.done,
   _ => Theme.of(context).colorScheme.onSurfaceVariant,
 };
 
@@ -348,7 +350,7 @@ class PipelineNotices extends StatelessWidget {
         if (state.demo)
           _Notice(
             icon: Icons.science_outlined,
-            color: JarwoColors.busy,
+            color: AppColors.busy,
             text: context.uiText(
               'Data demo. Tindakan tidak dikirim ke PC.',
               'Demo data. Nothing is sent to your PC.',
@@ -357,7 +359,7 @@ class PipelineNotices extends StatelessWidget {
         else if (!state.online)
           _Notice(
             icon: Icons.cloud_off_outlined,
-            color: JarwoColors.ask,
+            color: AppColors.ask,
             text: terminal.phase == ConnectionPhase.unpaired
                 ? context.uiText(
                     'Belum dipasangkan dengan PC.',
@@ -379,7 +381,7 @@ class PipelineNotices extends StatelessWidget {
         else if (!state.can(PipelineCaps.read))
           _Notice(
             icon: Icons.update,
-            color: JarwoColors.ask,
+            color: AppColors.ask,
             text: context.uiText(
               'Jarwo Terminal di PC belum mendukung Pipeline dari HP. '
                   'Perbarui aplikasi di PC.',
@@ -390,7 +392,7 @@ class PipelineNotices extends StatelessWidget {
         for (final u in uncertain)
           _Notice(
             icon: Icons.help_outline,
-            color: JarwoColors.ask,
+            color: AppColors.ask,
             text: context.uiText(
               'Hasil belum diketahui: ${u.label}. Jangan kirim ulang; HP '
                   'menanyakan PC saat tersambung.',

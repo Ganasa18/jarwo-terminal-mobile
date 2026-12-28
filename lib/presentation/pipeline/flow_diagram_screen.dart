@@ -2,16 +2,15 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
+import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
+import 'package:jarwo_terminal_mobile/core/components/motion/motion.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/flow_diagram.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/core/components/motion/motion.dart';
-import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
 
 /// One flow diagram of a blueprint, drawn from the shapes the PC keeps.
 /// Pinch to zoom, drag to pan; it opens fitted to the screen width.
-class FlowDiagramPage extends StatefulWidget {
-  const FlowDiagramPage({
+class FlowDiagramScreen extends StatefulWidget {
+  const FlowDiagramScreen({
     super.key,
     required this.blueprint,
     required this.diagram,
@@ -20,10 +19,10 @@ class FlowDiagramPage extends StatefulWidget {
   final String blueprint, diagram;
 
   @override
-  State<FlowDiagramPage> createState() => _FlowDiagramPageState();
+  State<FlowDiagramScreen> createState() => _FlowDiagramScreenState();
 }
 
-class _FlowDiagramPageState extends State<FlowDiagramPage> {
+class _FlowDiagramScreenState extends State<FlowDiagramScreen> {
   late Future<FlowDiagram> _load = _fetch();
   final _transform = TransformationController();
   Size? _fittedTo;

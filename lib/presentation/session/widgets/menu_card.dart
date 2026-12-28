@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-
-import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/core/services/terminal/screen_reader.dart';
+import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/ask_card.dart';
 
 /// The CLI's menu in the message box: a permission or a folder to trust as

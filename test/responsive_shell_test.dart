@@ -2,15 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/saved_pc.dart';
 import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
 import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/demo_pipeline_repository.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/main/main_screen.dart';
-import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
-import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/theme/app_theme.dart';
 
-class _NoCredentials implements CredentialStore {
+class _NoCredentials implements CredentialRepository {
   @override
   Future<SavedPc?> read() async => null;
   @override
@@ -40,7 +41,7 @@ void main() {
           ..devicePixelRatio = 1;
         addTearDown(tester.view.reset);
         final terminal = TerminalCubit(_NoCredentials());
-        final pipeline = PipelineCubit(DemoPipelineApi(), terminal);
+        final pipeline = PipelineCubit(DemoPipelineRepository(), terminal);
         addTearDown(() async {
           await pipeline.close();
           await terminal.close();
@@ -60,14 +61,14 @@ void main() {
               supportedLocales: [
                 for (final l in InterfaceLanguage.values) l.locale,
               ],
-              theme: terminalTheme(Brightness.dark),
+              theme: appTheme(Brightness.dark),
               builder: (context, child) => MediaQuery(
                 data: MediaQuery.of(
                   context,
                 ).copyWith(textScaler: TextScaler.linear(scale)),
                 child: child!,
               ),
-              home: ShellPage(onToggleTheme: () {}),
+              home: MainScreen(onToggleTheme: () {}),
             ),
           ),
         );

@@ -1,16 +1,20 @@
 import 'dart:io';
-import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
-import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/task_sheets.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
 import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
-import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/task_sheets.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/qa_card.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/qa_feed.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/qa_media.dart';
 
-class _Store extends Fake implements CredentialStore {}
+class _Store extends Fake implements CredentialRepository {}
 
 class _Pc extends TerminalCubit {
   _Pc() : super(_Store()) {

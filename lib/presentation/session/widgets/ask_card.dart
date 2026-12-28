@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 
 /// What the CLI asks or shows, in the top part of the message box: a title,

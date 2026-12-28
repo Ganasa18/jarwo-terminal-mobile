@@ -1,17 +1,25 @@
-part of 'changes_screen.dart';
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/session_review.dart';
+import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/diff_widgets.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/turn_reviews.dart';
+import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
 enum _Stage { options, one, select, confirm, conflict, compare, complete }
 
-class _Restore extends StatefulWidget {
-  const _Restore({required this.turn, this.initial});
-  final _Turn turn;
+class TurnRestoreScreen extends StatefulWidget {
+  const TurnRestoreScreen({required this.turn, this.initial});
+  final ReviewTurn turn;
   final Json? initial;
   @override
-  State<_Restore> createState() => _RestoreState();
+  State<TurnRestoreScreen> createState() => _TurnRestoreScreenState();
 }
 
-class _RestoreState extends State<_Restore> {
-  _Turn get turn => widget.turn;
+class _TurnRestoreScreenState extends State<TurnRestoreScreen> {
+  ReviewTurn get turn => widget.turn;
   final selected = <int>{};
   List<Json> files = [];
   List<int> conflicts = [];
@@ -160,11 +168,11 @@ class _RestoreState extends State<_Restore> {
       trailing: restored
           ? Text(
               tr('Dipulihkan', 'Restored'),
-              style: const TextStyle(color: JarwoColors.done),
+              style: const TextStyle(color: AppColors.done),
             )
           : conflict
           ? const Icon(Icons.chevron_right)
-          : _Counts(number(f, 'add'), number(f, 'del')),
+          : DiffCounts(number(f, 'add'), number(f, 'del')),
       onTap: conflict
           ? () => compare(index)
           : check
@@ -194,8 +202,8 @@ class _RestoreState extends State<_Restore> {
   );
   List<Widget> diff(String key) => [
     for (final h in parseHunks(text(comparison!, key))) ...[
-      _Note(h.header),
-      for (final l in h.lines) _Line(l),
+      DiffNote(h.header),
+      for (final l in h.lines) DiffLineRow(l),
     ],
   ];
   void changeSelection() {
@@ -337,7 +345,7 @@ class _RestoreState extends State<_Restore> {
               Expanded(
                 child: note(tr('Edit yang akan dibatalkan', 'Edits to undo')),
               ),
-              _Counts(
+              DiffCounts(
                 chosen.fold<int>(0, (v, f) => v + number(f, 'add')),
                 chosen.fold<int>(0, (v, f) => v + number(f, 'del')),
               ),
@@ -447,7 +455,7 @@ class _RestoreState extends State<_Restore> {
                   children: body,
                 ),
               ),
-              if (error != null) _Note(error!),
+              if (error != null) DiffNote(error!),
               if (working) const LinearProgressIndicator(),
               if (action.isNotEmpty)
                 Padding(

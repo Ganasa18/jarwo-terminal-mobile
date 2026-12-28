@@ -2,17 +2,21 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
-import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
+import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_state.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
-import 'package:jarwo_terminal_mobile/presentation/session/widgets/session_drawer.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
+import 'package:jarwo_terminal_mobile/core/components/label/section_label.dart';
+import 'package:jarwo_terminal_mobile/core/utils/error_text.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/agent_permission.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_session.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
-import 'package:jarwo_terminal_mobile/core/components/widgets.dart';
-import 'package:jarwo_terminal_mobile/theme/app_theme.dart';
 import 'package:jarwo_terminal_mobile/presentation/main/widgets/main_header.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/session_tile.dart';
+import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
 /// How many rows Activity shows under "Needs attention"; the tab badge.
 int attentionCount(TerminalState terminal, PipelineState pipeline, int now) =>
@@ -36,8 +40,8 @@ int attentionCount(TerminalState terminal, PipelineState pipeline, int now) =>
 
 /// One feed across sessions and Pipeline: what needs the owner first,
 /// then what finished. Every row opens its session, review or task.
-class ActivityPage extends StatelessWidget {
-  const ActivityPage({super.key});
+class ActivityScreen extends StatelessWidget {
+  const ActivityScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -94,7 +98,7 @@ class ActivityPage extends StatelessWidget {
             if (attention.isEmpty)
               _Row(
                 icon: Icons.check_circle_outline,
-                color: JarwoColors.done,
+                color: AppColors.done,
                 title: context.uiText(
                   'Tidak ada yang menunggu keputusanmu.',
                   'Nothing is waiting for you.',
@@ -109,7 +113,7 @@ class ActivityPage extends StatelessWidget {
                       ? Icons.check_circle_outline
                       : Icons.stop_circle_outlined,
                   color: s.alive
-                      ? JarwoColors.done
+                      ? AppColors.done
                       : Theme.of(context).colorScheme.onSurfaceVariant,
                   title: s.projectName.isEmpty ? terminal.sessionTitle(s, english: context.english) : s.projectName,
                   detail: [
@@ -149,7 +153,7 @@ class ActivityPage extends StatelessWidget {
       items.add(
         _Row(
           icon: Icons.help_outline,
-          color: JarwoColors.ask,
+          color: AppColors.ask,
           title: s.projectName.isEmpty ? terminal.sessionTitle(s, english: context.english) : s.projectName,
           detail: [
             terminal.agent(s.agent)?.name ?? s.agent,
@@ -167,7 +171,7 @@ class ActivityPage extends StatelessWidget {
       items.add(
         _Row(
           icon: Icons.quiz_outlined,
-          color: JarwoColors.ask,
+          color: AppColors.ask,
           title: 'Interview ${q.blueprint}',
           detail: q.question,
           onTap: () =>
@@ -181,7 +185,7 @@ class ActivityPage extends StatelessWidget {
         items.add(
           _Row(
             icon: Icons.how_to_vote_outlined,
-            color: JarwoColors.ask,
+            color: AppColors.ask,
             title: context.uiText(
               'Review ${stageLabel(context, stage)} · ${b.name}',
               '${stageLabel(context, stage)} review · ${b.name}',
@@ -199,7 +203,7 @@ class ActivityPage extends StatelessWidget {
         items.add(
           _Row(
             icon: Icons.pause_circle_outline,
-            color: JarwoColors.ask,
+            color: AppColors.ask,
             title: context.uiText(
               '${b.cardsBlocked} tugas terblokir · ${b.name}',
               '${b.cardsBlocked} blocked tasks · ${b.name}',
@@ -255,7 +259,7 @@ class _PermissionCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.gpp_maybe_outlined, color: JarwoColors.ask),
+                const Icon(Icons.gpp_maybe_outlined, color: AppColors.ask),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(

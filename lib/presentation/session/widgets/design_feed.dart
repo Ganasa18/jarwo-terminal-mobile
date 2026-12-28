@@ -1,12 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
-
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/design.dart';
-import 'package:jarwo_terminal_mobile/presentation/session/widgets/chat_view.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/chat_images.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/design_card.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/design_parts.dart';
 
 /// The designs one session showed: Buddy's list when the page opens, then
 /// each new one as its `design` event arrives.

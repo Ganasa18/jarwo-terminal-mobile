@@ -2,76 +2,25 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
-import 'package:jarwo_terminal_mobile/presentation/session/widgets/session_drawer.dart';
-import 'package:jarwo_terminal_mobile/presentation/session/session_screen.dart';
-import 'package:jarwo_terminal_mobile/presentation/session/widgets/new_session_sheet.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
+import 'package:jarwo_terminal_mobile/core/components/banner/connection_banner.dart';
+import 'package:jarwo_terminal_mobile/core/components/label/section_label.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_session.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
-import 'package:jarwo_terminal_mobile/core/components/widgets.dart';
-import 'package:jarwo_terminal_mobile/presentation/main/widgets/main_header.dart';
 import 'package:jarwo_terminal_mobile/presentation/main/main_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/main/widgets/main_header.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/new_session_sheet.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/session_tile.dart';
+import 'package:jarwo_terminal_mobile/routing/route.dart';
 
-/// A single route for the currently selected conversation.
-class OpenChat extends StatefulWidget {
-  const OpenChat({super.key});
-
-  @override
-  State<OpenChat> createState() => _OpenChatState();
-}
-
-class _OpenChatState extends State<OpenChat> {
-  /// The first prompt for [_promptFor], taken from the shell once. A page
-  /// built again for the same session must not send it twice.
-  String _promptFor = '', _prompt = '';
-  bool _send = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final scope = ShellPage.of(context);
-    final state = context.watch<TerminalCubit>().state;
-    // A restored session opens only once the PC lists it again.
-    final session = scope.active.isEmpty ? null : state.session(scope.active);
-    if (session == null) {
-      _promptFor = '';
-      _prompt = '';
-      _send = false;
-      return Scaffold(
-        appBar: AppBar(title: const Text('Chat')),
-        body: Center(
-          child: Text(
-            context.uiText(
-              'Sesi belum tersedia di PC.',
-              'Session unavailable on the PC.',
-            ),
-          ),
-        ),
-      );
-    }
-    if (_promptFor != session.id) {
-      _promptFor = session.id;
-      final (prompt, send) = scope.shell.takeInitialPrompt(session.id);
-      _prompt = prompt;
-      _send = send;
-    }
-    return SessionPage(
-      key: ValueKey(session.id),
-      id: session.id,
-      initialPrompt: _prompt,
-      sendInitialPrompt: _send,
-      onMenu: scope.shell.openDrawer,
-    );
-  }
-}
-
-class ChatTab extends StatelessWidget {
-  const ChatTab({super.key});
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final state = context.watch<TerminalCubit>().state;
-    final languageButton = ShellPage.of(context).languageButton;
+    final languageButton = MainScreen.of(context).languageButton;
     final scheme = Theme.of(context).colorScheme;
     final unpaired = state.phase == ConnectionPhase.unpaired;
     final recent = [...state.sessions.where((s) => s.alive)]
@@ -156,7 +105,7 @@ class ChatTab extends StatelessWidget {
                       ),
                       SessionGroups(sessions: recent, state: state, limit: 5),
                       TextButton(
-                        onPressed: ShellPage.of(context).shell.openDrawer,
+                        onPressed: MainScreen.of(context).shell.openDrawer,
                         child: Text(context.uiText('Semua sesi', 'All sessions')),
                       ),
                     ],

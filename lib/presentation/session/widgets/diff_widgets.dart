@@ -1,0 +1,104 @@
+
+import 'package:flutter/material.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/session_review.dart';
+import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
+import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
+
+class DiffCounts extends StatelessWidget {
+  const DiffCounts(this.added, this.removed);
+  final int added, removed;
+
+  @override
+  Widget build(BuildContext context) => Text.rich(
+    TextSpan(
+      children: [
+        TextSpan(
+          text: '+$added',
+          style: const TextStyle(color: AppColors.done),
+        ),
+        const TextSpan(text: '  '),
+        TextSpan(
+          text: '−$removed',
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        ),
+      ],
+    ),
+    style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
+  );
+}
+
+class DiffLineRow extends StatelessWidget {
+  const DiffLineRow(this.line);
+  final HunkLine line;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final (background, foreground) = switch (line.mark) {
+      '+' => (
+        AppColors.done.withValues(alpha: dark ? .16 : .2),
+        dark ? const Color(0xffa8d5b8) : const Color(0xff1f5c38),
+      ),
+      '-' => (
+        scheme.error.withValues(alpha: dark ? .18 : .12),
+        dark ? const Color(0xfff0a8a8) : const Color(0xff8c1d1d),
+      ),
+      _ => (Colors.transparent, scheme.onSurface),
+    };
+    final number = line.mark == '-' ? line.oldNo : line.newNo;
+    const mono = TextStyle(fontFamily: 'monospace', fontSize: 13, height: 1.4);
+    return Container(
+      color: background,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 40,
+            child: Text(
+              number == 0 ? '' : '$number',
+              textAlign: TextAlign.end,
+              style: mono.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ),
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 12,
+            child: Text(
+              line.mark == ' ' || line.mark == r'\' ? '' : line.mark,
+              style: mono.copyWith(color: foreground),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              line.text,
+              semanticsLabel:
+                  switch (line.mark) {
+                    '+' => context.uiText('Ditambah: ', 'Added: '),
+                    '-' => context.uiText('Dihapus: ', 'Removed: '),
+                    _ => '',
+                  } +
+                  line.text,
+              style: mono.copyWith(color: foreground),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class DiffNote extends StatelessWidget {
+  const DiffNote(this.message);
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+    child: Text(
+      message,
+      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+    ),
+  );
+}

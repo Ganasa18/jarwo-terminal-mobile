@@ -1,12 +1,15 @@
 import 'dart:async';
 
 import 'package:bloc/bloc.dart';
-
-import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/pipeline_repository_impl.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_state.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
-
-export 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_state.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_action.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_caps.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_opened.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/uncertain_action.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/pipeline/pipeline_repository.dart';
 
 /// Pipeline on the phone: reads what the PC reports and sends the owner's
 /// decisions. The PC enforces every gate; nothing here is queued or retried.
@@ -19,7 +22,7 @@ class PipelineCubit extends Cubit<PipelineState> {
     _onTerminal(_terminal.state);
   }
 
-  final PipelineApi _api;
+  final PipelineRepository _api;
   final TerminalCubit _terminal;
   final int Function() _clock;
   late final StreamSubscription<TerminalState> _terminalWatch;
@@ -29,7 +32,7 @@ class PipelineCubit extends Cubit<PipelineState> {
   /// Bumped when the workspace or blueprint changes: older replies are dropped.
   int _listGeneration = 0, _openGeneration = 0;
 
-  PipelineApi get api => _api;
+  PipelineRepository get api => _api;
 
   void _onTerminal(TerminalState t) {
     final online = _api.demo || t.connected;

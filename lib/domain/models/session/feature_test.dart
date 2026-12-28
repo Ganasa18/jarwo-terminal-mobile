@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_models.dart';
 
 /// How one scenario of an automatic web test stands.
 enum StepKind {

@@ -3,19 +3,26 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:bloc/bloc.dart';
-import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_models.dart';
-import 'package:jarwo_terminal_mobile/domain/models/terminal/pairing_code.dart';
-import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/agent_permission.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/design.dart';
-export 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_models.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/agent_profile.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/pairing_code.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/saved_pc.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_chunk.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_session.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/workspace.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/credential/serial_credential_repository.dart';
 
 /// Owns one PC connection. Outgoing commands are never buffered or replayed.
 class TerminalCubit extends Cubit<TerminalState> {
-  TerminalCubit(CredentialStore credentials, {Duration? retryDelay})
-    : _credentials = SerialCredentialStore(credentials),
+  TerminalCubit(CredentialRepository credentials, {Duration? retryDelay})
+    : _credentials = SerialCredentialRepository(credentials),
       _retryDelay = retryDelay,
       super(const TerminalState());
-  final CredentialStore _credentials;
+  final CredentialRepository _credentials;
   final Duration? _retryDelay;
   final _output = StreamController<TerminalChunk>.broadcast();
   Stream<TerminalChunk> get output => _output.stream;

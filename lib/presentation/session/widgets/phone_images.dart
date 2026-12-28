@@ -1,5 +1,4 @@
 import 'package:flutter/services.dart';
-
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/composer.dart';
 

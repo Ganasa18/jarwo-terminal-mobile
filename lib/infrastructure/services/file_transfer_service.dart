@@ -5,11 +5,10 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
-import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_models.dart';
-import 'package:jarwo_terminal_mobile/domain/models/session/shared_file.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/shared_file.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// A document in the message box: a copy on this phone still to be sent, or
 /// one that already is on the PC ([remote]).

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/chat_images.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/chat_view.dart';
 
 void main() {

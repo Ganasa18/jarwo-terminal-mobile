@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-
-import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/theme/app_theme.dart';
 import 'package:jarwo_terminal_mobile/core/services/terminal/cli_panel.dart';
+import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/ask_card.dart';
+import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
 /// What the CLI's own command shows (`/usage`): limits as bars, the rest
 /// under them. What the CLI wrote is never translated.
@@ -225,7 +224,7 @@ class _Meter extends StatelessWidget {
                 widthFactor: percent.clamp(0, 100) / 100,
                 heightFactor: 1,
                 child: ColoredBox(
-                  color: nearly ? JarwoColors.ask : scheme.onSurface,
+                  color: nearly ? AppColors.ask : scheme.onSurface,
                 ),
               ),
             ),

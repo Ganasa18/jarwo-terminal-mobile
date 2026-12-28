@@ -1,4 +1,4 @@
-import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_models.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 
 /// A document of a session on the PC: one the owner sent, or one its agent
 /// made (Buddy's `files_v1`).

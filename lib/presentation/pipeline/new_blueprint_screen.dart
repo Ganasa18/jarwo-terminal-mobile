@@ -2,23 +2,23 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
-import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/pipeline_repository_impl.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_action.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_caps.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
+import 'package:jarwo_terminal_mobile/routing/route.dart';
 
 /// "Blueprint baru": the PC starts a writer session that interviews the
 /// owner; its questions then arrive on the phone.
-class NewBlueprintPage extends StatefulWidget {
-  const NewBlueprintPage({super.key});
+class NewBlueprintScreen extends StatefulWidget {
+  const NewBlueprintScreen({super.key});
 
   @override
-  State<NewBlueprintPage> createState() => _NewBlueprintPageState();
+  State<NewBlueprintScreen> createState() => _NewBlueprintScreenState();
 }
 
-class _NewBlueprintPageState extends State<NewBlueprintPage> {
+class _NewBlueprintScreenState extends State<NewBlueprintScreen> {
   final _name = TextEditingController();
   final _description = TextEditingController();
   String _platform = 'web-responsive';

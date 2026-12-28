@@ -2,25 +2,25 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
+import 'package:jarwo_terminal_mobile/core/components/label/section_label.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
-import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/pipeline_repository_impl.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_action.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_caps.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/core/components/widgets.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
 
 /// "Pengaturan agen": reviewers per gate, the generator, the worker, and
 /// how many tasks run at once. Saved together (pipeline.rs `settings_save`).
-class AgentSettingsPage extends StatefulWidget {
-  const AgentSettingsPage({super.key, required this.name});
+class AgentSettingsScreen extends StatefulWidget {
+  const AgentSettingsScreen({super.key, required this.name});
   final String name;
 
   @override
-  State<AgentSettingsPage> createState() => _AgentSettingsPageState();
+  State<AgentSettingsScreen> createState() => _AgentSettingsScreenState();
 }
 
-class _AgentSettingsPageState extends State<AgentSettingsPage> {
+class _AgentSettingsScreenState extends State<AgentSettingsScreen> {
   AgentSettings? _saved;
   AgentSettings? _draft;
 

@@ -4,17 +4,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jarwo_terminal_mobile/app.dart';
+import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/agent_profile.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/saved_pc.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_chunk.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_session.dart';
 import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
-import 'package:jarwo_terminal_mobile/presentation/session/widgets/chat_view.dart';
-import 'package:jarwo_terminal_mobile/presentation/session/widgets/design_card.dart';
 import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/pipeline_repository_impl.dart';
 import 'package:jarwo_terminal_mobile/presentation/main/main_screen.dart';
-import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/session_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/chat_view.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/design_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _NoCredentials implements CredentialStore {
+class _NoCredentials implements CredentialRepository {
   @override
   Future<SavedPc?> read() async => null;
 
@@ -153,7 +159,7 @@ Future<void> _open(WidgetTester tester, _Pc pc) async {
   await tester.pumpWidget(
     BlocProvider<TerminalCubit>.value(
       value: pc,
-      child: MaterialApp(home: SessionPage(id: pc.id)),
+      child: MaterialApp(home: SessionScreen(id: pc.id)),
     ),
   );
   await tester.pump(const Duration(milliseconds: 150));
@@ -162,7 +168,7 @@ Future<void> _open(WidgetTester tester, _Pc pc) async {
 
 /// The whole shell around [pc], as the app shows it.
 Future<void> _shell(WidgetTester tester, _Pc pc) async {
-  final pipeline = PipelineCubit(RemotePipelineApi(pc), pc);
+  final pipeline = PipelineCubit(PipelineRepositoryImpl(pc), pc);
   addTearDown(pc.close);
   addTearDown(pipeline.close);
   await tester.pumpWidget(
@@ -171,7 +177,7 @@ Future<void> _shell(WidgetTester tester, _Pc pc) async {
         BlocProvider<TerminalCubit>.value(value: pc),
         BlocProvider.value(value: pipeline),
       ],
-      child: MaterialApp(home: ShellPage(onToggleTheme: () {})),
+      child: MaterialApp(home: MainScreen(onToggleTheme: () {})),
     ),
   );
   await tester.pump();
@@ -374,7 +380,7 @@ void main() {
       await tester.tap(_inDrawer(title));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 550));
-      expect(find.byType(SessionPage), findsOneWidget);
+      expect(find.byType(SessionScreen), findsOneWidget);
       expect(find.text('Codex baru'), findsOneWidget);
       expect(find.text('Tersambung'), findsOneWidget);
       expect(
@@ -453,7 +459,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 550));
     expect(
-      tester.widget<SessionPage>(find.byType(SessionPage)).id,
+      tester.widget<SessionScreen>(find.byType(SessionScreen)).id,
       'session-100002',
     );
     expect(find.byType(NavigationBar), findsNothing);
@@ -478,7 +484,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Draf tersimpan');
     await tester.dragFrom(const Offset(3, 340), const Offset(650, 0));
     await tester.pumpAndSettle();
-    expect(find.byType(SessionPage), findsNothing);
+    expect(find.byType(SessionScreen), findsNothing);
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
       activityTab,

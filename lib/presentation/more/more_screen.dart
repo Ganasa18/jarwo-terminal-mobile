@@ -2,23 +2,23 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
-import 'package:jarwo_terminal_mobile/presentation/session/widgets/handoff_sheet.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
-import 'package:jarwo_terminal_mobile/presentation/more/widgets/pc_details_sheet.dart';
-import 'package:jarwo_terminal_mobile/presentation/main/widgets/main_header.dart';
 import 'package:jarwo_terminal_mobile/presentation/main/main_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/main/widgets/main_header.dart';
+import 'package:jarwo_terminal_mobile/presentation/more/widgets/pc_details_sheet.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/handoff_sheet.dart';
+import 'package:jarwo_terminal_mobile/routing/route.dart';
 
 /// Tools that stay out of daily chat: Pipeline, usage, handoff, the paired
 /// PC and preferences.
-class MorePage extends StatelessWidget {
-  const MorePage({super.key});
+class MoreScreen extends StatelessWidget {
+  const MoreScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final scope = ShellPage.of(context);
+    final scope = MainScreen.of(context);
     final state = context.watch<TerminalCubit>().state;
     final client = context.read<TerminalCubit>();
     final active = state.session(scope.active);

@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-
+import 'package:jarwo_terminal_mobile/core/components/empty/empty_message.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/session_review.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/session_review.dart';
-import 'package:jarwo_terminal_mobile/core/components/widgets.dart';
 
 /// The Ringkasan or File view of a session, from what the page loaded.
 class SessionDocument extends StatelessWidget {

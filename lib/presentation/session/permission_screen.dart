@@ -2,18 +2,20 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
-import 'package:jarwo_terminal_mobile/presentation/main/widgets/main_header.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
+import 'package:jarwo_terminal_mobile/core/components/banner/connection_banner.dart';
+import 'package:jarwo_terminal_mobile/core/utils/error_text.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/agent_permission.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/core/components/widgets.dart';
-import 'package:jarwo_terminal_mobile/theme/app_theme.dart';
+import 'package:jarwo_terminal_mobile/presentation/main/widgets/main_header.dart';
+import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
 /// One hook request in full: who asks, what runs where, what it could
 /// change and how long it stays open. Answers go once through the PC's
 /// one-shot hook; nothing is queued or resent.
-class PermissionPage extends StatefulWidget {
-  const PermissionPage({
+class PermissionScreen extends StatefulWidget {
+  const PermissionScreen({
     super.key,
     required this.sessionId,
     required this.permissionId,
@@ -21,10 +23,10 @@ class PermissionPage extends StatefulWidget {
   final String sessionId, permissionId;
 
   @override
-  State<PermissionPage> createState() => _PermissionPageState();
+  State<PermissionScreen> createState() => _PermissionScreenState();
 }
 
-class _PermissionPageState extends State<PermissionPage> {
+class _PermissionScreenState extends State<PermissionScreen> {
   Timer? _clock;
   bool _acknowledged = false;
 
@@ -136,7 +138,7 @@ class _PermissionPageState extends State<PermissionPage> {
                           children: [
                             const Icon(
                               Icons.gpp_maybe_outlined,
-                              color: JarwoColors.ask,
+                              color: AppColors.ask,
                               size: 28,
                             ),
                             const SizedBox(width: 12),
@@ -393,13 +395,13 @@ class _Answer extends StatelessWidget {
               const Icon(
                 Icons.timer_outlined,
                 size: 18,
-                color: JarwoColors.ask,
+                color: AppColors.ask,
               ),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
                   status,
-                  style: const TextStyle(color: JarwoColors.ask),
+                  style: const TextStyle(color: AppColors.ask),
                 ),
               ),
             ],
@@ -451,7 +453,7 @@ class _Settled extends StatelessWidget {
           Icon(
             answered.isEmpty ? Icons.history : Icons.check_circle_outline,
             size: 40,
-            color: answered.isEmpty ? null : JarwoColors.done,
+            color: answered.isEmpty ? null : AppColors.done,
           ),
           const SizedBox(height: 12),
           Text(

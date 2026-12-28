@@ -2,16 +2,19 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/flow_diagram.dart';
-import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_models.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
-import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/pipeline_repository_impl.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_action.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_opened.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/ui_manifest.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/pipeline/pipeline_repository.dart';
 
 /// Sample Pipeline for trying the screens before the PC supports them
 /// (`--dart-define=JARWO_PIPELINE_DEMO=true`). The app labels it as demo
 /// data; it follows the PC's rules closely enough to walk every step.
-class DemoPipelineApi implements PipelineApi {
-  DemoPipelineApi({int Function()? clock})
+class DemoPipelineRepository implements PipelineRepository {
+  DemoPipelineRepository({int Function()? clock})
     : _clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch) {
     _seed();
   }

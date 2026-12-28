@@ -3,47 +3,54 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:xterm/xterm.dart' hide TerminalState;
-
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
-import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
+import 'package:jarwo_terminal_mobile/core/components/banner/connection_banner.dart';
+import 'package:jarwo_terminal_mobile/core/components/dialog/forget_session_dialog.dart';
+import 'package:jarwo_terminal_mobile/core/services/terminal/cli_panel.dart';
 import 'package:jarwo_terminal_mobile/core/services/terminal/conpty.dart';
 import 'package:jarwo_terminal_mobile/core/services/terminal/prompt_submit.dart';
+import 'package:jarwo_terminal_mobile/core/services/terminal/screen_reader.dart';
+import 'package:jarwo_terminal_mobile/core/utils/error_text.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/agent_permission.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/session_review.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/shared_file.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_chunk.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_session.dart';
 import 'package:jarwo_terminal_mobile/infrastructure/repositories/draft/draft_repository_impl.dart';
+import 'package:jarwo_terminal_mobile/infrastructure/services/file_transfer_service.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/theme/app_theme.dart';
 import 'package:jarwo_terminal_mobile/presentation/main/main_screen.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/chat_images.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/chat_view.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/composer.dart';
-import 'package:jarwo_terminal_mobile/presentation/session/widgets/design_card.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/design_feed.dart';
-import 'package:jarwo_terminal_mobile/presentation/session/widgets/qa_feed.dart';
-import 'package:jarwo_terminal_mobile/presentation/session/widgets/test_feed.dart';
-import 'package:jarwo_terminal_mobile/presentation/session/changes_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/design_parts.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/file_card.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/handoff_sheet.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/hook_permission_card.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/menu_card.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/panel_card.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/phone_images.dart';
-import 'package:jarwo_terminal_mobile/core/services/terminal/cli_panel.dart';
-import 'package:jarwo_terminal_mobile/core/services/terminal/screen_reader.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/qa_feed.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/session_chrome.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/session_document.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/session_files.dart';
-import 'package:jarwo_terminal_mobile/presentation/session/widgets/file_card.dart';
-import 'package:jarwo_terminal_mobile/infrastructure/services/file_transfer_service.dart';
-import 'package:jarwo_terminal_mobile/domain/models/session/shared_file.dart';
-import 'package:jarwo_terminal_mobile/core/components/widgets.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/test_feed.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/turn_reviews.dart';
+import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/theme/ansi_theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:xterm/xterm.dart' hide TerminalState;
 
-class SessionPage extends StatefulWidget {
-  const SessionPage({
+class SessionScreen extends StatefulWidget {
+  const SessionScreen({
     super.key,
     required this.id,
     this.initialPrompt = '',
@@ -58,7 +65,7 @@ class SessionPage extends StatefulWidget {
   final VoidCallback? onMenu;
 
   @override
-  State<SessionPage> createState() => _SessionPageState();
+  State<SessionScreen> createState() => _SessionScreenState();
 }
 
 final double _cellWidth =
@@ -146,7 +153,7 @@ class _QueuedMessage {
         ].join(', ');
 }
 
-class _SessionPageState extends State<SessionPage> {
+class _SessionScreenState extends State<SessionScreen> {
   final _terminal = Terminal(maxLines: 4000, reflowEnabled: false);
   final _message = TextEditingController();
   final _focus = FocusNode();
@@ -1439,7 +1446,7 @@ class _SessionPageState extends State<SessionPage> {
         unawaited(
           confirmForgetSession(context, _client, session).then((done) {
             if (!done || !mounted) return;
-            final shell = ShellPage.maybeOf(context);
+            final shell = MainScreen.maybeOf(context);
             if (shell != null) {
               shell.closeSession(widget.id);
             } else {
