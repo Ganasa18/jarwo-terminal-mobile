@@ -45,12 +45,26 @@ Semua gambar memakai data contoh.
 | ![Daftar sesi](docs/screenshots/hp-sesi.png) | ![Chat dengan agen](docs/screenshots/hp-chat.png) | ![Daftar tugas Pipeline](docs/screenshots/hp-tugas.png) | ![Permintaan yang menunggu keputusan](docs/screenshots/hp-aktivitas.png) |
 | Sesi yang butuh jawaban tampil paling atas. | Baca langkah agen, balas, atau antrekan pesan. | Pantau tugas Pipeline dari backlog sampai QA. | Izin, pertanyaan, dan review yang menunggumu. |
 
+#### Terima atau kembalikan perubahan agen
+
+| Chat | Menunggu keputusan | Sebagian diputuskan |
+| --- | --- | --- |
+| ![Satu baris perubahan per giliran](docs/screenshots/agent-edits/chat-id.png) | ![Perubahan agen dengan kode berwarna](docs/screenshots/agent-edits/review-id.png) | ![Satu file sudah diterima](docs/screenshots/agent-edits/partly-decided-id.png) |
+| Satu baris per giliran. **Tinjau** membuka semua filenya. | Perubahan sudah diterapkan. Terima, atau kembalikan per bagian, per file, atau semua. | Setiap keputusan bisa dibatalkan. |
+
 ### Di PC
 
 | Terminal | Chat |
 | --- | --- |
 | ![Dua agen berdampingan di terminal](docs/screenshots/pc-terminal.png) | ![Permintaan izin di chat](docs/screenshots/pc-chat.png) |
 | Beberapa agen berjalan berdampingan. | Sesi yang sama sebagai percakapan, lengkap dengan izinnya. |
+
+#### Terima atau kembalikan perubahan agen
+
+| Tinjau di samping chat | 40 file di chat |
+| --- | --- |
+| ![Daftar perubahan agen di samping chat](docs/screenshots/agent-edits/pc-review-id.png) | ![Tiga file tampil, sisanya bisa dibuka](docs/screenshots/agent-edits/pc-chat-id.png) |
+| Daftar yang sama dengan di HP. Keputusan di satu tempat terlihat di tempat lain. | Chat menampilkan 3 file. Sisanya terbuka dengan satu klik. |
 
 ## Menghubungkan ke PC
 

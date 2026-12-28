@@ -63,3 +63,7 @@ Text that a cubit needs gets the language passed in.
 ## Changes of an agent
 
 `AgentEditsCubit` holds the edits a session's agent made and the decisions on them (accept, revert, undo; per part, per file or all). The chat's line under a turn (`TurnChangesLine`) and the Changes page (`AgentEditsView`) show the same list. The PC keeps the truth and answers one review request at a time, so the cubit sends its requests in a row. A PC without the capability `agent_edits_v1` gets the plain Git list (`ChangesCubit`). The messages are described in the PC repository, `docs/mobile/agent-edits.md`.
+
+| Chat | Waiting | One file decided |
+| --- | --- | --- |
+| ![One line per turn](screenshots/agent-edits/chat-en.png) | ![Edits that wait for a decision](screenshots/agent-edits/review-en.png) | ![One file accepted](screenshots/agent-edits/partly-decided-id.png) |
