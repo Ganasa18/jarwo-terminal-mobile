@@ -187,6 +187,24 @@ void main() {
       );
     });
 
+    test('the last card of a chain can be approved for all of it', () {
+      final last = _card('ISS-002', 'review', deps: ['ISS-001']);
+      PipelineSnapshot board(Map<String, dynamic> card) =>
+          PipelineSnapshot.fromJson(
+            _opened(cards: [_card('ISS-001', 'review'), card]),
+          );
+      final alone = board(last);
+      expect(
+        alone.moveBlock(alone.card('ISS-002')!, 'selesai'),
+        contains('ISS-001'),
+      );
+      final chain = board({
+        ...last,
+        'chain': ['ISS-001'],
+      });
+      expect(chain.moveBlock(chain.card('ISS-002')!, 'selesai'), isNull);
+    });
+
     test('settings need 2–5 reviewers per vote', () {
       expect(
         const AgentSettings(
