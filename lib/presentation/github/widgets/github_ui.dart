@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:jarwo_terminal_mobile/core/components/code/code_view.dart';
 import 'package:jarwo_terminal_mobile/core/components/list/plain_list.dart';
+import 'package:jarwo_terminal_mobile/core/components/table/markdown_table.dart';
 import 'package:jarwo_terminal_mobile/domain/models/github/github.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
@@ -119,39 +120,41 @@ class GithubText extends StatelessWidget {
     final scheme = theme.colorScheme;
     TextStyle head(double size) =>
         bodyText.copyWith(fontSize: size, fontWeight: FontWeight.w700);
+    final style = MarkdownStyleSheet.fromTheme(theme).copyWith(
+      p: bodyText,
+      listBullet: bodyText,
+      h1: head(18),
+      h2: head(17),
+      h3: head(16),
+      code: TextStyle(
+        fontFamily: 'monospace',
+        fontSize: 13,
+        backgroundColor: scheme.surfaceContainerHighest,
+      ),
+      blockquote: bodyText.copyWith(color: scheme.onSurfaceVariant),
+      blockquoteDecoration: quoteDecoration(scheme),
+      blockquotePadding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      // [MarkdownCodeBuilder] draws the box itself.
+      codeblockPadding: EdgeInsets.zero,
+      codeblockDecoration: const BoxDecoration(),
+      tableBody: bodyText.copyWith(fontSize: 14, height: 1.4),
+    );
+    Widget picture(Uri uri, String? title, String? alt) => Text(
+      alt == null || alt.isEmpty
+          ? context.uiText('[gambar]', '[picture]')
+          : context.uiText('[gambar: $alt]', '[picture: $alt]'),
+      style: rowDetail(context),
+    );
     return MarkdownBody(
       data: text,
       softLineBreak: true,
-      builders: {'pre': MarkdownCodeBuilder()},
-      imageBuilder: (uri, title, alt) => Text(
-        alt == null || alt.isEmpty
-            ? context.uiText('[gambar]', '[picture]')
-            : context.uiText('[gambar: $alt]', '[picture: $alt]'),
-        style: rowDetail(context),
-      ),
-      styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
-        p: bodyText,
-        listBullet: bodyText,
-        h1: head(18),
-        h2: head(17),
-        h3: head(16),
-        code: TextStyle(
-          fontFamily: 'monospace',
-          fontSize: 13,
-          backgroundColor: scheme.surfaceContainerHighest,
-        ),
-        blockquote: bodyText.copyWith(color: scheme.onSurfaceVariant),
-        blockquoteDecoration: quoteDecoration(scheme),
-        blockquotePadding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-        // [MarkdownCodeBuilder] draws the box itself.
-        codeblockPadding: EdgeInsets.zero,
-        codeblockDecoration: const BoxDecoration(),
-        tableBody: bodyText.copyWith(fontSize: 13.5),
-        tableHead: bodyText.copyWith(
-          fontSize: 13.5,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
+      blockSyntaxes: MarkdownTables.syntaxes,
+      builders: {
+        'pre': MarkdownCodeBuilder(),
+        ...MarkdownTables.builder(style, image: picture),
+      },
+      imageBuilder: picture,
+      styleSheet: style,
     );
   }
 }

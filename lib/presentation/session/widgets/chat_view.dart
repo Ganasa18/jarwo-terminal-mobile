@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:jarwo_terminal_mobile/core/components/code/code_view.dart';
+import 'package:jarwo_terminal_mobile/core/components/table/markdown_table.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/shared_file.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
@@ -356,34 +357,38 @@ class _AgentText extends StatelessWidget {
           : const Color(0xff316d9d),
       backgroundColor: scheme.surfaceContainerHighest,
     );
+    final style = MarkdownStyleSheet.fromTheme(theme).copyWith(
+      p: body,
+      listBullet: body,
+      a: body.copyWith(
+        color: scheme.primary,
+        decoration: TextDecoration.underline,
+      ),
+      h1: body.copyWith(fontSize: 20, fontWeight: FontWeight.w700),
+      h2: body.copyWith(fontSize: 18, fontWeight: FontWeight.w700),
+      h3: body.copyWith(fontSize: 16.5, fontWeight: FontWeight.w700),
+      strong: const TextStyle(fontWeight: FontWeight.w700),
+      code: code,
+      blockquote: body.copyWith(color: scheme.onSurfaceVariant),
+      blockquoteDecoration: quoteDecoration(scheme),
+      blockquotePadding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      // [MarkdownCodeBuilder] draws the box itself.
+      codeblockPadding: EdgeInsets.zero,
+      codeblockDecoration: const BoxDecoration(),
+      tableBody: body.copyWith(fontSize: 14, height: 1.4),
+      blockSpacing: 10,
+    );
     return MarkdownBody(
       data: text,
       softLineBreak: true,
-      styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
-        p: body,
-        listBullet: body,
-        a: body.copyWith(
-          color: scheme.primary,
-          decoration: TextDecoration.underline,
-        ),
-        h1: body.copyWith(fontSize: 20, fontWeight: FontWeight.w700),
-        h2: body.copyWith(fontSize: 18, fontWeight: FontWeight.w700),
-        h3: body.copyWith(fontSize: 16.5, fontWeight: FontWeight.w700),
-        strong: const TextStyle(fontWeight: FontWeight.w700),
-        code: code,
-        blockquote: body.copyWith(color: scheme.onSurfaceVariant),
-        blockquoteDecoration: quoteDecoration(scheme),
-        blockquotePadding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-        // [MarkdownCodeBuilder] draws the box itself.
-        codeblockPadding: EdgeInsets.zero,
-        codeblockDecoration: const BoxDecoration(),
-        tableBody: body.copyWith(fontSize: 13.5),
-        tableHead: body.copyWith(fontSize: 13.5, fontWeight: FontWeight.w700),
-        blockSpacing: 10,
-      ),
+      styleSheet: style,
       // Shown once, below the reply, from [mentionedImages].
       imageBuilder: (uri, title, alt) => const SizedBox.shrink(),
-      builders: {'pre': MarkdownCodeBuilder()},
+      blockSyntaxes: MarkdownTables.syntaxes,
+      builders: {
+        'pre': MarkdownCodeBuilder(),
+        ...MarkdownTables.builder(style),
+      },
     );
   }
 }

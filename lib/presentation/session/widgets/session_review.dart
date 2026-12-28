@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:jarwo_terminal_mobile/core/components/code/code_view.dart';
+import 'package:jarwo_terminal_mobile/core/components/table/markdown_table.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/session_review.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 
@@ -99,7 +100,13 @@ class SessionSummary extends StatelessWidget {
         if (markdown.isNotEmpty)
           MarkdownBody(
             data: markdown,
-            builders: {'pre': MarkdownCodeBuilder()},
+            blockSyntaxes: MarkdownTables.syntaxes,
+            builders: {
+              'pre': MarkdownCodeBuilder(),
+              ...MarkdownTables.builder(
+                MarkdownStyleSheet.fromTheme(Theme.of(context)),
+              ),
+            },
             imageBuilder: (uri, title, alt) =>
                 Text(alt ?? context.uiText('[gambar]', '[image]')),
           ),
