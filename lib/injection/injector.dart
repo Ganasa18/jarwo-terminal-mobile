@@ -7,11 +7,13 @@ import 'package:jarwo_terminal_mobile/bloc/theme/theme_cubit.dart';
 import 'package:jarwo_terminal_mobile/core/services/alert/notification_service.dart';
 import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
 import 'package:jarwo_terminal_mobile/domain/repositories/draft/draft_repository.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/photos/photos_repository.dart';
 import 'package:jarwo_terminal_mobile/domain/repositories/pipeline/pipeline_repository.dart';
 import 'package:jarwo_terminal_mobile/domain/repositories/review/review_progress_repository.dart';
 import 'package:jarwo_terminal_mobile/domain/repositories/settings/settings_repository.dart';
 import 'package:jarwo_terminal_mobile/infrastructure/repositories/credential/credential_repository_impl.dart';
 import 'package:jarwo_terminal_mobile/infrastructure/repositories/draft/draft_repository_impl.dart';
+import 'package:jarwo_terminal_mobile/infrastructure/repositories/photos/photos_repository_impl.dart';
 import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/demo_pipeline_repository.dart';
 import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/pipeline_repository_impl.dart';
 import 'package:jarwo_terminal_mobile/infrastructure/repositories/review/review_progress_repository_impl.dart';
@@ -35,6 +37,9 @@ void setupInjector() {
       () => const SettingsRepositoryImpl(),
     )
     ..registerLazySingleton<DraftRepository>(() => const DraftRepositoryImpl())
+    ..registerLazySingleton<PhotosRepository>(
+      () => const PhotosRepositoryImpl(),
+    )
     ..registerLazySingleton<ReviewProgressRepository>(
       () => const ReviewProgressRepositoryImpl(),
     )

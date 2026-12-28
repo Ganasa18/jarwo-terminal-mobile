@@ -166,7 +166,7 @@ Future<void> _open(WidgetTester tester, _Pc pc) async {
     ),
   );
   await tester.pump(const Duration(milliseconds: 150));
-  expect(find.text('Antre pesan ke codex…'), findsOneWidget);
+  expect(find.text('Antre pesan'), findsOneWidget);
 }
 
 /// The whole shell around [pc], as the app shows it.
@@ -273,7 +273,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 550));
     expect(find.text('Codex baru'), findsNothing);
     expect(find.text('Claude Code baru'), findsOneWidget);
-    expect(find.text('Antre pesan ke Claude Code…'), findsOneWidget);
+    expect(find.text('Antre pesan'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -350,7 +350,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 150));
       pc.status('idle');
       await tester.pump();
-      expect(find.text('Kirim pesan ke codex…'), findsOneWidget);
+      expect(find.text('Pesan ke codex'), findsOneWidget);
       await _openDrawer(tester);
       expect(find.text('Terakhir'), findsOneWidget);
       expect(find.text('codex · Selesai menjawab'), findsOneWidget);
@@ -594,13 +594,13 @@ void main() {
     pc.chunk('\r\n• Selesai memeriksa.');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 900));
-    expect(find.text('Antre pesan ke codex…'), findsOneWidget);
+    expect(find.text('Antre pesan'), findsOneWidget);
 
     final pollsBeforeIdle = pc.polls;
     pc.status('idle');
     await tester.pump();
     await tester.pump();
-    expect(find.text('Kirim pesan ke codex…'), findsOneWidget);
+    expect(find.text('Pesan ke codex'), findsOneWidget);
     expect(pc.polls, pollsBeforeIdle + 1);
     expect(find.text('Antre'), findsOneWidget);
 
@@ -641,7 +641,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 900));
     await tester.pump();
     expect(find.text('Antre'), findsOneWidget);
-    expect(find.text('Antre pesan ke codex…'), findsOneWidget);
+    expect(find.text('Antre pesan'), findsOneWidget);
 
     pc.items = [...pc.items, _user(message)];
     pc.version++;

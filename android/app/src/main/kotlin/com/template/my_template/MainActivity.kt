@@ -42,6 +42,7 @@ class MainActivity : FlutterActivity() {
     private val notificationPermissionRequest = 4204
     private var background: MethodChannel? = null
     private val files = PhoneFiles(this)
+    private val photos = PhonePhotos(this)
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -49,6 +50,8 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result -> handleImageCall(call, result) }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "id.jarwo.terminal/files")
             .setMethodCallHandler { call, result -> files.handle(call, result) }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "id.jarwo.terminal/photos")
+            .setMethodCallHandler { call, result -> photos.handle(call, result) }
         Alerts.channels(this)
         background = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, backgroundChannel)
             .apply { setMethodCallHandler { call, result -> handleBackgroundCall(call, result) } }
@@ -134,6 +137,12 @@ class MainActivity : FlutterActivity() {
             pasteImage(result)
             return
         }
+        // Chosen in the app's own strip of photos.
+        if (call.method == "readPhotos") {
+            val ids = call.argument<List<Number>>("ids") ?: emptyList()
+            photos.inBackground(result) { ids.map { readImage(photos.uriOf(it)) } }
+            return
+        }
         if (call.method != "pickImages" && call.method != "takePhoto") {
             result.notImplemented()
             return
@@ -204,7 +213,7 @@ class MainActivity : FlutterActivity() {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode != cameraPermissionRequest) return
+        if (photos.onPermission(requestCode) || requestCode != cameraPermissionRequest) return
         if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
             takePhoto()
         } else {
@@ -328,14 +337,7 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun rotation(bytes: ByteArray): Float = try {
-        when (ExifInterface(bytes.inputStream()).getAttributeInt(
-            ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL,
-        )) {
-            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-            else -> 0f
-        }
+        rotationOf(ExifInterface(bytes.inputStream()))
     } catch (error: Exception) {
         0f
     }

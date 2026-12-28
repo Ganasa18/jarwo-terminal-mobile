@@ -13,10 +13,11 @@ const terminalKeys = [
   ('Enter', '\r'),
 ];
 
-/// The message box, laid out like Claude Code's: attachments and text on
-/// top; below them +, the model picker, and one round button that sends, or
-/// interrupts the agent while it works.
-class Composer extends StatelessWidget {
+/// The message box, part of the screen's bottom edge: one line while nothing
+/// is written; with the keyboard or a message it also has the attachments,
+/// the model picker, and one round button that sends, or interrupts the
+/// agent while it works.
+class Composer extends StatefulWidget {
   const Composer({
     super.key,
     required this.controller,
@@ -27,10 +28,10 @@ class Composer extends StatelessWidget {
     required this.enabled,
     required this.sending,
     required this.busy,
-    required this.chips,
+    required this.usage,
     required this.model,
     required this.onModel,
-    required this.showKeys,
+    required this.canKeys,
     required this.onAdd,
     required this.onRemoveImage,
     this.onRemoveFile,
@@ -48,8 +49,13 @@ class Composer extends StatelessWidget {
   final List<PendingImage> images;
   final List<PendingFile> files;
   final String hint;
-  final bool enabled, sending, busy, showKeys;
-  final List<String> chips;
+
+  /// How full the agent's context is, in the CLI's words.
+  final String usage;
+  final bool enabled, sending, busy;
+
+  /// The terminal's keys may be opened: no card brings its own.
+  final bool canKeys;
   final String model;
   final VoidCallback? onModel;
   final VoidCallback onAdd, onSend, onInterrupt, onChanged;
@@ -58,169 +64,293 @@ class Composer extends StatelessWidget {
   final void Function(String data) onKey;
 
   @override
+  State<Composer> createState() => _ComposerState();
+}
+
+class _ComposerState extends State<Composer> {
+  bool _keys = false;
+
+  bool get _hasMessage =>
+      widget.controller.text.trim().isNotEmpty ||
+      widget.images.isNotEmpty ||
+      widget.files.isNotEmpty;
+
+  @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final hasMessage =
-        controller.text.trim().isNotEmpty ||
-        images.isNotEmpty ||
-        files.isNotEmpty;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (chips.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
-            child: Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [for (final chip in chips) _Chip(chip)],
-            ),
-          ),
-        Container(
-          margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: scheme.surface,
-            border: Border.all(
-              color: top == null
-                  ? scheme.outlineVariant
-                  : scheme.outline.withValues(alpha: .55),
-            ),
-            borderRadius: BorderRadius.circular(26),
-          ),
+    final focused = widget.focus.hasFocus;
+    final open = focused || _hasMessage;
+    final keys = focused && widget.canKeys;
+    return CustomPaint(
+      foregroundPainter: _TopEdge(
+        widget.top == null
+            ? scheme.outlineVariant
+            : scheme.outline.withValues(alpha: .55),
+      ),
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: _TopEdge.corner),
+        child: ColoredBox(
+          color: Theme.of(context).scaffoldBackgroundColor,
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (top case final top?) ...[
+              if (widget.top case final top?) ...[
                 top,
-                Divider(height: 1, color: scheme.outlineVariant),
-              ],
-              const SizedBox(height: 6),
-              if (images.isNotEmpty)
-                SizedBox(
-                  height: 76,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.fromLTRB(8, 10, 8, 4),
-                    children: [
-                      for (var i = 0; i < images.length; i++)
-                        _Thumb(
-                          images[i],
-                          onRemove: sending ? null : () => onRemoveImage(i),
-                        ),
-                      if (images.length < maxImages)
-                        _AddTile(onTap: enabled && !sending ? onAdd : null),
-                    ],
-                  ),
-                ),
-              if (files.isNotEmpty)
-                SizedBox(
-                  width: double.infinity,
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.fromLTRB(10, 4, 2, 0),
-                    child: Row(
-                      children: [
-                        for (final file in files)
-                          FileChip(
-                            file,
-                            key: ObjectKey(file),
-                            onRemove: sending
-                                ? null
-                                : () => onRemoveFile?.call(file),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
+                const Divider(height: 1),
+              ] else if (focused)
+                _Grip(onDown: widget.focus.unfocus),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 6),
-                child: TextField(
-                  controller: controller,
-                  focusNode: focus,
-                  enabled: enabled && !sending,
-                  minLines: 1,
-                  maxLines: 6,
-                  textCapitalization: TextCapitalization.sentences,
-                  onChanged: (_) => onChanged(),
-                  style: const TextStyle(fontSize: 16),
-                  // Theme sets filled + enabledBorder globally; the box
-                  // already draws the outline, so strip them here.
-                  decoration:
-                      InputDecoration.collapsed(
-                        hintText: hint,
-                        filled: false,
-                      ).copyWith(
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        disabledBorder: InputBorder.none,
-                      ),
+                // Keeps the field, and with it the keyboard, when the parts
+                // around it come and go.
+                key: const ValueKey('field'),
+                padding: open
+                    ? const EdgeInsets.fromLTRB(18, 12, 18, 10)
+                    : const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                child: Row(
+                  children: [
+                    if (!open) ...[
+                      _addButton(context),
+                      const SizedBox(width: 14),
+                    ],
+                    Expanded(key: const ValueKey('text'), child: _field()),
+                    if (!open && widget.busy) ...[
+                      const SizedBox(width: 10),
+                      _stopButton(context),
+                    ],
+                  ],
                 ),
               ),
-              Row(
-                children: [
-                  const SizedBox(width: 6),
-                  IconButton.filledTonal(
-                    tooltip: context.uiText(
-                      'Tambahkan ke pesan',
-                      'Add to message',
-                    ),
-                    onPressed: enabled && !sending ? onAdd : null,
-                    icon: const Icon(Icons.add, size: 24),
-                  ),
-                  if (model.isNotEmpty || onModel != null) ...[
-                    const SizedBox(width: 6),
-                    // Takes all that is left: send stays at the right edge.
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: _ModelButton(
-                          model.isEmpty ? 'Model' : model,
-                          onTap: onModel,
-                        ),
-                      ),
-                    ),
-                  ] else
-                    const Spacer(),
-                  Padding(
-                    padding: const EdgeInsets.all(3),
-                    child: hasMessage || !busy
-                        ? IconButton.filled(
-                            tooltip: context.uiText('Kirim', 'Send'),
-                            onPressed: enabled && hasMessage && !sending
-                                ? onSend
-                                : null,
-                            icon: sending
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Icon(Icons.arrow_upward),
-                          )
-                        : IconButton.filledTonal(
-                            tooltip: context.uiText(
-                              'Interupsi agen (Esc)',
-                              'Interrupt agent (Esc)',
-                            ),
-                            onPressed: enabled ? onInterrupt : null,
-                            icon: const Icon(Icons.stop_rounded),
-                          ),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-              ),
-              const SizedBox(height: 6),
+              if (open) ...[
+                if (widget.images.isNotEmpty) _images(),
+                if (widget.files.isNotEmpty) _files(),
+                _tools(context, keys),
+              ],
+              if (keys && _keys)
+                TerminalKeyBar(enabled: widget.enabled, onKey: widget.onKey),
             ],
           ),
         ),
-        if (showKeys) TerminalKeyBar(enabled: enabled, onKey: onKey),
-      ],
+      ),
     );
   }
+
+  Widget _field() => TextField(
+    controller: widget.controller,
+    focusNode: widget.focus,
+    enabled: widget.enabled && !widget.sending,
+    minLines: 1,
+    maxLines: 6,
+    textCapitalization: TextCapitalization.sentences,
+    onChanged: (_) => widget.onChanged(),
+    style: const TextStyle(fontSize: 16),
+    // Theme sets filled + enabledBorder globally; strip them here.
+    decoration: InputDecoration.collapsed(hintText: widget.hint, filled: false)
+        .copyWith(
+          hintMaxLines: 1,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          disabledBorder: InputBorder.none,
+        ),
+  );
+
+  Widget _images() => SizedBox(
+    height: 90,
+    child: ListView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 8, 4, 10),
+      children: [
+        for (var i = 0; i < widget.images.length; i++)
+          _Thumb(
+            widget.images[i],
+            onRemove: widget.sending ? null : () => widget.onRemoveImage(i),
+          ),
+      ],
+    ),
+  );
+
+  Widget _files() => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    padding: const EdgeInsets.fromLTRB(16, 4, 8, 6),
+    child: Row(
+      children: [
+        for (final file in widget.files)
+          FileChip(
+            file,
+            key: ObjectKey(file),
+            onRemove: widget.sending
+                ? null
+                : () => widget.onRemoveFile?.call(file),
+          ),
+      ],
+    ),
+  );
+
+  Widget _tools(BuildContext context, bool keys) {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+      child: Row(
+        children: [
+          _addButton(context),
+          const SizedBox(width: 6),
+          // Takes all that is left: send stays at the right edge.
+          Expanded(
+            child: Row(
+              children: [
+                if (widget.model.isNotEmpty || widget.onModel != null)
+                  Flexible(
+                    child: _ModelButton(
+                      widget.model.isEmpty ? 'Model' : widget.model,
+                      onTap: widget.onModel,
+                    ),
+                  ),
+                if (widget.usage.isNotEmpty)
+                  Flexible(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Text(
+                        widget.usage,
+                        maxLines: 2,
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.2,
+                          color: muted,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (keys)
+            IconButton(
+              tooltip: _keys
+                  ? context.uiText(
+                      'Sembunyikan tombol terminal',
+                      'Hide terminal keys',
+                    )
+                  : context.uiText(
+                      'Tampilkan tombol terminal',
+                      'Show terminal keys',
+                    ),
+              onPressed: () => setState(() => _keys = !_keys),
+              icon: Icon(
+                _keys ? Icons.keyboard_hide_outlined : Icons.keyboard_outlined,
+                color: muted,
+              ),
+            ),
+          const SizedBox(width: 4),
+          if (_hasMessage || !widget.busy)
+            IconButton.filled(
+              tooltip: context.uiText('Kirim', 'Send'),
+              onPressed: widget.enabled && _hasMessage && !widget.sending
+                  ? widget.onSend
+                  : null,
+              icon: widget.sending
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.arrow_upward),
+            )
+          else
+            _stopButton(context),
+        ],
+      ),
+    );
+  }
+
+  Widget _addButton(BuildContext context) => _RoundButton(
+    Icons.add,
+    tooltip: context.uiText('Tambahkan ke pesan', 'Add to message'),
+    onPressed: widget.enabled && !widget.sending ? widget.onAdd : null,
+  );
+
+  Widget _stopButton(BuildContext context) => _RoundButton(
+    Icons.stop_rounded,
+    tooltip: context.uiText('Interupsi agen (Esc)', 'Interrupt agent (Esc)'),
+    onPressed: widget.enabled ? widget.onInterrupt : null,
+  );
+}
+
+class _RoundButton extends StatelessWidget {
+  const _RoundButton(
+    this.icon, {
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return IconButton.filledTonal(
+      tooltip: tooltip,
+      style: IconButton.styleFrom(
+        backgroundColor: scheme.surfaceContainerHighest,
+        foregroundColor: scheme.onSurface,
+      ),
+      onPressed: onPressed,
+      icon: Icon(icon),
+    );
+  }
+}
+
+/// Pulled down, it puts the keyboard away.
+class _Grip extends StatelessWidget {
+  const _Grip({required this.onDown});
+
+  final VoidCallback onDown;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onVerticalDragEnd: (drag) {
+      if ((drag.primaryVelocity ?? 0) > 0) onDown();
+    },
+    child: Center(
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 8),
+        width: 40,
+        height: 4,
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.outlineVariant,
+          borderRadius: BorderRadius.circular(2),
+        ),
+      ),
+    ),
+  );
+}
+
+/// A hairline along the top and its two corners, so the box reads as the
+/// screen's edge and not as a card on it.
+class _TopEdge extends CustomPainter {
+  const _TopEdge(this.color);
+
+  static const corner = Radius.circular(24);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawPath(
+    Path()
+      ..moveTo(0, corner.y)
+      ..arcToPoint(Offset(corner.x, 0), radius: corner)
+      ..lineTo(size.width - corner.x, 0)
+      ..arcToPoint(Offset(size.width, corner.y), radius: corner),
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..color = color,
+  );
+
+  @override
+  bool shouldRepaint(_TopEdge old) => old.color != color;
 }
 
 const maxImages = 4, maxFiles = 4;
@@ -296,29 +426,6 @@ class KeyButton extends StatelessWidget {
   }
 }
 
-class _Chip extends StatelessWidget {
-  const _Chip(this.label);
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        border: Border.all(color: scheme.outlineVariant),
-        borderRadius: BorderRadius.circular(99),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
-      ),
-    );
-  }
-}
-
 class _ModelButton extends StatelessWidget {
   const _ModelButton(this.label, {required this.onTap});
 
@@ -332,13 +439,12 @@ class _ModelButton extends StatelessWidget {
         ? scheme.onSurface.withValues(alpha: .5)
         : scheme.onSurface;
     return Material(
-      color: scheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(99),
+      type: MaterialType.transparency,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(99),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -347,7 +453,11 @@ class _ModelButton extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 14, color: color),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: color,
+                  ),
                 ),
               ),
               const SizedBox(width: 2),
@@ -370,20 +480,26 @@ class _Thumb extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(right: 10),
+      padding: const EdgeInsets.only(right: 14),
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
+          Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16)),
+            // A white picture still has an edge in the light theme.
+            foregroundDecoration: BoxDecoration(
+              border: Border.all(color: scheme.outlineVariant),
+              borderRadius: BorderRadius.circular(16),
+            ),
             child: Image.memory(
               image.bytes,
-              width: 58,
-              height: 58,
+              width: 72,
+              height: 72,
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) => Container(
-                width: 58,
-                height: 58,
+                width: 72,
+                height: 72,
                 color: scheme.surfaceContainerHighest,
                 child: const Icon(Icons.image_outlined),
               ),
@@ -393,175 +509,32 @@ class _Thumb extends StatelessWidget {
             top: -7,
             right: -7,
             child: Material(
-              color: scheme.surfaceContainerHighest,
+              color: scheme.onSurface,
               shape: CircleBorder(
-                side: BorderSide(color: scheme.outlineVariant),
+                side: BorderSide(
+                  color: Theme.of(context).scaffoldBackgroundColor,
+                  width: 2,
+                ),
               ),
               child: InkWell(
                 customBorder: const CircleBorder(),
                 onTap: onRemove,
-                child: const Padding(
-                  padding: EdgeInsets.all(3),
-                  child: Icon(Icons.close, size: 14),
+                child: Padding(
+                  padding: const EdgeInsets.all(5),
+                  child: Icon(
+                    Icons.close,
+                    size: 14,
+                    color: scheme.surface,
+                    semanticLabel: context.uiText(
+                      'Hapus gambar',
+                      'Remove picture',
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _AddTile extends StatelessWidget {
-  const _AddTile({required this.onTap});
-
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        width: 58,
-        height: 58,
-        decoration: BoxDecoration(
-          border: Border.all(color: scheme.outlineVariant, width: 1.5),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(Icons.add, color: scheme.onSurfaceVariant),
-      ),
-    );
-  }
-}
-
-/// The + sheet: only what can go with the message. Terminal keys have their
-/// own bar, and the title opens the other views.
-Future<void> showAddSheet(
-  BuildContext context, {
-  required bool canAttach,
-  required bool canAttachFiles,
-  required String note,
-  required void Function(String method) onImage,
-  required VoidCallback onFile,
-}) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  showDragHandle: true,
-  builder: (sheetContext) {
-    Widget tile(IconData icon, String label, VoidCallback? action) => Expanded(
-      child: _Tile(
-        icon,
-        label,
-        onTap: action == null
-            ? null
-            : () {
-                Navigator.pop(sheetContext);
-                action();
-              },
-      ),
-    );
-    VoidCallback? image(String method) =>
-        canAttach ? () => onImage(method) : null;
-
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 0, 4, 14),
-              child: Text(
-                sheetContext.uiText('Tambahkan ke pesan', 'Add to message'),
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            Row(
-              children: [
-                tile(
-                  Icons.photo_camera_outlined,
-                  sheetContext.uiText('Kamera', 'Camera'),
-                  image('takePhoto'),
-                ),
-                const SizedBox(width: 8),
-                tile(
-                  Icons.photo_library_outlined,
-                  sheetContext.uiText('Galeri', 'Gallery'),
-                  image('pickImages'),
-                ),
-                const SizedBox(width: 8),
-                tile(
-                  Icons.insert_drive_file_outlined,
-                  sheetContext.uiText('File', 'File'),
-                  canAttachFiles ? onFile : null,
-                ),
-                const SizedBox(width: 8),
-                tile(
-                  Icons.content_paste_outlined,
-                  sheetContext.uiText('Tempel', 'Paste'),
-                  image('pasteImage'),
-                ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 14, 4, 0),
-              child: Text(
-                note,
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.4,
-                  color: Theme.of(sheetContext).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  },
-);
-
-class _Tile extends StatelessWidget {
-  const _Tile(this.icon, this.label, {required this.onTap});
-
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final color = onTap == null
-        ? scheme.onSurface.withValues(alpha: .38)
-        : scheme.onSurface;
-    return Material(
-      color: scheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          child: Column(
-            children: [
-              Icon(icon, color: color),
-              const SizedBox(height: 6),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12.5, color: color),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
