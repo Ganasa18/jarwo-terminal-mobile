@@ -626,6 +626,26 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('no stop button at rest, whatever the terminal draws again', (
+    tester,
+  ) async {
+    final pc = _Pc('old-line')..items = [_agent('Selesai.')];
+    await _open(tester, pc);
+    expect(find.byTooltip('Interupsi agen (Esc)'), findsOneWidget);
+    pc.status('idle');
+    await tester.pump();
+    pc.chunk('\r\n✻ Pondering… (12s · ↓ 1.2k tokens)\r\n');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(find.byTooltip('Interupsi agen (Esc)'), findsNothing);
+    expect(find.text('Pondering…'), findsNothing);
+    pc.status('busy');
+    await tester.pump();
+    await tester.pump();
+    expect(find.byTooltip('Interupsi agen (Esc)'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('one transcript message confirms only one identical send', (
     tester,
   ) async {

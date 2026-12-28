@@ -514,8 +514,6 @@ class _SessionScreenState extends State<SessionScreen> {
     final agentName = profile?.name.isNotEmpty == true
         ? profile!.name
         : session.agent;
-    // Buddy's status lags and not every CLI reports one: a working
-    // line on screen counts too, so the stop button is there.
     final busy = view.isBusy(session);
     final menu = view.info.menu;
     final hook = state.permissionFor(widget.id);

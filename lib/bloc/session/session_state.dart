@@ -65,9 +65,10 @@ abstract class SessionState with _$SessionState {
 
   List<ChatItem> get items => transcript ?? screenItems;
 
-  /// Buddy's status lags and not every CLI reports one: a working line on
-  /// the screen counts too.
+  /// A working line on the screen counts while the PC has said nothing. Once
+  /// it says idle the line is an old one, also when the terminal redraws it.
   bool isBusy(TerminalSession? session) =>
       session?.alive == true &&
-      (session?.status == 'busy' || screenCurrent && info.status.isNotEmpty);
+      (session?.status == 'busy' ||
+          session?.status != 'idle' && screenCurrent && info.status.isNotEmpty);
 }
