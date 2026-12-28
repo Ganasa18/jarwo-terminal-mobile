@@ -32,7 +32,9 @@ class TestWatchScreen extends StatefulWidget {
   final TestFeed feed;
   final String id, project;
   final FileActions? files;
-  final ValueChanged<String> draft;
+
+  /// Null: the chat that asked for this test is gone.
+  final ValueChanged<String>? draft;
 
   @override
   State<TestWatchScreen> createState() => _TestWatchScreenState();
@@ -42,6 +44,12 @@ class _TestWatchScreenState extends State<TestWatchScreen> {
   /// The worker looked at alone; null: all of them.
   int? _worker;
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.feed.whole) unawaited(widget.feed.refresh(widget.id));
+  }
 
   Future<void> _do(Future<void> Function() work) async {
     if (_busy) return;
@@ -62,6 +70,7 @@ class _TestWatchScreenState extends State<TestWatchScreen> {
       final run = widget.feed.runs[widget.id];
       if (run == null) return const Scaffold();
       if (!run.live && !run.waiting) return _result(context, run);
+      if (!run.auto) return _script(context, run);
       final screens = widget.feed.screens(run.id);
       final one = screens.where((s) => s.worker == _worker).firstOrNull;
       return PopScope(
@@ -106,6 +115,30 @@ class _TestWatchScreenState extends State<TestWatchScreen> {
       ],
     ),
     actions: [...actions, const SizedBox(width: 4)],
+  );
+
+  /// A script or a test by hand: its last picture and what it told so far.
+  Widget _script(BuildContext context, FeatureTest run) => Scaffold(
+    appBar: _bar(context, run.title, widget.project),
+    body: ListView(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+      children: [
+        if (run.poster.isNotEmpty)
+          _Card(
+            children: [
+              AspectRatio(
+                aspectRatio: 1.6,
+                child: TestShot.file(widget.feed, run.id, run.poster),
+              ),
+            ],
+          )
+        else
+          const LinearProgressIndicator(),
+        const SizedBox(height: 12),
+        for (final s in run.steps) _tested(context, run, s),
+      ],
+    ),
+    bottomNavigationBar: _controls(context, run, 0),
   );
 
   Widget _nothing(BuildContext context, FeatureTest run) => Center(
@@ -309,7 +342,7 @@ class _TestWatchScreenState extends State<TestWatchScreen> {
   Widget _controls(BuildContext context, FeatureTest run, int screens) {
     final l = context.interfaceLanguage;
     final scheme = Theme.of(context).colorScheme;
-    final total = run.steps.length;
+    final total = run.total;
     return SafeArea(
       top: false,
       child: Container(
@@ -352,12 +385,13 @@ class _TestWatchScreenState extends State<TestWatchScreen> {
               ),
             ),
             const SizedBox(width: 8),
-            TestPause(
-              run.paused,
-              _busy || !run.live
-                  ? null
-                  : (on) => _do(() => widget.feed.pause(run.id, on)),
-            ),
+            if (run.auto)
+              TestPause(
+                run.paused,
+                _busy || !run.live
+                    ? null
+                    : (on) => _do(() => widget.feed.pause(run.id, on)),
+              ),
             const SizedBox(width: 8),
             OutlinedButton(
               onPressed: _busy
@@ -374,10 +408,7 @@ class _TestWatchScreenState extends State<TestWatchScreen> {
   // ------------------------------------------------------------ once it ended
 
   Future<void> _report(FeatureTest run, FileActions files) => _do(() async {
-    final reply = await widget.feed.client.request('uji_report', {
-      'id': widget.feed.session,
-      'run': run.id,
-    });
+    final reply = await widget.feed.report(run.id);
     final j = reply['file'];
     if (j is! Json) throw const FormatException();
     final file = SharedFile(
@@ -412,7 +443,7 @@ class _TestWatchScreenState extends State<TestWatchScreen> {
   void _send(FeatureTest run) {
     final l = context.interfaceLanguage;
     String line(String name, String said) => '$name: ${engineSays(said, l)}';
-    widget.draft(
+    widget.draft?.call(
       [
         '${l.text('Temuan uji otomatis', 'Automatic test findings')} · ${run.title}',
         for (final d in run.defects)
@@ -434,7 +465,7 @@ class _TestWatchScreenState extends State<TestWatchScreen> {
     final l = context.interfaceLanguage;
     final scheme = Theme.of(context).colorScheme;
     final files = widget.files;
-    final passed = run.steps.isNotEmpty && run.passed == run.steps.length;
+    final passed = run.total > 0 && run.passed == run.total;
     int rank(StepKind k) => switch (k) {
       StepKind.fail => 0,
       StepKind.pass => 1,
@@ -461,13 +492,16 @@ class _TestWatchScreenState extends State<TestWatchScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
         children: [
-          _Card(
-            children: [
-              if (run.poster.isNotEmpty || run.video.isNotEmpty)
-                _evidence(context, run),
-              if (run.defects.isNotEmpty) _defect(context, run.defects.first),
-            ],
-          ),
+          if (run.poster.isNotEmpty ||
+              run.video.isNotEmpty ||
+              run.defects.isNotEmpty)
+            _Card(
+              children: [
+                if (run.poster.isNotEmpty || run.video.isNotEmpty)
+                  _evidence(context, run),
+                if (run.defects.isNotEmpty) _defect(context, run.defects.first),
+              ],
+            ),
           for (final d in run.defects.skip(1))
             Padding(
               padding: const EdgeInsets.only(top: 10),
@@ -477,96 +511,112 @@ class _TestWatchScreenState extends State<TestWatchScreen> {
             padding: const EdgeInsets.fromLTRB(4, 20, 4, 4),
             child: Text(
               l.text(
-                '${run.passed} dari ${run.steps.length} lulus',
-                '${run.passed} of ${run.steps.length} passed',
+                '${run.passed} dari ${run.total} lulus',
+                '${run.passed} of ${run.total} passed',
               ),
               style: _strong,
             ),
           ),
-          for (final s in steps)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    switch (s.kind) {
-                      StepKind.pass => Icons.check_circle_outline,
-                      StepKind.fail => Icons.highlight_off,
-                      StepKind.blocked => Icons.block,
-                      _ => Icons.help_outline,
-                    },
-                    size: 20,
-                    color: switch (s.kind) {
-                      StepKind.pass => AppColors.done,
-                      StepKind.fail => AppColors.qa,
-                      _ => scheme.onSurfaceVariant,
-                    },
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(s.name, style: const TextStyle(fontSize: 15)),
-                        if (_why(s, l) case final why when why.isNotEmpty)
-                          Text(why, style: dimStyle(context)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+          if (run.brief)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator()),
             ),
+          for (final s in steps) _tested(context, run, s),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Container(
-          decoration: BoxDecoration(
-            border: Border(top: BorderSide(color: scheme.outlineVariant)),
-          ),
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
-          child: Row(
-            spacing: 10,
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: _busy ? null : () => _again(run),
-                  child: Text(
-                    l.text('Ulangi uji', 'Run again'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+      bottomNavigationBar: !run.auto && (passed || widget.draft == null)
+          ? null
+          : SafeArea(
+              top: false,
+              child: Container(
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: scheme.outlineVariant)),
+                ),
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+                child: Row(
+                  spacing: 10,
+                  children: [
+                    if (run.auto)
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: _busy ? null : () => _again(run),
+                          child: Text(
+                            l.text('Ulangi uji', 'Run again'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                    if (!passed && widget.draft != null)
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: () => _send(run),
+                          child: Text(
+                            l.text('Kirim ke chat', 'Send to chat'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
-              if (!passed)
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () => _send(run),
-                    child: Text(
-                      l.text('Kirim ke chat', 'Send to chat'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-            ],
+            ),
+    );
+  }
+
+  Widget _tested(BuildContext context, FeatureTest run, TestStep s) {
+    final l = context.interfaceLanguage;
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            switch (s.kind) {
+              StepKind.pass => Icons.check_circle_outline,
+              StepKind.fail => Icons.highlight_off,
+              StepKind.blocked => Icons.block,
+              StepKind.now || StepKind.wait => Icons.radio_button_unchecked,
+              _ => Icons.help_outline,
+            },
+            size: 20,
+            color: switch (s.kind) {
+              StepKind.pass => AppColors.done,
+              StepKind.fail => AppColors.qa,
+              _ => scheme.onSurfaceVariant,
+            },
           ),
-        ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(s.name, style: const TextStyle(fontSize: 15)),
+                if (_why(run, s, l) case final why when why.isNotEmpty)
+                  Text(why, style: dimStyle(context)),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 
   /// Why a scenario has no answer; a defect says it itself.
-  String _why(TestStep s, InterfaceLanguage l) => switch (s.kind) {
-    StepKind.pass || StepKind.fail => '',
-    StepKind.now || StepKind.wait => l.text('tidak dijalankan', 'not run'),
-    StepKind.inconclusive => [
-      l.text('tidak pasti', 'inconclusive'),
-      if (s.detail.isNotEmpty) engineSays(s.detail, l),
-    ].join(', '),
-    _ => engineSays(s.detail, l),
-  };
+  String _why(FeatureTest run, TestStep s, InterfaceLanguage l) =>
+      switch (s.kind) {
+        StepKind.fail when !run.auto => s.detail,
+        StepKind.pass || StepKind.fail => '',
+        StepKind.now || StepKind.wait => l.text('tidak dijalankan', 'not run'),
+        StepKind.inconclusive => [
+          l.text('tidak pasti', 'inconclusive'),
+          if (s.detail.isNotEmpty) engineSays(s.detail, l),
+        ].join(', '),
+        _ => engineSays(s.detail, l),
+      };
 
   Widget _evidence(BuildContext context, FeatureTest run) {
     final shot = widget.feed.shot(run.id, run.poster);

@@ -110,6 +110,7 @@ class PipelineCard {
       notes = strings(j['notes']),
       updated = number(j, 'updated'),
       reviewer = text(j, 'reviewer'),
+      aiWaiting = j['ai_waiting'] == true,
       findings = text(j, 'findings'),
       tester = text(j, 'tester'),
       qaWhy = text(j, 'qa_why'),
@@ -137,6 +138,12 @@ class PipelineCard {
 
   /// QA sent it back at least once, and it is not done yet.
   bool get qaFailed => qaFails > 0 && status != 'selesai';
+
+  /// In review with nobody checking it: the owner is to look at it.
+  bool get forOwner => status == 'review' && reviewer.isEmpty && !aiWaiting;
+
+  /// Waits for a free AI reviewer.
+  final bool aiWaiting;
 
   /// An agent is working on it: the PC refuses manual moves.
   bool get locked => status == 'dikerjakan' && session.isNotEmpty;
@@ -259,7 +266,11 @@ class PipelineSnapshot {
       designs = strings(j['designs']),
       designReady = j['design_ready'] == true,
       flows = objects(j['flows']).map(UserFlow.fromJson).toList(),
-      issueRunning = j['issue_running'] == true;
+      issueRunning = j['issue_running'] == true,
+      _spent = {
+        for (final m in objects(j['issue_metrics']))
+          if (m['stage_ms'] is Json) text(m, 'issue_id'): m['stage_ms'] as Json,
+      };
 
   static Json _pipeline(Json j) =>
       j['pipeline'] is Json ? j['pipeline'] as Json : const {};
@@ -278,6 +289,10 @@ class PipelineSnapshot {
   final List<String> ready, diagrams, designs;
   final bool designReady, issueRunning;
   final List<UserFlow> flows;
+  final Map<String, Json> _spent;
+
+  /// Milliseconds agents worked on [card] as `worker`, `review` or `qa`.
+  int spent(String card, String role) => number(_spent[card] ?? const {}, role);
 
   PipelineReview review(String stage) => switch (stage) {
     'prd' => prd,

@@ -11,6 +11,14 @@ abstract final class AppColors {
 
   /// QA runs and their failures.
   static const qa = Color(0xffd98ca0);
+
+  /// These colours are made for the dark theme: as text on white they have
+  /// to be darker.
+  static Color ink(BuildContext context, Color color) =>
+      Theme.of(context).brightness == Brightness.dark
+      ? color
+      : Color.lerp(color, Colors.black, .45)!;
+
   static Color status(String value) => switch (value) {
     'busy' => busy,
     'ask' => ask,

@@ -16,6 +16,7 @@ import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/document_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/issue_sheet.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
+import 'package:jarwo_terminal_mobile/routing/app_navigation.dart';
 import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
@@ -303,11 +304,11 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
           return;
         }
         if (step.state == StepStatus.done) {
-          route = TasksRoute(name: widget.name);
+          return context.showTasks(widget.name);
         }
       case StepKey.tasks:
         if (step.state != StepStatus.locked) {
-          route = TasksRoute(name: widget.name);
+          return context.showTasks(widget.name);
         }
     }
     if (route != null) unawaited(context.router.push<void>(route));

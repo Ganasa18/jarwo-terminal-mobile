@@ -4,6 +4,8 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:jarwo_terminal_mobile/bloc/activity/decision_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/github/github_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/locale/locale_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/shell/shell_cubit.dart';
@@ -87,6 +89,9 @@ class _AppState extends State<App> with WidgetsBindingObserver {
     providers: [
       BlocProvider.value(value: _terminal),
       BlocProvider.value(value: inject<PipelineCubit>()),
+      // Not lazy: an answer counts before Work was ever opened.
+      BlocProvider.value(value: inject<DecisionCubit>()),
+      BlocProvider.value(value: inject<GithubCubit>()),
       BlocProvider.value(value: inject<ShellCubit>()),
       BlocProvider.value(value: inject<LocaleCubit>()),
       BlocProvider.value(value: inject<ThemeCubit>()),

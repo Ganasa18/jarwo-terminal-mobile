@@ -166,7 +166,7 @@ Future<void> _open(WidgetTester tester, _Pc pc) async {
     ),
   );
   await tester.pump(const Duration(milliseconds: 150));
-  expect(find.text('Antre pesan ke codex…'), findsOneWidget);
+  expect(find.text('Antre pesan'), findsOneWidget);
 }
 
 /// The whole shell around [pc], as the app shows it.
@@ -273,7 +273,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 550));
     expect(find.text('Codex baru'), findsNothing);
     expect(find.text('Claude Code baru'), findsOneWidget);
-    expect(find.text('Antre pesan ke Claude Code…'), findsOneWidget);
+    expect(find.text('Antre pesan'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -350,7 +350,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 150));
       pc.status('idle');
       await tester.pump();
-      expect(find.text('Kirim pesan ke codex…'), findsOneWidget);
+      expect(find.text('Pesan ke codex'), findsOneWidget);
       await _openDrawer(tester);
       expect(find.text('Terakhir'), findsOneWidget);
       expect(find.text('codex · Selesai menjawab'), findsOneWidget);
@@ -464,15 +464,15 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('swipe and system Back return to Activity without losing draft', (
+  testWidgets('swipe and system Back return to Work without losing draft', (
     tester,
   ) async {
     final pc = _Pc('activity-session', workspace: 'Workspace A')..status('ask');
     await _shell(tester, pc);
-    await tester.tap(find.text('Aktivitas'));
+    await tester.tap(find.text('Pekerjaan'));
     await tester.pumpAndSettle();
     Future<void> open() async {
-      await tester.tap(find.text('Workspace A'));
+      await tester.tap(find.text('Jawab'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.byType(NavigationBar), findsNothing);
@@ -485,7 +485,7 @@ void main() {
     expect(find.byType(SessionScreen), findsNothing);
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      activityTab,
+      workTab,
     );
     await open();
     expect(find.text('Draf tersimpan'), findsOneWidget);
@@ -499,7 +499,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      activityTab,
+      workTab,
     );
     expect(pc.inputs, isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -594,13 +594,13 @@ void main() {
     pc.chunk('\r\n• Selesai memeriksa.');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 900));
-    expect(find.text('Antre pesan ke codex…'), findsOneWidget);
+    expect(find.text('Antre pesan'), findsOneWidget);
 
     final pollsBeforeIdle = pc.polls;
     pc.status('idle');
     await tester.pump();
     await tester.pump();
-    expect(find.text('Kirim pesan ke codex…'), findsOneWidget);
+    expect(find.text('Pesan ke codex'), findsOneWidget);
     expect(pc.polls, pollsBeforeIdle + 1);
     expect(find.text('Antre'), findsOneWidget);
 
@@ -641,7 +641,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 900));
     await tester.pump();
     expect(find.text('Antre'), findsOneWidget);
-    expect(find.text('Antre pesan ke codex…'), findsOneWidget);
+    expect(find.text('Antre pesan'), findsOneWidget);
 
     pc.items = [...pc.items, _user(message)];
     pc.version++;

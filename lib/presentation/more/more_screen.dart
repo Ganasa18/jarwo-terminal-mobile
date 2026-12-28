@@ -89,17 +89,26 @@ class MoreScreen extends StatelessWidget {
             minTileHeight: 56,
             leading: const Icon(Icons.translate),
             title: Text(context.uiText('Bahasa', 'Language')),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  context.uiText('Bahasa Indonesia', 'English'),
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+            // Half the row at most: large text must leave the title its room.
+            trailing: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width / 2,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      context.uiText('Bahasa Indonesia', 'English'),
+                      textAlign: TextAlign.end,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                   ),
-                ),
-                const LanguageButton(),
-              ],
+                  const LanguageButton(),
+                ],
+              ),
             ),
           ),
           _Item(

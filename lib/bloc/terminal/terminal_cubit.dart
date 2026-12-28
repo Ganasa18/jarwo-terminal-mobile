@@ -40,6 +40,10 @@ class TerminalCubit extends SafeCubit<TerminalState> implements PcClient {
   Stream<String> get testUpdates => _tests.stream;
   Stream<DesignSet> get designs => _designs.stream;
 
+  /// Permissions the PC accepted this phone's answer to, with that answer.
+  Stream<(AgentPermission, String)> get answered => _answered.stream;
+  final _answered = StreamController<(AgentPermission, String)>.broadcast();
+
   /// Pipeline and interview changes the PC announces (`pipeline_changed`,
   /// `spec_question`, `spec_question_done`). Consumers fetch fresh state.
   final _pipelineEvents = StreamController<Json>.broadcast();
@@ -496,6 +500,7 @@ class TerminalCubit extends SafeCubit<TerminalState> implements PcClient {
       if (result['accepted'] != true) {
         throw StateError('Izin sudah dijawab atau kedaluwarsa.');
       }
+      _answered.add((permission, decision));
       emit(
         state.copyWith(
           permissions: [
@@ -713,6 +718,7 @@ class TerminalCubit extends SafeCubit<TerminalState> implements PcClient {
     await _output.close();
     await _activity.close();
     await _designs.close();
+    await _answered.close();
     await _qa.close();
     await _tests.close();
     await _pipelineEvents.close();

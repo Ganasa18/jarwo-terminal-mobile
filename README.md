@@ -38,11 +38,58 @@ Token memakai secure storage. Verifikasi sertifikat TLS tetap aktif. App tidak
 mengubah ukuran PTY host secara otomatis dan tidak mengirim ulang input saat
 reconnect. URL `ws://` hanya diizinkan untuk fixture loopback.
 
-## Struktur
+## Folder structure
 
-Susunan folder, cara membuat state (cubit), rute, dan aturan teks dua bahasa ada
-di [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Perintah harian ada di `Makefile`;
-`make runner-build` dijalankan setelah mengubah rute atau state freezed.
+```text
+.
+├── lib/
+│   ├── main.dart, bootstrap.dart, app.dart   Start, setup, the app widget
+│   ├── injection/          What the app shares (get_it)
+│   ├── routing/            Pages and their addresses (auto_route)
+│   ├── bloc/               Cubits and their states, one folder per area
+│   │   ├── folder/         PC folder picker
+│   │   ├── locale/         Interface language
+│   │   ├── photos/         Photo strip in the + sheet
+│   │   ├── pipeline/       Tasks, reviews, designs
+│   │   ├── session/        One open session: messages, attachments, changes
+│   │   ├── shell/          The open session, pins, chosen workspace
+│   │   ├── terminal/       Connection to the PC
+│   │   ├── theme/
+│   │   └── usage/
+│   ├── domain/             What the app works with; no widgets
+│   │   ├── cubit/          What cubits build on
+│   │   ├── models/         pipeline, session, terminal, usage
+│   │   └── repositories/   What the app may ask for, as interfaces
+│   ├── infrastructure/     How it is done
+│   │   ├── repositories/   Storage, the PC, Android
+│   │   └── services/       File transfers, background connection
+│   ├── core/
+│   │   ├── components/     Widgets used by more than one page
+│   │   ├── services/       Notifications, reading the terminal
+│   │   └── utils/
+│   ├── presentation/       One *_screen.dart per page, its parts in widgets/
+│   │   ├── main/           Tab bar, header, session list
+│   │   ├── home/           Chat tab
+│   │   ├── session/        Conversation, terminal, files, message box
+│   │   ├── work/           Work tab: what waits, tasks, QA
+│   │   ├── pipeline/       Blueprints and one task
+│   │   ├── github/         GitHub tab: pull requests, issues, reviews
+│   │   ├── more/           More tab
+│   │   ├── pairing/        Connect to a PC
+│   │   └── usage/
+│   ├── l10n/               Indonesian and English
+│   └── theme/
+├── android/app/src/main/kotlin/   Camera, photos, files, notifications
+├── ios/, web/
+├── test/                   Unit and widget tests
+├── tool/                   Checks against a fake PC
+├── docs/                   Architecture, PC protocol, screenshots
+└── Makefile                Daily commands
+```
+
+Where a new file goes, how state and routes are made, and the rules for text in
+two languages are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Run
+`make runner-build` after a change to a route or a freezed state.
 
 Usage, Ringkasan, File dan handoff aktif sesuai capabilities PC. Fitur monitoring
 baru memerlukan pembaruan mobile dan Buddy; lihat

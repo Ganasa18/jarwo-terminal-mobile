@@ -6,8 +6,8 @@ import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 @AutoRouterConfig(replaceInRouteName: 'Screen|Page,Route')
 class AppRouter extends RootStackRouter {
   static const homeTab = EmptyShellRoute('HomeTab');
-  static const tasksTab = EmptyShellRoute('TasksTab');
-  static const activityTab = EmptyShellRoute('ActivityTab');
+  static const workTab = EmptyShellRoute('WorkTab');
+  static const githubTab = EmptyShellRoute('GithubTab');
   static const moreTab = EmptyShellRoute('MoreTab');
 
   @override
@@ -21,8 +21,8 @@ class AppRouter extends RootStackRouter {
       children: [
         for (final (tab, first) in [
           (homeTab, HomeRoute.page),
-          (tasksTab, TaskListRoute.page),
-          (activityTab, ActivityRoute.page),
+          (workTab, WorkRoute.page),
+          (githubTab, GithubRoute.page),
           (moreTab, MoreRoute.page),
         ])
           AutoRoute(
@@ -58,7 +58,13 @@ class AppRouter extends RootStackRouter {
     AutoRoute(page: AgentSettingsRoute.page),
     AutoRoute(page: InterviewRoute.page),
     AutoRoute(page: ReviewRoute.page),
-    AutoRoute(page: TasksRoute.page),
+    AutoRoute(page: TaskRoute.page),
+    AutoRoute(page: CardTestRoute.page),
+    AutoRoute(page: PullRoute.page),
+    AutoRoute(page: CommitRoute.page),
+    AutoRoute(page: PatchRoute.page),
+    AutoRoute(page: IssueRoute.page),
+    AutoRoute(page: NewIssueRoute.page),
     AutoRoute(page: DocumentRoute.page),
     AutoRoute(page: FlowDiagramRoute.page),
     AutoRoute(page: DesignImageRoute.page),

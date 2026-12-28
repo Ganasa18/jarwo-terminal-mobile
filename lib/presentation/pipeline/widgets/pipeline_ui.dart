@@ -160,7 +160,7 @@ class Pill extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (icon != null) ...[
-          Icon(icon, size: 12, color: _ink(context, color)),
+          Icon(icon, size: 12, color: AppColors.ink(context, color)),
           const SizedBox(width: 4),
         ],
         Text(
@@ -168,18 +168,12 @@ class Pill extends StatelessWidget {
           style: TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight.w600,
-            color: _ink(context, color),
+            color: AppColors.ink(context, color),
           ),
         ),
       ],
     ),
   );
-
-  /// Status colours are pale: darken them on a light background to read.
-  static Color _ink(BuildContext context, Color color) =>
-      Theme.of(context).brightness == Brightness.dark
-      ? color
-      : Color.lerp(color, Colors.black, .45)!;
 }
 
 /// The number of a step in a circle, coloured by its state.

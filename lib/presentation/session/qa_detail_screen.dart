@@ -20,7 +20,9 @@ class QaDetailScreen extends StatefulWidget {
   });
   final QaFeed feed;
   final String id, cwd;
-  final ValueChanged<String> draft;
+
+  /// Null: the chat that asked for this test is gone.
+  final ValueChanged<String>? draft;
   @override
   State<QaDetailScreen> createState() => _QaDetailScreenState();
 }
@@ -162,7 +164,7 @@ class _QaDetailScreenState extends State<QaDetailScreen> {
                     context.uiText('Hentikan pengujian', 'Stop test'),
                   ),
                 ),
-              if (!live && failures.isNotEmpty)
+              if (!live && failures.isNotEmpty && widget.draft != null)
                 FilledButton.icon(
                   icon: const Icon(Icons.chat_bubble_outline),
                   label: Text(
@@ -172,7 +174,7 @@ class _QaDetailScreenState extends State<QaDetailScreen> {
                     ),
                   ),
                   onPressed: () {
-                    widget.draft(
+                    widget.draft?.call(
                       [
                         '${context.uiText('Temuan uji mandiri', 'Test findings')} · ${text(run, 'title')}',
                         for (final e in failures) ...[

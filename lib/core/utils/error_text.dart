@@ -95,6 +95,22 @@ String uiErrorText(BuildContext context, Object error) {
       'Too many files are being sent. Wait a moment.',
     'Lampiran file tersedia di Android.' =>
       'File attachments are available on Android.',
+    // GitHub, asked by the PC.
+    'GitHub CLI (gh) tidak ada di PC ini. Pasang dari cli.github.com, lalu gh auth login.' =>
+      'The GitHub CLI (gh) is not on this PC. Install it from cli.github.com, then run gh auth login.',
+    'Masuk dulu ke GitHub di PC: jalankan gh auth login' =>
+      'Sign in to GitHub on the PC first: run gh auth login',
+    'Proyek ini tidak ada di GitHub' => 'This project is not on GitHub',
+    'PC tidak bisa menghubungi GitHub. Cek internetnya.' =>
+      'The PC cannot reach GitHub. Check its internet connection.',
+    'Ada commit baru di pull request ini. Muat ulang, lalu baca lagi sebelum menggabungkan.' =>
+      'This pull request has a new commit. Refresh and read it again before merging.',
+    'Pull request ini tidak ada' => 'There is no such pull request',
+    'Issue ini tidak ada' => 'There is no such issue',
+    'Jawaban GitHub tidak terbaca' => 'The answer from GitHub is not readable',
+    'GitHub menolak permintaan ini' => 'GitHub refused this request',
+    'Tunggu kiriman sebelumnya selesai.' =>
+      'Wait until the previous one is sent.',
     'Pesan maksimal 64 KB.' => 'The maximum message size is 64 KB.',
     'Urutan tombol tidak valid.' => 'The key sequence is invalid.',
     'Teks belum terlihat di PC. Periksa tab Terminal sebelum kirim ulang.' =>

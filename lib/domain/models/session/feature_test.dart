@@ -102,6 +102,12 @@ class TestDefect {
 class FeatureTest {
   FeatureTest.fromJson(Json j, DateTime received)
     : id = text(j, 'id'),
+      session = text(j, 'session'),
+      auto = j['auto'] != false,
+      brief = j['brief'] == true,
+      _passed = j['passed'] is num ? number(j, 'passed') : null,
+      _failed = number(j, 'failed'),
+      _total = number(j, 'total'),
       title = text(j, 'title'),
       state = text(j, 'state'),
       paused = j['paused'] == true,
@@ -116,7 +122,17 @@ class FeatureTest {
       screens = objects(j['screens']).map(TestScreen.fromJson).toList(),
       defects = objects(j['defects']).map(TestDefect.fromJson).toList();
 
-  final String id, title, state, poster, video;
+  final String id, session, title, state, poster, video;
+
+  /// Walked from a plan; otherwise a script or a test an agent did by hand.
+  final bool auto;
+
+  /// From the list of a workspace: how many passed, not which.
+  final bool brief;
+
+  /// Counted by the PC (`tests_list_v1`): of a script [steps] can be a part.
+  final int? _passed;
+  final int _failed, _total;
   final bool paused, repeating, report;
 
   /// Milliseconds on the PC's clock, and how far that is ahead of this phone's.
@@ -129,8 +145,15 @@ class FeatureTest {
 
   /// Made, but its command has not begun.
   bool get waiting => state == 'menunggu';
-  int get done => steps.where((s) => s.kind.done).length;
-  int get passed => steps.where((s) => s.kind == StepKind.pass).length;
+  int get done => _passed != null && (brief || !auto)
+      ? _passed + _failed
+      : steps.where((s) => s.kind.done).length;
+  int get passed =>
+      _passed ?? steps.where((s) => s.kind == StepKind.pass).length;
+  int get failed => _passed != null
+      ? _failed
+      : steps.where((s) => s.kind == StepKind.fail).length;
+  int get total => _passed != null ? _total : steps.length;
 
   int seconds(DateTime now) {
     final end = ended > 0 ? ended : now.millisecondsSinceEpoch + ahead;

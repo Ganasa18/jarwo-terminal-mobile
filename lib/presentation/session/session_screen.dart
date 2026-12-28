@@ -26,6 +26,7 @@ import 'package:jarwo_terminal_mobile/domain/repositories/draft/draft_repository
 import 'package:jarwo_terminal_mobile/infrastructure/services/file_transfer_service.dart';
 import 'package:jarwo_terminal_mobile/injection/injector.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/add_sheet.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/chat_images.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/chat_view.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/composer.dart';
@@ -298,7 +299,7 @@ class _SessionScreenState extends State<SessionScreen> {
     if (sent && mounted) _message.clear();
   }
 
-  Future<void> _pickImage(String method) async {
+  Future<void> _pickImage(String method, [List<int> ids = const []]) async {
     final room = maxImages - _session.state.images.length;
     if (room <= 0) {
       showFailure(
@@ -315,6 +316,7 @@ class _SessionScreenState extends State<SessionScreen> {
         method,
         room,
         context.interfaceLanguage,
+        ids: ids,
       );
       if (picked == null || !mounted) return;
       _session.addImages(picked.$1);
@@ -450,6 +452,8 @@ class _SessionScreenState extends State<SessionScreen> {
     unawaited(
       showAddSheet(
         context,
+        photos: inject(),
+        room: maxImages - _session.state.images.length,
         canAttach: attach && canUpload,
         canAttachFiles: attach && canSend,
         note: !Platform.isAndroid
@@ -467,11 +471,9 @@ class _SessionScreenState extends State<SessionScreen> {
                 'Kirim file memerlukan Jarwo Terminal PC terbaru.',
                 'Sending files requires the latest Jarwo Terminal for PC.',
               )
-            : context.uiText(
-                'Word, Excel, PDF, Markdown, teks, dan gambar. Maksimal 25 MB per file.',
-                'Word, Excel, PDF, Markdown, text and pictures. Up to 25 MB per file.',
-              ),
+            : '',
         onImage: (method) => unawaited(_pickImage(method)),
+        onPhotos: (ids) => unawaited(_pickImage('readPhotos', ids)),
         onFile: () => unawaited(_pickFiles()),
       ),
     );
@@ -519,10 +521,6 @@ class _SessionScreenState extends State<SessionScreen> {
     final hook = state.permissionFor(widget.id);
     final permission = hook != null && hook.options.isNotEmpty ? hook : null;
     final waiting = permission != null || menu != null && writable;
-    final chips = [
-      if (view.info.context.isNotEmpty)
-        context.uiText(view.info.context, view.info.contextEnglish),
-    ];
 
     return Scaffold(
       appBar: _appBar(state, view, session, agentName, busy),
@@ -643,18 +641,18 @@ class _SessionScreenState extends State<SessionScreen> {
                           'Answer the question above first',
                         )
                       : busy
-                      ? context.uiText(
-                          'Antre pesan ke $agentName…',
-                          'Queue a message for $agentName…',
-                        )
+                      ? context.uiText('Antre pesan', 'Queue a message')
                       : context.uiText(
-                          'Kirim pesan ke $agentName…',
-                          'Send a message to $agentName…',
+                          'Pesan ke $agentName',
+                          'Message $agentName',
                         ),
                   enabled: writable,
                   sending: view.sending,
                   busy: busy && !waiting,
-                  chips: chips,
+                  usage: context.uiText(
+                    view.info.context,
+                    view.info.contextEnglish,
+                  ),
                   model: waiting || view.panel != null ? '' : view.model,
                   // Slash commands must arrive as keystrokes, not pasted
                   // text, or Codex can read `/model` as a model name.
@@ -662,7 +660,7 @@ class _SessionScreenState extends State<SessionScreen> {
                       ? () => _session.keys('/model\r')
                       : null,
                   // A card has its own controls, and needs the room.
-                  showKeys: _focus.hasFocus && !waiting && view.panel == null,
+                  canKeys: !waiting && view.panel == null,
                   onAdd: () => _openAddSheet(state, writable),
                   onRemoveImage: _session.removeImage,
                   onSend: () => unawaited(_send()),
