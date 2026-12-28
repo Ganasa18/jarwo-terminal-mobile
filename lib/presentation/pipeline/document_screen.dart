@@ -8,6 +8,7 @@ import 'package:jarwo_terminal_mobile/bloc/pipeline/document_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
 import 'package:jarwo_terminal_mobile/core/components/code/code_view.dart';
 import 'package:jarwo_terminal_mobile/core/components/empty/empty_message.dart';
+import 'package:jarwo_terminal_mobile/core/components/table/markdown_table.dart';
 import 'package:jarwo_terminal_mobile/core/utils/error_text.dart';
 import 'package:jarwo_terminal_mobile/domain/cubit/load_cubit.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
@@ -70,6 +71,13 @@ class _Document extends StatelessWidget {
             icon: Icons.description_outlined,
           );
         }
+        final style = MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
+          blockquote: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+          blockquoteDecoration: quoteDecoration(Theme.of(context).colorScheme),
+          blockquotePadding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        );
         return SelectionArea(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
@@ -77,22 +85,12 @@ class _Document extends StatelessWidget {
               MarkdownBody(
                 data: text,
                 softLineBreak: true,
-                builders: {'pre': MarkdownCodeBuilder()},
-                styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context))
-                    .copyWith(
-                      blockquote: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                      blockquoteDecoration: quoteDecoration(
-                        Theme.of(context).colorScheme,
-                      ),
-                      blockquotePadding: const EdgeInsets.fromLTRB(
-                        14,
-                        10,
-                        14,
-                        10,
-                      ),
-                    ),
+                blockSyntaxes: MarkdownTables.syntaxes,
+                builders: {
+                  'pre': MarkdownCodeBuilder(),
+                  ...MarkdownTables.builder(style),
+                },
+                styleSheet: style,
               ),
             ],
           ),
