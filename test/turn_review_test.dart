@@ -106,8 +106,10 @@ Future<void> tap(WidgetTester t, String s) async {
 }
 
 void main() {
-  testWidgets('Inline review and comment only prepare a draft', (t) async {
+  testWidgets('Review and comment only prepare a draft', (t) async {
     final pc = await _open(t);
+    expect(find.text('3 files changed'), findsOneWidget);
+    await tap(t, 'Review');
     await tap(t, 'file0.dart');
     await tap(t, 'Mark as reviewed');
     expect(find.textContaining('1 of 3 reviewed'), findsOneWidget);
@@ -122,7 +124,7 @@ void main() {
     t,
   ) async {
     final pc = await _open(t);
-    await tap(t, 'View all changes');
+    await tap(t, 'Review');
     await tap(t, 'Workspace');
     expect(find.text('old.txt'), findsOneWidget);
     expect(find.text('Restore options'), findsNothing);
@@ -138,13 +140,13 @@ void main() {
     expect(pc.restores.single['confirm'], true);
     expect(find.text('2 files restored'), findsOneWidget);
     await tap(t, 'Back to chat');
-    expect(find.text('View all changes'), findsOneWidget);
+    expect(find.text('3 files changed'), findsOneWidget);
   });
   testWidgets('Conflicts pause restore and can be excluded', (t) async {
     final pc = await _open(t);
     pc.conflict = true;
     for (final s in [
-      'View all changes',
+      'Review',
       'Restore options',
       'Restore all',
       'Restore all',
@@ -162,7 +164,7 @@ void main() {
   ) async {
     final pc = await _open(t, english: false);
     for (final s in [
-      'Lihat semua perubahan',
+      'Tinjau',
       'Opsi pemulihan',
       'Pulihkan file',
       'file0.dart',

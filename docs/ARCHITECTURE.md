@@ -59,3 +59,7 @@ Text that a cubit needs gets the language passed in.
 ## Checks
 
 `make check` formats, analyzes, runs the tests, and runs the protocol check.
+
+## Changes of an agent
+
+`AgentEditsCubit` holds the edits a session's agent made and the decisions on them (accept, revert, undo; per part, per file or all). The chat's line under a turn (`TurnChangesLine`) and the Changes page (`AgentEditsView`) show the same list. The PC keeps the truth and answers one review request at a time, so the cubit sends its requests in a row. A PC without the capability `agent_edits_v1` gets the plain Git list (`ChangesCubit`). The messages are described in the PC repository, `docs/mobile/agent-edits.md`.

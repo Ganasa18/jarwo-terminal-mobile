@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:jarwo_terminal_mobile/bloc/session/agent_edits_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/session/agent_edits_state.dart';
 import 'package:jarwo_terminal_mobile/bloc/session/changes_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/session/changes_state.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
@@ -11,12 +13,15 @@ import 'package:jarwo_terminal_mobile/core/components/empty/empty_message.dart';
 import 'package:jarwo_terminal_mobile/core/utils/error_text.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/main/widgets/main_header.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/agent_edits_view.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/diff_part.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/diff_widgets.dart';
 import 'package:jarwo_terminal_mobile/routing/app_navigation.dart';
 
-/// The session folder's working-tree changes as unified diffs. Each file's
-/// diff is fetched only when it is opened; counts show only for complete
-/// diffs. Read-only: nothing here changes the repository.
+/// What changed, in two lists. "This agent": its own edits, to accept or to
+/// put back (a PC that has them). "All changes": the folder's working tree as
+/// Git sees it, to read; a file's diff is fetched when it is opened, and
+/// counts show only for complete diffs.
 @RoutePage()
 class ChangesScreen extends StatefulWidget {
   const ChangesScreen({super.key, required this.sessionId, this.onDraft});
@@ -30,22 +35,53 @@ class ChangesScreen extends StatefulWidget {
 }
 
 class _ChangesScreenState extends State<ChangesScreen> {
-  late final _changes = ChangesCubit(
-    context.read<TerminalCubit>(),
-    widget.sessionId,
-  );
-  final _closedHunks = <String>{};
+  late final ChangesCubit _changes;
+  late final AgentEditsCubit _edits;
+
+  /// The PC keeps a list of the agent's edits.
+  late final bool _decides;
+  late bool _agent = _decides;
+  Timer? _again;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_changes.load());
+    final pc = context.read<TerminalCubit>();
+    _changes = ChangesCubit(pc, widget.sessionId);
+    _edits = AgentEditsCubit(pc, widget.sessionId);
+    _decides = pc.state.capabilities.contains(AgentEditsCubit.capability);
+    if (!_decides) {
+      unawaited(_changes.load());
+      return;
+    }
+    unawaited(_edits.load(code: true));
+    // The agent may go on, and the PC's window decides on the same list.
+    _again = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (_agent && !_edits.state.deciding && _connected) {
+        unawaited(_edits.load(code: true));
+      }
+    });
   }
+
+  bool get _connected => context.read<TerminalCubit>().state.connected;
 
   @override
   void dispose() {
+    _again?.cancel();
+    unawaited(_edits.close());
     unawaited(_changes.close());
     super.dispose();
+  }
+
+  void _show({required bool agent}) {
+    if (_agent == agent) return;
+    setState(() => _agent = agent);
+    unawaited(agent ? _edits.load(code: true) : _changes.load());
+  }
+
+  void _ask(String path) {
+    context.router.pop();
+    widget.onDraft!(path, false);
   }
 
   void _discuss() {
@@ -59,15 +95,9 @@ class _ChangesScreenState extends State<ChangesScreen> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      BlocBuilder<ChangesCubit, ChangesState>(bloc: _changes, builder: _page);
-
-  Widget _page(BuildContext context, ChangesState changes) {
+  Widget build(BuildContext context) {
     final state = context.watch<TerminalCubit>().state;
     final session = state.session(widget.sessionId);
-    final canDiff = state.capabilities.contains('file_diff');
-    final rows = _rows(changes, canDiff);
-    final counts = changes.counts;
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
@@ -82,9 +112,15 @@ class _ChangesScreenState extends State<ChangesScreen> {
         ),
         actions: [
           IconButton(
+            tooltip: context.uiText('Bahas di chat', 'Discuss in chat'),
+            icon: const Icon(Icons.chat_bubble_outline, size: 22),
+            onPressed: _discuss,
+          ),
+          IconButton(
             tooltip: context.uiText('Muat ulang', 'Reload'),
             icon: const Icon(Icons.refresh),
-            onPressed: changes.loading ? null : _changes.load,
+            onPressed: () =>
+                unawaited(_agent ? _edits.load(code: true) : _changes.load()),
           ),
         ],
       ),
@@ -93,80 +129,25 @@ class _ChangesScreenState extends State<ChangesScreen> {
           children: [
             ConnectionBanner(state),
             Expanded(
-              child: changes.loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : changes.error != null
-                  ? _Problem(
-                      message: uiErrorText(context, changes.error!),
-                      onRetry: _changes.load,
+              child: _agent
+                  ? BlocBuilder<AgentEditsCubit, AgentEditsState>(
+                      bloc: _edits,
+                      builder: (context, edits) => _agentPage(
+                        context,
+                        edits,
+                        busy:
+                            (session?.alive ?? false) &&
+                            const ['busy', 'ask'].contains(session!.status),
+                      ),
                     )
-                  : changes.files.isEmpty
-                  ? EmptyMessage(
-                      context.uiText(
-                        'Tidak ada perubahan file Git.',
-                        'No Git file changes.',
+                  : BlocBuilder<ChangesCubit, ChangesState>(
+                      bloc: _changes,
+                      builder: (context, changes) => _allPage(
+                        context,
+                        changes,
+                        canDiff: state.capabilities.contains('file_diff'),
                       ),
-                      icon: Icons.task_alt,
-                    )
-                  : ListView.builder(
-                      itemCount: rows.length + 1,
-                      itemBuilder: (context, i) => i == 0
-                          ? _Summary(
-                              title: session == null
-                                  ? ''
-                                  : state.sessionTitle(
-                                      session,
-                                      english: context.english,
-                                    ),
-                              files: changes.files.length,
-                              added: counts?.$1,
-                              removed: counts?.$2,
-                            )
-                          : rows[i - 1],
                     ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.info_outline,
-                        size: 18,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          context.uiText(
-                            'Perubahan mencakup semua edit di workspace ini, bukan hanya dari agen ini.',
-                            'Changes include all edits in this workspace, not only this agent’s.',
-                          ),
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(48),
-                    ),
-                    onPressed: _discuss,
-                    icon: const Icon(Icons.chat_bubble_outline),
-                    label: Text(
-                      context.uiText('Bahas di chat', 'Discuss in chat'),
-                    ),
-                  ),
-                ],
-              ),
             ),
           ],
         ),
@@ -174,7 +155,102 @@ class _ChangesScreenState extends State<ChangesScreen> {
     );
   }
 
-  /// Files, then the open files' hunks and lines, as one lazy list.
+  Widget get _tabs => !_decides
+      ? const SizedBox(height: 16)
+      : Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+          child: _Tabs(
+            agent: _agent,
+            onChanged: (v) => _show(agent: v),
+          ),
+        );
+
+  /// A list's page while it has nothing to list.
+  Widget _instead(Widget child) => Column(
+    children: [
+      _tabs,
+      Expanded(child: child),
+    ],
+  );
+
+  Widget _agentPage(
+    BuildContext context,
+    AgentEditsState edits, {
+    required bool busy,
+  }) {
+    if (edits.error != null) {
+      return _instead(
+        _Problem(
+          message: uiErrorText(context, edits.error!),
+          onRetry: () => _edits.load(code: true),
+        ),
+      );
+    }
+    if (edits.files.isEmpty) {
+      return _instead(
+        edits.loading
+            ? const Center(child: CircularProgressIndicator())
+            : EmptyMessage(
+                context.uiText(
+                  'Tidak ada perubahan dari agen yang menunggu.',
+                  'No changes from this agent are waiting.',
+                ),
+                icon: Icons.task_alt,
+              ),
+      );
+    }
+    return AgentEditsView(
+      edits: _edits,
+      busy: busy,
+      top: _tabs,
+      onAllChanges: () => _show(agent: false),
+      onAsk: widget.onDraft == null ? null : _ask,
+    );
+  }
+
+  Widget _allPage(
+    BuildContext context,
+    ChangesState changes, {
+    required bool canDiff,
+  }) {
+    if (changes.loading) {
+      return _instead(const Center(child: CircularProgressIndicator()));
+    }
+    if (changes.error != null) {
+      return _instead(
+        _Problem(
+          message: uiErrorText(context, changes.error!),
+          onRetry: _changes.load,
+        ),
+      );
+    }
+    if (changes.files.isEmpty) {
+      return _instead(
+        EmptyMessage(
+          context.uiText(
+            'Tidak ada perubahan file Git.',
+            'No Git file changes.',
+          ),
+          icon: Icons.task_alt,
+        ),
+      );
+    }
+    final rows = _rows(changes, canDiff);
+    final counts = changes.counts;
+    return ListView.builder(
+      itemCount: rows.length + 1,
+      itemBuilder: (context, i) => i == 0
+          ? _Summary(
+              top: _tabs,
+              files: changes.files.length,
+              added: counts?.$1,
+              removed: counts?.$2,
+            )
+          : rows[i - 1],
+    );
+  }
+
+  /// Files, then the open files' parts, as one lazy list.
   List<Widget> _rows(ChangesState changes, bool canDiff) {
     final rows = <Widget>[];
     for (final file in changes.files) {
@@ -228,26 +304,8 @@ class _ChangesScreenState extends State<ChangesScreen> {
           ),
         );
       }
-      for (final (i, hunk) in diff.hunks.indexed) {
-        final key = '$path#$i';
-        // The first hunk opens with its file; the rest wait for a tap.
-        final hunkOpen = i == 0
-            ? !_closedHunks.contains(key)
-            : _closedHunks.contains(key);
-        rows.add(
-          _HunkHeader(
-            header: hunk.header,
-            open: hunkOpen,
-            onTap: () => setState(() {
-              if (!_closedHunks.remove(key)) _closedHunks.add(key);
-            }),
-          ),
-        );
-        if (hunkOpen) {
-          for (final line in hunk.lines) {
-            rows.add(DiffLineRow(line));
-          }
-        }
+      for (final hunk in diff.hunks) {
+        rows.add(DiffPart(hunk: hunk, path: path));
       }
       if (diff.truncated) {
         rows.add(
@@ -262,12 +320,9 @@ class _ChangesScreenState extends State<ChangesScreen> {
       if (widget.onDraft != null) {
         rows.add(
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
             child: OutlinedButton(
-              onPressed: () {
-                context.router.pop();
-                widget.onDraft!(path, false);
-              },
+              onPressed: () => _ask(path),
               child: Text(
                 context.uiText(
                   'Minta ubah file ini…',
@@ -283,14 +338,74 @@ class _ChangesScreenState extends State<ChangesScreen> {
   }
 }
 
+/// "This agent" and "All changes".
+class _Tabs extends StatelessWidget {
+  const _Tabs({required this.agent, required this.onChanged});
+  final bool agent;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    Widget tab(String label, bool value) => Expanded(
+      child: Semantics(
+        button: true,
+        selected: agent == value,
+        child: Material(
+          color: agent == value
+              ? scheme.surfaceContainerHighest
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => onChanged(value),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 42),
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: agent == value
+                          ? scheme.onSurface
+                          : scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        border: Border.all(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Row(
+        children: [
+          tab(context.uiText('Dari agen ini', 'This agent'), true),
+          tab(context.uiText('Semua perubahan', 'All changes'), false),
+        ],
+      ),
+    );
+  }
+}
+
 class _Summary extends StatelessWidget {
   const _Summary({
-    required this.title,
+    required this.top,
     required this.files,
     this.added,
     this.removed,
   });
-  final String title;
+  final Widget top;
   final int files;
   final int? added, removed;
 
@@ -298,40 +413,44 @@ class _Summary extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+      padding: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (title.isNotEmpty && title != 'Terminal')
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Text(
-                title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  context.uiText(
-                    '$files file berubah',
-                    '$files changed ${files == 1 ? 'file' : 'files'}',
+          top,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 3),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    context.uiText(
+                      '$files file berubah',
+                      '$files changed ${files == 1 ? 'file' : 'files'}',
+                    ),
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                  style: TextStyle(color: scheme.onSurfaceVariant),
                 ),
+                if (added != null && removed != null)
+                  DiffCounts(added!, removed!),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              context.uiText(
+                'Semua edit di folder ini, bukan hanya dari agen ini.',
+                'Every edit in this folder, not only this agent’s.',
               ),
-              if (added != null && removed != null)
-                DiffCounts(added!, removed!),
-            ],
+              style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+            ),
           ),
         ],
       ),
@@ -422,51 +541,6 @@ class _FileRow extends StatelessWidget {
                   ),
                 ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HunkHeader extends StatelessWidget {
-  const _HunkHeader({
-    required this.header,
-    required this.open,
-    required this.onTap,
-  });
-  final String header;
-  final bool open;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      expanded: open,
-      child: Material(
-        color: scheme.secondaryContainer.withValues(alpha: .6),
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 16, 12),
-            child: Row(
-              children: [
-                Icon(open ? Icons.expand_more : Icons.chevron_right, size: 20),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    header,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
-              ],
-            ),
           ),
         ),
       ),

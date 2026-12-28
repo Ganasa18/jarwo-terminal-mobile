@@ -125,7 +125,12 @@ class _SessionScreenState extends State<SessionScreen> {
   void initState() {
     super.initState();
     _client = context.read<TerminalCubit>();
-    _reviews = TurnReviews(_client, widget.id, _addDraft);
+    _reviews = TurnReviews(
+      _client,
+      widget.id,
+      _addDraft,
+      openChanges: () => _show(SessionView.changes),
+    );
     _chatImages = ChatImages(_fetchImage);
     _qa = QaFeed(_client, widget.id, () {
       if (mounted) setState(() {});
@@ -228,9 +233,9 @@ class _SessionScreenState extends State<SessionScreen> {
   void _show(SessionView view) {
     if (view == SessionView.changes) {
       unawaited(
-        context.router.push<void>(
-          ChangesRoute(sessionId: widget.id, onDraft: _draft),
-        ),
+        context.router
+            .push<void>(ChangesRoute(sessionId: widget.id, onDraft: _draft))
+            .then((_) => _reviews.refresh()),
       );
       return;
     }

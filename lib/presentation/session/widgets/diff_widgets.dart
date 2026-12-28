@@ -3,9 +3,24 @@ import 'package:jarwo_terminal_mobile/domain/models/session/session_review.dart'
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
+/// The colours of what was added and removed, readable on both themes.
+abstract final class DiffInk {
+  static bool _dark(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark;
+  static Color added(BuildContext context) =>
+      _dark(context) ? const Color(0xff5fbf85) : const Color(0xff1a7f45);
+  static Color removed(BuildContext context) =>
+      _dark(context) ? const Color(0xffe5767c) : const Color(0xffc4323a);
+  static Color warning(BuildContext context) =>
+      AppColors.ink(context, AppColors.ask);
+}
+
 class DiffCounts extends StatelessWidget {
-  const DiffCounts(this.added, this.removed, {super.key});
+  const DiffCounts(this.added, this.removed, {super.key, this.muted = false});
   final int added, removed;
+
+  /// Decided already: no longer asking for attention.
+  final bool muted;
 
   @override
   Widget build(BuildContext context) => Text.rich(
@@ -13,16 +28,24 @@ class DiffCounts extends StatelessWidget {
       children: [
         TextSpan(
           text: '+$added',
-          style: const TextStyle(color: AppColors.done),
+          style: muted ? null : TextStyle(color: DiffInk.added(context)),
         ),
-        const TextSpan(text: '  '),
-        TextSpan(
-          text: '−$removed',
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
-        ),
+        if (removed > 0 || added == 0) ...[
+          const TextSpan(text: '  '),
+          TextSpan(
+            text: '−$removed',
+            style: muted ? null : TextStyle(color: DiffInk.removed(context)),
+          ),
+        ],
       ],
     ),
-    style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
+    maxLines: 1,
+    style: TextStyle(
+      fontSize: 13,
+      fontWeight: muted ? null : FontWeight.w600,
+      color: muted ? Theme.of(context).colorScheme.onSurfaceVariant : null,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    ),
   );
 }
 

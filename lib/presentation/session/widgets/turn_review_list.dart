@@ -11,9 +11,8 @@ import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
 class TurnReviewList extends StatefulWidget {
-  const TurnReviewList({super.key, required this.turn, this.inline = false});
+  const TurnReviewList({super.key, required this.turn});
   final ReviewTurn turn;
-  final bool inline;
   @override
   State<TurnReviewList> createState() => _TurnReviewListState();
 }
@@ -61,15 +60,11 @@ class _TurnReviewListState extends State<TurnReviewList> {
     }
   }
 
-  Future<void> _detail() async {
-    await context.router.push(TurnReviewRoute(turn: turn));
-  }
-
   Future<void> _restore([Json? file]) async {
     final changed = await context.router.push<bool>(
       TurnRestoreRoute(turn: turn, initial: file),
     );
-    if (changed == true && mounted && !widget.inline) {
+    if (changed == true && mounted) {
       context.router.pop();
     }
   }
@@ -86,7 +81,7 @@ class _TurnReviewListState extends State<TurnReviewList> {
     );
     if (report == null || !mounted) return;
     turn.feed.draft(report);
-    if (!widget.inline) context.router.pop();
+    context.router.pop();
   }
 
   void _mark(String path) {
@@ -150,9 +145,7 @@ class _TurnReviewListState extends State<TurnReviewList> {
               ),
             if (lines.isNotEmpty)
               ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: widget.inline ? 240 : 390,
-                ),
+                constraints: const BoxConstraints(maxHeight: 390),
                 child: ListView.builder(
                   primary: false,
                   shrinkWrap: true,
@@ -189,7 +182,7 @@ class _TurnReviewListState extends State<TurnReviewList> {
                 ),
               ],
             ),
-            if (!workspace && !widget.inline && f['can_restore'] == true)
+            if (!workspace && f['can_restore'] == true)
               TextButton.icon(
                 icon: const Icon(Icons.restore),
                 label: Text(c.uiText('Pulihkan file', 'Restore file')),
@@ -279,7 +272,6 @@ class _TurnReviewListState extends State<TurnReviewList> {
           .toList();
       final next = matches.where((f) => !seen.contains(f['path'])).toList();
       final list = onlyNew ? next : matches;
-      final inline = widget.inline;
       final n = all.length;
       final complete = n > 0 && done == n;
       final header = Padding(
@@ -311,28 +303,21 @@ class _TurnReviewListState extends State<TurnReviewList> {
               children: [
                 Expanded(
                   child: Text(
-                    [
-                      if (inline) c.uiText('Giliran ini', 'This turn'),
-                      c.uiText(
-                        '$done dari $n ditinjau',
-                        '$done of $n reviewed',
-                      ),
-                    ].join(' · '),
+                    c.uiText('$done dari $n ditinjau', '$done of $n reviewed'),
                     style: Theme.of(c).textTheme.bodySmall,
                   ),
                 ),
-                if (!inline)
-                  TextButton.icon(
-                    icon: Icon(
-                      onlyNew ? Icons.check : Icons.filter_list,
-                      size: 18,
-                    ),
-                    label: Text(c.uiText('Belum ditinjau', 'Unreviewed')),
-                    onPressed: () => setState(() => onlyNew = !onlyNew),
+                TextButton.icon(
+                  icon: Icon(
+                    onlyNew ? Icons.check : Icons.filter_list,
+                    size: 18,
                   ),
+                  label: Text(c.uiText('Belum ditinjau', 'Unreviewed')),
+                  onPressed: () => setState(() => onlyNew = !onlyNew),
+                ),
               ],
             ),
-            if (!inline && n > 0)
+            if (n > 0)
               LinearProgressIndicator(value: done / n, color: AppColors.done),
           ],
         ),
@@ -343,25 +328,10 @@ class _TurnReviewListState extends State<TurnReviewList> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (inline) header,
-            for (final f in inline ? list.take(4) : list) ...[
-              const Divider(height: 1),
-              _file(f),
-            ],
-            if (inline) ...[
-              const Divider(height: 1),
-              TextButton.icon(
-                onPressed: _detail,
-                icon: const Icon(Icons.open_in_new, size: 16),
-                label: Text(
-                  c.uiText('Lihat semua perubahan', 'View all changes'),
-                ),
-              ),
-            ],
+            for (final f in list) ...[const Divider(height: 1), _file(f)],
           ],
         ),
       );
-      if (inline) return card;
       final pending = turn.files.where((e) => e['restored'] != true);
       return Scaffold(
         appBar: AppBar(
