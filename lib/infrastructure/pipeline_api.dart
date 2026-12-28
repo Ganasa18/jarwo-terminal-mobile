@@ -58,8 +58,12 @@ class UiManifest {
   UiManifest.fromJson(Json j)
     : design = text(j, 'design'),
       version = text(j, 'version'),
+      drawing = j['drawing'] == true,
       screens = objects(j['screens']).map(UiScreen.fromJson).toList();
   final String design, version;
+
+  /// The PC is still drawing: screens without a picture get one later.
+  final bool drawing;
   final List<UiScreen> screens;
 }
 
@@ -150,6 +154,7 @@ class RemotePipelineApi implements PipelineApi {
         await _client.request('pipeline_ui_manifest', {
           'root': root,
           'name': name,
+          'partial': true,
         }, const Duration(minutes: 1)),
       );
 

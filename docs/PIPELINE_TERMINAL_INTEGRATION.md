@@ -46,7 +46,7 @@ timeout. Untuk aksi, HP menganggap timeout sebagai "hasil belum diketahui".
 | `pipeline_list` | `root` | `spec::list` + ringkasan `pipeline.json` + pertanyaan yang menunggu | `{blueprints:[…], questions:[…]}` |
 | `pipeline_open` | `root, name` | `pipeline::open` + `spec::open` | isi `pipeline::open` + `revision` + `spec` |
 | `pipeline_document` | `root, name, file` | `spec::doc` (hanya `.md` di folder blueprint) | `{text}` |
-| `pipeline_ui_manifest` | `root, name` | layar desain yang ditautkan, dirender ke PNG | `{design, version, screens:[{name, path, width, height, flows:["A1"]}]}` |
+| `pipeline_ui_manifest` | `root, name` | layar desain yang ditautkan, dirender ke PNG | `{design, version, screens:[{name, path, width, height, flows:["A1"]}], drawing}` — dengan `partial: true` PC langsung menjawab; selama `drawing` benar, layar yang belum jadi punya `path` kosong dan HP bertanya lagi tiap 2 detik |
 | `pipeline_subscribe` / `pipeline_unsubscribe` | `root, name` | daftarkan koneksi untuk event blueprint ini | `{}` |
 | `pipeline_action_status` | `operation_id` | hasil aksi yang balasannya hilang | `{status: done\|failed\|unknown, message?, …payload open}` |
 
