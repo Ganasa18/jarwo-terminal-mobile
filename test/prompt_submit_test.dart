@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:jarwo_terminal_mobile/domain/prompt_submit.dart';
+import 'package:jarwo_terminal_mobile/core/services/terminal/prompt_submit.dart';
 import 'package:test/test.dart';
 
 void main() {

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jarwo_terminal_mobile/domain/design.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/design.dart';
 
 void main() {
   test('a region is told in percent and original pixels', () {

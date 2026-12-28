@@ -4,21 +4,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jarwo_terminal_mobile/modules/pipeline/controllers/pipeline_cubit.dart';
-import 'package:jarwo_terminal_mobile/modules/sessions/controllers/terminal_cubit.dart';
-import 'package:jarwo_terminal_mobile/domain/credentials.dart';
-import 'package:jarwo_terminal_mobile/infrastructure/pipeline_api.dart';
-import 'package:jarwo_terminal_mobile/infrastructure/pipeline_demo.dart';
+import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
+import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/pipeline_repository_impl.dart';
+import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/demo_pipeline_repository.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/modules/pipeline/views/agent_settings_page.dart';
-import 'package:jarwo_terminal_mobile/modules/pipeline/views/blueprint_page.dart';
-import 'package:jarwo_terminal_mobile/modules/pipeline/views/flow_diagram_page.dart';
-import 'package:jarwo_terminal_mobile/modules/pipeline/views/interview_page.dart';
-import 'package:jarwo_terminal_mobile/modules/pipeline/views/new_blueprint_page.dart';
-import 'package:jarwo_terminal_mobile/modules/pipeline/views/review_page.dart';
-import 'package:jarwo_terminal_mobile/modules/pipeline/views/tasks_page.dart';
-import 'package:jarwo_terminal_mobile/modules/home/views/shell_page.dart';
-import 'package:jarwo_terminal_mobile/theme/terminal_theme.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/agent_settings_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/blueprint_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/flow_diagram_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/interview_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/new_blueprint_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/review_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/tasks_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/main/main_screen.dart';
+import 'package:jarwo_terminal_mobile/theme/app_theme.dart';
 
 class _NoCredentials implements CredentialStore {
   @override

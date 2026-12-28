@@ -3,8 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jarwo_terminal_mobile/domain/chat.dart';
-import 'package:jarwo_terminal_mobile/modules/sessions/views/widgets/chat_view.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/chat_view.dart';
 
 void main() {
   const pc = r'C:\Users\Tester\AppData\Local\JarwoTerminal\pasted\123.png';

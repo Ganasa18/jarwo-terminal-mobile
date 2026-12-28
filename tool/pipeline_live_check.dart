@@ -9,10 +9,10 @@
 import 'dart:async';
 import 'dart:io';
 
-import '../lib/modules/sessions/controllers/terminal_cubit.dart';
-import '../lib/domain/credentials.dart';
-import '../lib/domain/pairing.dart';
-import '../lib/infrastructure/pipeline_api.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/pairing_code.dart';
+import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/pipeline_repository_impl.dart';
 
 class _MemoryStore implements CredentialStore {
   SavedPc? value;

@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jarwo_terminal_mobile/domain/credentials.dart';
-import 'package:jarwo_terminal_mobile/modules/sessions/controllers/screen_reader.dart';
-import 'package:jarwo_terminal_mobile/modules/sessions/controllers/terminal_cubit.dart';
-import 'package:jarwo_terminal_mobile/modules/sessions/views/session_page.dart';
-import 'package:jarwo_terminal_mobile/modules/sessions/views/widgets/menu_card.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
+import 'package:jarwo_terminal_mobile/core/services/terminal/screen_reader.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/session_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/menu_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xterm/xterm.dart';
 

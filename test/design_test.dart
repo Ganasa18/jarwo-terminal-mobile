@@ -2,10 +2,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jarwo_terminal_mobile/modules/sessions/views/widgets/chat_view.dart';
-import 'package:jarwo_terminal_mobile/modules/sessions/views/widgets/design_card.dart';
-import 'package:jarwo_terminal_mobile/domain/chat.dart';
-import 'package:jarwo_terminal_mobile/domain/design.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/chat_view.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/design_card.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/design.dart';
 
 ChatItem _design(String id) => ChatItem(
   ChatKind.tool,

@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'app.dart';
-import 'modules/sessions/controllers/terminal_cubit.dart';
-import 'infrastructure/credential_store.dart';
+import 'package:jarwo_terminal_mobile/app.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/infrastructure/repositories/credential/credential_repository_impl.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();

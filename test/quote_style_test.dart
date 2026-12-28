@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jarwo_terminal_mobile/shared/widgets/code_view.dart';
-import 'package:jarwo_terminal_mobile/theme/terminal_theme.dart';
+import 'package:jarwo_terminal_mobile/core/components/code/code_view.dart';
+import 'package:jarwo_terminal_mobile/theme/app_theme.dart';
 
 void main() {
   for (final brightness in Brightness.values) {

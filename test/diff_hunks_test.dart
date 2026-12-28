@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jarwo_terminal_mobile/domain/session_review.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/session_review.dart';
 
 void main() {
   test('hunks keep old and new line numbers', () {

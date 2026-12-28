@@ -1,14 +1,14 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:jarwo_terminal_mobile/modules/pipeline/controllers/pipeline_cubit.dart';
-import 'package:jarwo_terminal_mobile/modules/sessions/controllers/terminal_cubit.dart';
-import 'package:jarwo_terminal_mobile/domain/credentials.dart';
-import 'package:jarwo_terminal_mobile/domain/flow_diagram.dart';
-import 'package:jarwo_terminal_mobile/domain/pipeline.dart';
-import 'package:jarwo_terminal_mobile/domain/pipeline_steps.dart';
-import 'package:jarwo_terminal_mobile/infrastructure/pipeline_api.dart';
-import 'package:jarwo_terminal_mobile/infrastructure/pipeline_demo.dart';
+import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/flow_diagram.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_steps.dart';
+import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/pipeline_repository_impl.dart';
+import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/demo_pipeline_repository.dart';
 import 'package:test/test.dart';
 
 class _NoCredentials implements CredentialStore {
