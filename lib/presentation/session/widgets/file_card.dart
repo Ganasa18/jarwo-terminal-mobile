@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:jarwo_terminal_mobile/core/utils/error_text.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/attachment.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/shared_file.dart';
 import 'package:jarwo_terminal_mobile/infrastructure/services/file_transfer_service.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';

@@ -1,16 +1,7 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
-import 'package:jarwo_terminal_mobile/infrastructure/services/file_transfer_service.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/attachment.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/file_card.dart';
-
-class PendingImage {
-  const PendingImage(this.name, this.mime, this.bytes);
-
-  final String name, mime;
-  final Uint8List bytes;
-}
 
 const terminalKeys = [
   ('Esc', '\x1b'),

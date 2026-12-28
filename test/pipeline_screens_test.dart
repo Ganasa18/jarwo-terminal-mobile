@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'helpers/test_app.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
@@ -17,8 +18,6 @@ import 'package:jarwo_terminal_mobile/presentation/pipeline/new_blueprint_screen
 import 'package:jarwo_terminal_mobile/presentation/pipeline/review_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/tasks_screen.dart';
 import 'package:jarwo_terminal_mobile/theme/app_theme.dart';
-
-import 'helpers/test_app.dart';
 
 class _NoCredentials implements CredentialRepository {
   @override

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'helpers/test_app.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
@@ -13,8 +14,6 @@ import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/task_sheets.
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/qa_card.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/qa_feed.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/qa_media.dart';
-
-import 'helpers/test_app.dart';
 
 class _Store extends Fake implements CredentialRepository {}
 

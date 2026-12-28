@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'helpers/test_app.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,8 +16,6 @@ import 'package:jarwo_terminal_mobile/presentation/session/test_full_screen.dart
 import 'package:jarwo_terminal_mobile/presentation/session/test_watch_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/test_card.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/test_feed.dart';
-
-import 'helpers/test_app.dart';
 
 const _wide =
     '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDACgcHiMeGSgjISMtKygwPGRBPDc3PHtYXUlkkYCZ'

@@ -7,27 +7,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/core/utils/json.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/attachment.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/shared_file.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-/// A document in the message box: a copy on this phone still to be sent, or
-/// one that already is on the PC ([remote]).
-class PendingFile {
-  PendingFile(this.name, this.size, {this.local = '', this.remote = ''});
-
-  final String name, local;
-  final int size;
-  String remote;
-
-  /// How much of it the PC has, 0 to 1; null while nothing is being sent.
-  double? progress;
-
-  /// Its copy in the cache is of no more use.
-  void discard() {
-    if (local.isEmpty) return;
-    unawaited(File(local).delete().then((_) {}, onError: (Object _) {}));
-  }
-}
 
 enum TransferState { none, running, saved, failed }
 

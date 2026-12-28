@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:jarwo_terminal_mobile/bloc/session/session_state.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
 import 'package:jarwo_terminal_mobile/core/components/status/status_dot.dart';
 import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_session.dart';
@@ -7,7 +8,7 @@ import 'package:jarwo_terminal_mobile/presentation/main/widgets/main_header.dart
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
 /// A view of the session the menu can switch to: id, icon, label.
-typedef SessionView = (int, IconData, String);
+typedef SessionViewItem = (SessionView, IconData, String);
 
 String _sessionStatus(
   BuildContext context,
@@ -28,7 +29,7 @@ String _sessionStatus(
 }
 
 /// The session page's bar: title, status dot, and the menu of views and
-/// actions. [onAction] gets `view:<n>`, `handoff`, `forget`, `stop` or
+/// actions. [onAction] gets `view:<name>`, `handoff`, `forget`, `stop` or
 /// `resume`.
 PreferredSizeWidget sessionAppBar(
   BuildContext context, {
@@ -37,8 +38,8 @@ PreferredSizeWidget sessionAppBar(
   required String agentName,
   required bool busy,
   required bool pending,
-  required List<SessionView> views,
-  required int tab,
+  required List<SessionViewItem> views,
+  required SessionView tab,
   required ValueChanged<String> onAction,
   VoidCallback? openTerminal,
   Widget? leading,
@@ -78,7 +79,7 @@ PreferredSizeWidget sessionAppBar(
         ),
       for (final (view, icon, label) in views)
         PopupMenuItem(
-          value: 'view:$view',
+          value: 'view:${view.name}',
           child: ListTile(
             contentPadding: EdgeInsets.zero,
             leading: Icon(icon),

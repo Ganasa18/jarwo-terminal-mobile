@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/attachment.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/presentation/session/widgets/composer.dart';
 
 const _imageChannel = MethodChannel('id.jarwo.terminal/images');
 const _maxImageBytes = 10 * 1024 * 1024;

@@ -1,3 +1,4 @@
+import 'helpers/test_app.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
@@ -7,8 +8,6 @@ import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_
 import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/demo_pipeline_repository.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/theme/app_theme.dart';
-
-import 'helpers/test_app.dart';
 
 class _NoCredentials implements CredentialRepository {
   @override
