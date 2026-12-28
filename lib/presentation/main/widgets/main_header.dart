@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:jarwo_terminal_mobile/bloc/shell/shell_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
@@ -37,13 +38,13 @@ PreferredSizeWidget shellAppBar(
   List<Widget> actions = const [],
 }) {
   final state = context.watch<TerminalCubit>().state;
-  final shell = MainScreen.of(context);
+  final shell = context.watch<ShellCubit>().state;
   return AppBar(
     titleSpacing: 0,
     leading: IconButton(
       tooltip: context.uiText('Daftar sesi', 'Sessions'),
       icon: const Icon(Icons.view_sidebar_outlined),
-      onPressed: shell.shell.openDrawer,
+      onPressed: () => MainScreen.openDrawer(context),
     ),
     title: ShellTitle(
       title: title,

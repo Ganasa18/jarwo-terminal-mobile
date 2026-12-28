@@ -1,11 +1,10 @@
 import 'dart:convert';
 
+import 'package:jarwo_terminal_mobile/domain/repositories/draft/draft_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Unsent message text per session, kept on the phone so it survives the
-/// app being closed. Pictures are too large for this and stay in memory.
-class DraftStore {
-  const DraftStore._();
+class DraftRepositoryImpl implements DraftRepository {
+  const DraftRepositoryImpl();
 
   static const _key = 'jarwo_terminal.drafts.v1';
 
@@ -22,16 +21,18 @@ class DraftStore {
     }
   }
 
-  static Future<String> read(String id) async {
+  @override
+  Future<String> read(String session) async {
     final prefs = await SharedPreferences.getInstance();
-    return (await _all(prefs))[id] ?? '';
+    return (await _all(prefs))[session] ?? '';
   }
 
-  static Future<void> write(String id, String text) async {
+  @override
+  Future<void> write(String session, String text) async {
     final prefs = await SharedPreferences.getInstance();
     final drafts = await _all(prefs)
-      ..remove(id);
-    if (text.trim().isNotEmpty) drafts[id] = text;
+      ..remove(session);
+    if (text.trim().isNotEmpty) drafts[session] = text;
     while (drafts.length > _limit) {
       drafts.remove(drafts.keys.first);
     }

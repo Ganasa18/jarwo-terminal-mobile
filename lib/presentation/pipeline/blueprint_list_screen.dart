@@ -1,3 +1,4 @@
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
@@ -10,12 +11,14 @@ import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_caps.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/routing/app_navigation.dart';
+import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
 enum _Filter { all, owner, active, done }
 
 /// The Pipeline tab: the blueprints of one workspace on the PC.
+@RoutePage()
 class BlueprintListScreen extends StatefulWidget {
   const BlueprintListScreen({super.key});
 
@@ -53,7 +56,7 @@ class _BlueprintListScreenState extends State<BlueprintListScreen> {
       floatingActionButton: state.canAct(PipelineCaps.interview)
           ? FloatingActionButton.extended(
               onPressed: () =>
-                  Navigator.of(context).push<void>(AppRoutes.newBlueprint()),
+                  context.router.push<void>(const NewBlueprintRoute()),
               icon: const Icon(Icons.add),
               label: Text(context.uiText('Blueprint baru', 'New blueprint')),
             )
@@ -238,7 +241,7 @@ class BlueprintTile extends StatelessWidget {
     final (label, color) = _headline(context, b);
     return Panel(
       accent: b.needsOwner ? AppColors.ask : null,
-      onTap: () => AppRoutes.openBlueprint(context, b.name),
+      onTap: () => context.openBlueprint(b.name),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

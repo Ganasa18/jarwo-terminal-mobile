@@ -3,14 +3,14 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:jarwo_terminal_mobile/bloc/shell/shell_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
 import 'package:jarwo_terminal_mobile/core/components/dialog/forget_session_dialog.dart';
 import 'package:jarwo_terminal_mobile/core/components/motion/motion.dart';
 import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_session.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/presentation/main/main_screen.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/routing/app_navigation.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
 /// What a session is doing, in a few words.
@@ -55,7 +55,7 @@ class SessionGroups extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scope = MainScreen.of(context);
+    final scope = context.watch<ShellCubit>().state;
     final groups = <String, List<TerminalSession>>{};
     for (final s in sessions) {
       final project = s.projectName;
@@ -191,7 +191,9 @@ class SessionTile extends StatelessWidget {
     final agent = state.agent(s.agent)?.name;
     final title =
         label ??
-        (s.projectName.isEmpty ? state.sessionTitle(s, english: context.english) : s.projectName);
+        (s.projectName.isEmpty
+            ? state.sessionTitle(s, english: context.english)
+            : s.projectName);
     final detail =
         s.detail.isNotEmpty && s.alive && s.detail != 'menunggu input'
         ? s.detail
@@ -205,7 +207,7 @@ class SessionTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => AppRoutes.openSession(context, s.id),
+          onTap: () => context.openSession(s.id),
           onLongPress: () => unawaited(_actions(context)),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 56),
@@ -278,7 +280,6 @@ class SessionTile extends StatelessWidget {
   }
 
   Future<void> _actions(BuildContext context) async {
-    final shell = MainScreen.maybeOf(context);
     final client = context.read<TerminalCubit>();
     final canForget = state.capabilities.contains('forget');
     final choice = await showModalBottomSheet<String>(
@@ -288,18 +289,15 @@ class SessionTile extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (shell != null)
-              ListTile(
-                leading: Icon(
-                  pinned ? Icons.push_pin : Icons.push_pin_outlined,
-                ),
-                title: Text(
-                  pinned
-                      ? context.uiText('Lepas sematan', 'Unpin')
-                      : context.uiText('Sematkan', 'Pin'),
-                ),
-                onTap: () => Navigator.of(sheet).pop('pin'),
+            ListTile(
+              leading: Icon(pinned ? Icons.push_pin : Icons.push_pin_outlined),
+              title: Text(
+                pinned
+                    ? context.uiText('Lepas sematan', 'Unpin')
+                    : context.uiText('Sematkan', 'Pin'),
               ),
+              onTap: () => Navigator.of(sheet).pop('pin'),
+            ),
             if (canForget)
               ListTile(
                 leading: const Icon(Icons.delete_outline),
@@ -311,10 +309,11 @@ class SessionTile extends StatelessWidget {
       ),
     );
     if (!context.mounted) return;
-    if (choice == 'pin') shell?.togglePin(session.id);
+    if (choice == 'pin') context.read<ShellCubit>().togglePin(session.id);
     if (choice == 'forget' &&
-        await confirmForgetSession(context, client, session)) {
-      shell?.closeSession(session.id);
+        await confirmForgetSession(context, client, session) &&
+        context.mounted) {
+      context.closeSession(session.id);
     }
   }
 }

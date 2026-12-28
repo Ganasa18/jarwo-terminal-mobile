@@ -3,8 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/core/utils/json.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/review/review_progress_repository.dart';
+import 'package:jarwo_terminal_mobile/injection/injector.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/turn_review_list.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class TurnReviews {
   TurnReviews(this.pc, this.session, this.draft);
@@ -37,7 +38,7 @@ class ReviewTurn extends ChangeNotifier {
   final TurnReviews feed;
   Json data;
   String get key => text(data, 'turn');
-  String get pref => 'turnReview.${feed.session}.$key';
+  final _progress = inject<ReviewProgressRepository>();
   List<Json> get files => objects(data['files']);
   final reviewed = <String>{};
   bool closed = false;
@@ -49,31 +50,17 @@ class ReviewTurn extends ChangeNotifier {
   }
 
   Future<void> _load() async {
-    try {
-      final store = await SharedPreferences.getInstance();
-      if (!closed && !editedLocally) {
-        reviewed.addAll(store.getStringList(pref) ?? []);
-        notifyListeners();
-      }
-    } on Object {
-      /* Progress remains available in this chat. */
-    }
+    final seen = await _progress.reviewed(feed.session, key);
+    if (closed || editedLocally) return;
+    reviewed.addAll(seen);
+    notifyListeners();
   }
 
   void mark(String path) {
     if (!reviewed.add(path)) reviewed.remove(path);
     notifyListeners();
     editedLocally = true;
-    unawaited(_save());
-  }
-
-  Future<void> _save() async {
-    try {
-      final store = await SharedPreferences.getInstance();
-      await store.setStringList(pref, reviewed.toList());
-    } on Object {
-      /* In-memory progress still works. */
-    }
+    unawaited(_progress.save(feed.session, key, reviewed.toList()));
   }
 
   Future<Json> call(String type, [Json args = const {}]) =>

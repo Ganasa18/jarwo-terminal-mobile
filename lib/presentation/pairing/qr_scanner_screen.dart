@@ -1,7 +1,9 @@
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+@RoutePage()
 class QrScannerScreen extends StatefulWidget {
   const QrScannerScreen({super.key});
   @override
@@ -32,7 +34,7 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
         for (final barcode in capture.barcodes) {
           if (barcode.rawValue != null) {
             _read = true;
-            Navigator.of(context).pop(barcode.rawValue);
+            context.router.pop(barcode.rawValue);
             break;
           }
         }

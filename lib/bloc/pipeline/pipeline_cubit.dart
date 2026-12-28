@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'package:bloc/bloc.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_state.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
 import 'package:jarwo_terminal_mobile/core/utils/json.dart';
+import 'package:jarwo_terminal_mobile/domain/cubit/safe_cubit.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_action.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_caps.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_opened.dart';
@@ -13,7 +13,7 @@ import 'package:jarwo_terminal_mobile/domain/repositories/pipeline/pipeline_repo
 
 /// Pipeline on the phone: reads what the PC reports and sends the owner's
 /// decisions. The PC enforces every gate; nothing here is queued or retried.
-class PipelineCubit extends Cubit<PipelineState> {
+class PipelineCubit extends SafeCubit<PipelineState> {
   PipelineCubit(this._api, this._terminal, {int Function()? clock})
     : _clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch),
       super(PipelineState(demo: _api.demo)) {
@@ -43,7 +43,9 @@ class PipelineCubit extends Cubit<PipelineState> {
     }
     if (_api.demo && root.isEmpty) root = 'demo';
     final rootChanged = root != state.root;
-    emit(state.copy(online: online, capabilities: t.capabilities, root: root));
+    emit(
+      state.copyWith(online: online, capabilities: t.capabilities, root: root),
+    );
     if (!online || !state.can(PipelineCaps.read)) return;
     if (!wasOnline || rootChanged) {
       unawaited(loadList());
@@ -79,13 +81,13 @@ class PipelineCubit extends Cubit<PipelineState> {
     if (previous.isNotEmpty) unawaited(_unsubscribe(previous));
     _openGeneration++;
     emit(
-      state.copy(
+      state.copyWith(
         root: root,
         blueprints: const [],
         questions: const [],
         openName: '',
-        snapshot: () => null,
-        spec: () => null,
+        snapshot: null,
+        spec: null,
       ),
     );
     unawaited(loadList());
@@ -97,12 +99,12 @@ class PipelineCubit extends Cubit<PipelineState> {
     }
     final generation = ++_listGeneration;
     final root = state.root;
-    emit(state.copy(listLoading: true, listError: () => null));
+    emit(state.copyWith(listLoading: true, listError: null));
     try {
       final list = await _api.list(root);
       if (generation != _listGeneration || isClosed) return;
       emit(
-        state.copy(
+        state.copyWith(
           blueprints: list.blueprints,
           questions: list.questions,
           listLoading: false,
@@ -111,7 +113,7 @@ class PipelineCubit extends Cubit<PipelineState> {
       );
     } on Object catch (error) {
       if (generation != _listGeneration || isClosed) return;
-      emit(state.copy(listLoading: false, listError: () => _message(error)));
+      emit(state.copyWith(listLoading: false, listError: _message(error)));
     }
   }
 
@@ -120,11 +122,11 @@ class PipelineCubit extends Cubit<PipelineState> {
       if (state.openName.isNotEmpty) unawaited(_unsubscribe(state.openName));
       _openGeneration++;
       emit(
-        state.copy(
+        state.copyWith(
           openName: name,
-          snapshot: () => null,
-          spec: () => null,
-          openError: () => null,
+          snapshot: null,
+          spec: null,
+          openError: null,
           openSyncedMs: 0,
         ),
       );
@@ -137,21 +139,21 @@ class PipelineCubit extends Cubit<PipelineState> {
     if (state.openName != name) return;
     unawaited(_unsubscribe(name));
     _openGeneration++;
-    emit(state.copy(openName: '', snapshot: () => null, spec: () => null));
+    emit(state.copyWith(openName: '', snapshot: null, spec: null));
   }
 
   Future<void> refreshOpen() async {
     final name = state.openName;
     if (name.isEmpty || !state.online || !state.can(PipelineCaps.read)) return;
     final generation = ++_openGeneration;
-    emit(state.copy(openLoading: true, openError: () => null));
+    emit(state.copyWith(openLoading: true, openError: null));
     try {
       final opened = await _api.open(state.root, name);
       if (generation != _openGeneration || isClosed) return;
       _applyOpened(opened);
     } on Object catch (error) {
       if (generation != _openGeneration || isClosed) return;
-      emit(state.copy(openLoading: false, openError: () => _message(error)));
+      emit(state.copyWith(openLoading: false, openError: _message(error)));
     }
   }
 
@@ -165,9 +167,9 @@ class PipelineCubit extends Cubit<PipelineState> {
         next.revision > 0 &&
         next.revision < current.revision;
     emit(
-      state.copy(
-        snapshot: keep || next == null ? null : () => next,
-        spec: opened.spec == null ? null : () => opened.spec,
+      state.copyWith(
+        snapshot: keep || next == null ? current : next,
+        spec: opened.spec ?? state.spec,
         openLoading: false,
         openSyncedMs: _clock(),
       ),
@@ -213,7 +215,7 @@ class PipelineCubit extends Cubit<PipelineState> {
     }
     final operationId = newOperationId();
     final blueprint = text(action.params, 'name', state.openName);
-    emit(state.copy(busy: {...state.busy, action.key}));
+    emit(state.copyWith(busy: {...state.busy, action.key}));
     try {
       final outcome = await _api.act(
         PipelineAction(action.type, {
@@ -235,7 +237,7 @@ class PipelineCubit extends Cubit<PipelineState> {
           unawaited(loadList());
         case OutcomeKind.unknown:
           emit(
-            state.copy(
+            state.copyWith(
               uncertain: [
                 ...state.uncertain,
                 UncertainAction(
@@ -254,7 +256,7 @@ class PipelineCubit extends Cubit<PipelineState> {
       return outcome;
     } finally {
       if (!isClosed) {
-        emit(state.copy(busy: {...state.busy}..remove(action.key)));
+        emit(state.copyWith(busy: {...state.busy}..remove(action.key)));
       }
     }
   }
@@ -267,14 +269,14 @@ class PipelineCubit extends Cubit<PipelineState> {
         final outcome = await _api.status(pending.operationId);
         if (isClosed || outcome.kind == OutcomeKind.unknown) continue;
         emit(
-          state.copy(
+          state.copyWith(
             uncertain: [
               for (final u in state.uncertain)
                 if (u.operationId != pending.operationId) u,
             ],
             openError: outcome.kind == OutcomeKind.failed
-                ? () => '${pending.label}: ${outcome.message}'
-                : null,
+                ? '${pending.label}: ${outcome.message}'
+                : state.openError,
           ),
         );
         if (outcome.opened != null && pending.blueprint == state.openName) {
@@ -288,7 +290,7 @@ class PipelineCubit extends Cubit<PipelineState> {
 
   /// The owner checked the session on the PC and closes the notice.
   void dismissUncertain(String operationId) => emit(
-    state.copy(
+    state.copyWith(
       uncertain: [
         for (final u in state.uncertain)
           if (u.operationId != operationId) u,

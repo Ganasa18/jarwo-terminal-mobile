@@ -1,15 +1,13 @@
 import 'dart:async';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
-import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/core/components/code/code_view.dart';
 import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/session_review.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/presentation/session/file_diff_screen.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 
 class SessionSummary extends StatelessWidget {
   const SessionSummary({
@@ -137,7 +135,7 @@ class SessionFiles extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (changes.isEmpty)
+    if (changes.isEmpty) {
       return Center(
         child: Text(
           context.uiText(
@@ -146,6 +144,7 @@ class SessionFiles extends StatelessWidget {
           ),
         ),
       );
+    }
     return ListView(
       children: [
         Padding(
@@ -182,18 +181,12 @@ class SessionFiles extends StatelessWidget {
                   onTap: !canDiff
                       ? null
                       : () {
-                          final client = context.read<TerminalCubit>();
                           unawaited(
-                            Navigator.of(context).push<void>(
-                              AppRoutes.sessionDiff(
-                                (_) => BlocProvider.value(
-                                  value: client,
-                                  child: FileDiffScreen(
-                                    sessionId: sessionId,
-                                    path: path,
-                                    onDraft: onDraft,
-                                  ),
-                                ),
+                            context.router.push<void>(
+                              FileDiffRoute(
+                                sessionId: sessionId,
+                                path: path,
+                                onDraft: onDraft,
                               ),
                             ),
                           );

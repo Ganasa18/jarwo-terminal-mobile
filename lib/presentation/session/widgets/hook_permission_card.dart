@@ -35,13 +35,16 @@ class _HookPermissionCardState extends State<HookPermissionCard> {
     if (!mounted ||
         _acknowledged ||
         WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
-        ModalRoute.of(context)?.isCurrent != true)
+        ModalRoute.of(context)?.isCurrent != true) {
       return;
+    }
     final box = context.findRenderObject();
     if (box is! RenderBox || !box.hasSize) return;
     final top = box.localToGlobal(Offset.zero).dy;
-    if (top + box.size.height <= 0 || top >= MediaQuery.sizeOf(context).height)
+    if (top + box.size.height <= 0 ||
+        top >= MediaQuery.sizeOf(context).height) {
       return;
+    }
     _acknowledged = true;
     context.read<TerminalCubit>().acknowledgePermission(widget.permission);
   }

@@ -22,7 +22,7 @@ class _None implements CredentialRepository {
 class _Pc extends TerminalCubit {
   _Pc(String command) : super(_None()) {
     emit(
-      state.copy(
+      state.copyWith(
         phase: ConnectionPhase.connected,
         capabilities: const {'permissions'},
         sessions: [
@@ -46,6 +46,7 @@ class _Pc extends TerminalCubit {
             'options': ['allow', 'deny'],
           }),
         ],
+        error: null,
       ),
     );
   }

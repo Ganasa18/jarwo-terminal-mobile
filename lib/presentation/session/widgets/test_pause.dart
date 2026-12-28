@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 

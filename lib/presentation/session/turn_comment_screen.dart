@@ -1,11 +1,13 @@
-
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/session_review.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/diff_widgets.dart';
 
+@RoutePage()
 class TurnCommentScreen extends StatefulWidget {
   const TurnCommentScreen({
+    super.key,
     required this.path,
     required this.line,
     required this.number,
@@ -57,13 +59,13 @@ class _TurnCommentScreenState extends State<TurnCommentScreen> {
             FilledButton(
               onPressed: comment.isEmpty
                   ? null
-                  : () => Navigator.pop(context, '$ref\n$comment'),
+                  : () => context.router.pop('$ref\n$comment'),
               child: Text(
                 context.uiText('Tambahkan ke draf chat', 'Add to chat draft'),
               ),
             ),
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => context.router.pop(),
               child: Text(context.uiText('Batal', 'Cancel')),
             ),
           ],

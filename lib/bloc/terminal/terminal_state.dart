@@ -1,8 +1,11 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/agent_permission.dart';
 import 'package:jarwo_terminal_mobile/domain/models/terminal/agent_profile.dart';
 import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_session.dart';
 import 'package:jarwo_terminal_mobile/domain/models/terminal/workspace.dart';
+
+part 'terminal_state.freezed.dart';
 
 enum ConnectionPhase {
   unpaired,
@@ -12,32 +15,33 @@ enum ConnectionPhase {
   reconnecting,
 }
 
-class TerminalState {
-  const TerminalState({
-    this.phase = ConnectionPhase.unpaired,
-    this.pc = '',
-    this.device = '',
-    this.url = '',
-    this.error,
-    this.sessions = const [],
-    this.answeredSessions = const {},
-    this.agents = const [],
-    this.workspaces = const [],
-    this.capabilities = const {},
-    this.usage = const [],
-    this.permissions = const [],
-    this.answeringPermissions = const {},
-    this.syncedMs = 0,
-  });
-  final ConnectionPhase phase;
+/// `equal: false`: every emit reaches the listeners, also when only the
+/// contents of a list changed. The lists come from the PC's frames as they are.
+///
+/// An error belongs to one step: `copyWith(error: null)` unless it stays.
+@Freezed(equal: false, makeCollectionsUnmodifiable: false)
+abstract class TerminalState with _$TerminalState {
+  const factory TerminalState({
+    @Default(ConnectionPhase.unpaired) ConnectionPhase phase,
+    @Default('') String pc,
+    @Default('') String device,
+    @Default('') String url,
+    String? error,
+    @Default(<TerminalSession>[]) List<TerminalSession> sessions,
+    @Default(<String>{}) Set<String> answeredSessions,
+    @Default(<AgentProfile>[]) List<AgentProfile> agents,
+    @Default(<Workspace>[]) List<Workspace> workspaces,
+    @Default(<String>{}) Set<String> capabilities,
+    @Default(<Json>[]) List<Json> usage,
+    @Default(<AgentPermission>[]) List<AgentPermission> permissions,
+    @Default(<String>{}) Set<String> answeringPermissions,
 
-  /// When the PC last sent its session list (0: not since the app started).
-  /// While offline, everything shown is as of this time.
-  final int syncedMs;
-  final String pc, device, url;
-  final String? error;
-  final List<TerminalSession> sessions;
-  final Set<String> answeredSessions;
+    /// When the PC last sent its session list (0: not since the app started).
+    /// While offline, everything shown is as of this time.
+    @Default(0) int syncedMs,
+  }) = _TerminalState;
+
+  const TerminalState._();
 
   bool hasFinishedReply(TerminalSession session) =>
       session.alive &&
@@ -46,12 +50,7 @@ class TerminalState {
 
   bool isFinished(TerminalSession session) =>
       !session.alive || session.status == 'done' || hasFinishedReply(session);
-  final List<AgentProfile> agents;
-  final List<Workspace> workspaces;
-  final Set<String> capabilities;
-  final List<Json> usage;
-  final List<AgentPermission> permissions;
-  final Set<String> answeringPermissions;
+
   AgentPermission? permissionFor(String id) {
     for (final p in permissions) {
       if (p.sessionId == id) return p;
@@ -107,36 +106,4 @@ class TerminalState {
     final agentName = name(session.agent);
     return english ? 'New $agentName' : '$agentName baru';
   }
-
-  TerminalState copy({
-    ConnectionPhase? phase,
-    String? pc,
-    String? device,
-    String? url,
-    String? error,
-    List<TerminalSession>? sessions,
-    Set<String>? answeredSessions,
-    List<AgentProfile>? agents,
-    List<Workspace>? workspaces,
-    Set<String>? capabilities,
-    List<Json>? usage,
-    List<AgentPermission>? permissions,
-    Set<String>? answeringPermissions,
-    int? syncedMs,
-  }) => TerminalState(
-    phase: phase ?? this.phase,
-    pc: pc ?? this.pc,
-    device: device ?? this.device,
-    url: url ?? this.url,
-    error: error,
-    sessions: sessions ?? this.sessions,
-    answeredSessions: answeredSessions ?? this.answeredSessions,
-    agents: agents ?? this.agents,
-    workspaces: workspaces ?? this.workspaces,
-    capabilities: capabilities ?? this.capabilities,
-    usage: usage ?? this.usage,
-    permissions: permissions ?? this.permissions,
-    answeringPermissions: answeringPermissions ?? this.answeringPermissions,
-    syncedMs: syncedMs ?? this.syncedMs,
-  );
 }

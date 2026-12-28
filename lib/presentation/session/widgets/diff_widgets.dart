@@ -1,11 +1,10 @@
-
 import 'package:flutter/material.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/session_review.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
 class DiffCounts extends StatelessWidget {
-  const DiffCounts(this.added, this.removed);
+  const DiffCounts(this.added, this.removed, {super.key});
   final int added, removed;
 
   @override
@@ -28,7 +27,7 @@ class DiffCounts extends StatelessWidget {
 }
 
 class DiffLineRow extends StatelessWidget {
-  const DiffLineRow(this.line);
+  const DiffLineRow(this.line, {super.key});
   final HunkLine line;
 
   @override
@@ -90,7 +89,7 @@ class DiffLineRow extends StatelessWidget {
 }
 
 class DiffNote extends StatelessWidget {
-  const DiffNote(this.message);
+  const DiffNote(this.message, {super.key});
   final String message;
 
   @override

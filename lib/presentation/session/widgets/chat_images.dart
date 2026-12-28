@@ -99,6 +99,7 @@ class ChatAttachment extends StatefulWidget {
   const ChatAttachment(
     this.path,
     this.images, {
+    super.key,
     this.width = 150,
     this.whole = false,
   });
@@ -246,13 +247,12 @@ List<String> chatPictures(List<ChatItem> items, String cwd) {
 }
 
 class ChatGallery extends InheritedWidget {
-  const ChatGallery({required this.paths, required super.child});
+  const ChatGallery({super.key, required this.paths, required super.child});
 
   final List<String> Function() paths;
 
   static List<String> of(BuildContext context) =>
-      context.getInheritedWidgetOfExactType<ChatGallery>()?.paths() ??
-      const [];
+      context.getInheritedWidgetOfExactType<ChatGallery>()?.paths() ?? const [];
 
   @override
   bool updateShouldNotify(ChatGallery old) => false;

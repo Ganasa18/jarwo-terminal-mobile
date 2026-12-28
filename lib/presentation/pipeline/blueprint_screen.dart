@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
@@ -15,11 +16,12 @@ import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/document_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/issue_sheet.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
 /// One blueprint from interview to Kanban: six steps, each with what the
 /// owner can do now. Mirrors the "Ringkasan v2" mockup.
+@RoutePage()
 class BlueprintScreen extends StatefulWidget {
   const BlueprintScreen({super.key, required this.name});
   final String name;
@@ -113,7 +115,7 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
         '"${widget.name}" archived.',
       ),
     );
-    if (ok && context.mounted) Navigator.of(context).pop();
+    if (ok && context.mounted) context.router.pop();
   }
 
   @override
@@ -141,9 +143,9 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
             tooltip: context.uiText('Pengaturan agen', 'Agent settings'),
             onPressed: p == null
                 ? null
-                : () => Navigator.of(
-                    context,
-                  ).push<void>(AppRoutes.agentSettings(widget.name)),
+                : () => context.router.push<void>(
+                    AgentSettingsRoute(name: widget.name),
+                  ),
             icon: const Icon(Icons.tune),
           ),
           if (state.can(PipelineCaps.manage))
@@ -280,34 +282,35 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
     PipelineSnapshot p,
     BlueprintSpec? spec,
   ) {
-    final navigator = Navigator.of(context);
-    Route<void>? route;
+    PageRouteInfo? route;
     switch (step.key) {
       case StepKey.interview:
         final question = context.read<PipelineCubit>().state.questionFor(
           widget.name,
         );
         if (question != null) {
-          route = AppRoutes.interview(widget.name);
+          route = InterviewRoute(name: widget.name);
         } else if (spec != null && spec.files.isNotEmpty) {
           unawaited(showDocuments(context, widget.name, spec));
           return;
         }
       case StepKey.prd || StepKey.alur || StepKey.ui:
         if (step.state == StepStatus.locked) return;
-        route = AppRoutes.review(widget.name, step.stage);
+        route = ReviewRoute(name: widget.name, stage: step.stage);
       case StepKey.issues:
         if (step.state == StepStatus.open) {
           unawaited(showIssueSheet(context, widget.name, p));
           return;
         }
-        if (step.state == StepStatus.done) route = AppRoutes.tasks(widget.name);
+        if (step.state == StepStatus.done) {
+          route = TasksRoute(name: widget.name);
+        }
       case StepKey.tasks:
         if (step.state != StepStatus.locked) {
-          route = AppRoutes.tasks(widget.name);
+          route = TasksRoute(name: widget.name);
         }
     }
-    if (route != null) unawaited(navigator.push<void>(route));
+    if (route != null) unawaited(context.router.push<void>(route));
   }
 }
 

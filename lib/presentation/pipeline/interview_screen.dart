@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
@@ -14,6 +15,7 @@ import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
 /// The interview question an agent waits on (`tanya_pengguna`): choose an
 /// option, type your own, or skip with the agent's suggestion.
+@RoutePage()
 class InterviewScreen extends StatefulWidget {
   const InterviewScreen({super.key, required this.name});
   final String name;

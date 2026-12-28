@@ -37,9 +37,10 @@ Json _set(String id, int at) => {
 class _Pc extends TerminalCubit {
   _Pc() : super(_Store()) {
     emit(
-      state.copy(
+      state.copyWith(
         phase: ConnectionPhase.connected,
         capabilities: const {'designs'},
+        error: null,
       ),
     );
   }

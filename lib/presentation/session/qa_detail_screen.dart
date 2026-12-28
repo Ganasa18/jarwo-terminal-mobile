@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
@@ -8,8 +9,10 @@ import 'package:jarwo_terminal_mobile/presentation/session/widgets/qa_feed.dart'
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/qa_media.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
+@RoutePage()
 class QaDetailScreen extends StatefulWidget {
   const QaDetailScreen({
+    super.key,
     required this.feed,
     required this.id,
     required this.cwd,
@@ -180,7 +183,7 @@ class _QaDetailScreenState extends State<QaDetailScreen> {
                         ],
                       ].join('\n'),
                     );
-                    Navigator.pop(context);
+                    context.router.pop();
                   },
                 ),
               if (run['tester'] == true)
@@ -189,7 +192,7 @@ class _QaDetailScreenState extends State<QaDetailScreen> {
                   label: Text(
                     context.uiText('Buka sesi penguji', 'Open tester session'),
                   ),
-                  onPressed: () => Navigator.pop(context, true),
+                  onPressed: () => context.router.pop(true),
                 ),
             ],
           ),

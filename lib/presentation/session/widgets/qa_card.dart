@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
@@ -94,7 +93,7 @@ class QaCard extends StatelessWidget {
 }
 
 class QaSummary extends StatelessWidget {
-  const QaSummary(this.run);
+  const QaSummary(this.run, {super.key});
   final Json run;
   @override
   Widget build(BuildContext context) {

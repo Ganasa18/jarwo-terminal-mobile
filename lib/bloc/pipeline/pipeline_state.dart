@@ -1,50 +1,41 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/uncertain_action.dart';
 
-class PipelineState {
-  const PipelineState({
-    this.root = '',
-    this.blueprints = const [],
-    this.questions = const [],
-    this.listLoading = false,
-    this.listError,
-    this.listSyncedMs = 0,
-    this.openName = '',
-    this.snapshot,
-    this.spec,
-    this.openLoading = false,
-    this.openError,
-    this.openSyncedMs = 0,
-    this.busy = const {},
-    this.uncertain = const [],
-    this.online = false,
-    this.capabilities = const {},
-    this.demo = false,
-  });
+part 'pipeline_state.freezed.dart';
 
-  /// The workspace on the PC (its path), as `workspaces` lists it.
-  final String root;
-  final List<BlueprintSummary> blueprints;
+/// `equal: false`: every emit reaches the listeners, and the notifications
+/// tell a new answer from the PC by the identity of its lists.
+@Freezed(equal: false, makeCollectionsUnmodifiable: false)
+abstract class PipelineState with _$PipelineState {
+  const factory PipelineState({
+    /// The workspace on the PC (its path), as `workspaces` lists it.
+    @Default('') String root,
+    @Default(<BlueprintSummary>[]) List<BlueprintSummary> blueprints,
 
-  /// Interview questions waiting in this workspace.
-  final List<InterviewQuestion> questions;
-  final bool listLoading;
-  final String? listError;
-  final int listSyncedMs;
+    /// Interview questions waiting in this workspace.
+    @Default(<InterviewQuestion>[]) List<InterviewQuestion> questions,
+    @Default(false) bool listLoading,
+    String? listError,
+    @Default(0) int listSyncedMs,
 
-  /// The blueprint on screen; its data stays as a cache while offline.
-  final String openName;
-  final PipelineSnapshot? snapshot;
-  final BlueprintSpec? spec;
-  final bool openLoading;
-  final String? openError;
-  final int openSyncedMs;
+    /// The blueprint on screen; its data stays as a cache while offline.
+    @Default('') String openName,
+    PipelineSnapshot? snapshot,
+    BlueprintSpec? spec,
+    @Default(false) bool openLoading,
+    String? openError,
+    @Default(0) int openSyncedMs,
 
-  /// Buttons whose action is on its way to the PC.
-  final Set<String> busy;
-  final List<UncertainAction> uncertain;
-  final bool online, demo;
-  final Set<String> capabilities;
+    /// Buttons whose action is on its way to the PC.
+    @Default(<String>{}) Set<String> busy,
+    @Default(<UncertainAction>[]) List<UncertainAction> uncertain,
+    @Default(false) bool online,
+    @Default(<String>{}) Set<String> capabilities,
+    @Default(false) bool demo,
+  }) = _PipelineState;
+
+  const PipelineState._();
 
   bool can(String capability) => demo || capabilities.contains(capability);
 
@@ -54,42 +45,4 @@ class PipelineState {
   InterviewQuestion? questionFor(String blueprint) =>
       questions.where((q) => q.blueprint == blueprint).firstOrNull ??
       (spec?.name == blueprint ? spec?.question : null);
-
-  PipelineState copy({
-    String? root,
-    List<BlueprintSummary>? blueprints,
-    List<InterviewQuestion>? questions,
-    bool? listLoading,
-    String? Function()? listError,
-    int? listSyncedMs,
-    String? openName,
-    PipelineSnapshot? Function()? snapshot,
-    BlueprintSpec? Function()? spec,
-    bool? openLoading,
-    String? Function()? openError,
-    int? openSyncedMs,
-    Set<String>? busy,
-    List<UncertainAction>? uncertain,
-    bool? online,
-    Set<String>? capabilities,
-    bool? demo,
-  }) => PipelineState(
-    root: root ?? this.root,
-    blueprints: blueprints ?? this.blueprints,
-    questions: questions ?? this.questions,
-    listLoading: listLoading ?? this.listLoading,
-    listError: listError == null ? this.listError : listError(),
-    listSyncedMs: listSyncedMs ?? this.listSyncedMs,
-    openName: openName ?? this.openName,
-    snapshot: snapshot == null ? this.snapshot : snapshot(),
-    spec: spec == null ? this.spec : spec(),
-    openLoading: openLoading ?? this.openLoading,
-    openError: openError == null ? this.openError : openError(),
-    openSyncedMs: openSyncedMs ?? this.openSyncedMs,
-    busy: busy ?? this.busy,
-    uncertain: uncertain ?? this.uncertain,
-    online: online ?? this.online,
-    capabilities: capabilities ?? this.capabilities,
-    demo: demo ?? this.demo,
-  );
 }

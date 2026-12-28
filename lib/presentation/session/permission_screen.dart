@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
@@ -14,6 +15,7 @@ import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 /// One hook request in full: who asks, what runs where, what it could
 /// change and how long it stays open. Answers go once through the PC's
 /// one-shot hook; nothing is queued or resent.
+@RoutePage()
 class PermissionScreen extends StatefulWidget {
   const PermissionScreen({
     super.key,
@@ -392,11 +394,7 @@ class _Answer extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(
-                Icons.timer_outlined,
-                size: 18,
-                color: AppColors.ask,
-              ),
+              const Icon(Icons.timer_outlined, size: 18, color: AppColors.ask),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(

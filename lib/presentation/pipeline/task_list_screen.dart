@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
@@ -14,12 +15,13 @@ import 'package:jarwo_terminal_mobile/presentation/main/widgets/main_header.dart
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/add_task_sheet.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/task_sheets.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 
 /// Status filters, as the PC names card states.
 const _filters = ['', 'dikerjakan', 'review', 'qa', 'terblokir', 'selesai'];
 
 /// The Kanban of one blueprint as a vertical list, filtered by status.
+@RoutePage()
 class TaskListScreen extends StatefulWidget {
   const TaskListScreen({super.key});
 
@@ -93,7 +95,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
     );
     if (picked == null || !mounted) return;
     if (picked.isEmpty) {
-      unawaited(Navigator.of(context).push<void>(AppRoutes.blueprints()));
+      unawaited(context.router.push<void>(const BlueprintListRoute()));
       return;
     }
     _chosen = picked;
@@ -134,7 +136,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
                     ),
                     icon: const Icon(Icons.view_kanban_outlined),
                     onPressed: () => unawaited(
-                      Navigator.of(context).push<void>(AppRoutes.tasks(name)),
+                      context.router.push<void>(TasksRoute(name: name)),
                     ),
                   ),
                 if (p != null && online && p.cards.length < maxCards)

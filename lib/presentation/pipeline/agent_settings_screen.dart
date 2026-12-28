@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
@@ -12,6 +13,7 @@ import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.
 
 /// "Pengaturan agen": reviewers per gate, the generator, the worker, and
 /// how many tasks run at once. Saved together (pipeline.rs `settings_save`).
+@RoutePage()
 class AgentSettingsScreen extends StatefulWidget {
   const AgentSettingsScreen({super.key, required this.name});
   final String name;

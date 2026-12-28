@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/session_review.dart';
@@ -10,8 +11,9 @@ import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
 enum _Stage { options, one, select, confirm, conflict, compare, complete }
 
+@RoutePage()
 class TurnRestoreScreen extends StatefulWidget {
-  const TurnRestoreScreen({required this.turn, this.initial});
+  const TurnRestoreScreen({super.key, required this.turn, this.initial});
   final ReviewTurn turn;
   final Json? initial;
   @override
@@ -214,7 +216,7 @@ class _TurnRestoreScreenState extends State<TurnRestoreScreen> {
   void back() {
     if (working) return;
     if (stage == _Stage.complete) {
-      Navigator.pop(context, true);
+      context.router.pop(true);
       return;
     }
     if (stage == _Stage.options ||
@@ -222,7 +224,7 @@ class _TurnRestoreScreenState extends State<TurnRestoreScreen> {
         widget.initial != null &&
             stage == _Stage.confirm &&
             previous == _Stage.options) {
-      Navigator.pop(context);
+      context.router.pop();
       return;
     }
     go(switch (stage) {

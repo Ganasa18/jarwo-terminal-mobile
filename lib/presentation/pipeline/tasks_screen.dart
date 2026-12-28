@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
@@ -15,10 +16,11 @@ import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/add_task_she
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/run_orchestrator_sheet.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/task_sheets.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/routing/app_navigation.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
 /// The Kanban as a list: the orchestrator on top, cards by status.
+@RoutePage()
 class TasksScreen extends StatefulWidget {
   const TasksScreen({super.key, required this.name});
   final String name;
@@ -363,7 +365,12 @@ class TaskTile extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    session.detail.isEmpty ? terminal.sessionTitle(session, english: context.english) : session.detail,
+                    session.detail.isEmpty
+                        ? terminal.sessionTitle(
+                            session,
+                            english: context.english,
+                          )
+                        : session.detail,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -373,7 +380,7 @@ class TaskTile extends StatelessWidget {
                   ),
                 ),
                 TextButton(
-                  onPressed: () => AppRoutes.openSession(context, session.id),
+                  onPressed: () => context.openSession(session.id),
                   child: Text(context.uiText('Buka sesi', 'Open session')),
                 ),
               ],

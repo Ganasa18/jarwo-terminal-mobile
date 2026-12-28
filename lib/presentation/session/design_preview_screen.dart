@@ -1,15 +1,16 @@
-
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/design.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/presentation/session/design_compare_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/chat_images.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/design_parts.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
+@RoutePage()
 class DesignPreviewScreen extends StatefulWidget {
   const DesignPreviewScreen({
+    super.key,
     required this.set,
     required this.images,
     required this.actions,
@@ -134,14 +135,12 @@ class _DesignPreviewScreenState extends State<DesignPreviewScreen> {
             IconButton(
               tooltip: context.uiText('Bandingkan', 'Compare'),
               icon: const Icon(Icons.vertical_split_outlined),
-              onPressed: () => Navigator.of(context).push(
-                AppRoutes.designPreview(
-                  (_) => DesignCompareScreen(
-                    screen: screen.name,
-                    images: widget.images,
-                    before: previous,
-                    after: (set, current),
-                  ),
+              onPressed: () => context.router.push(
+                DesignCompareRoute(
+                  screen: screen.name,
+                  images: widget.images,
+                  before: previous,
+                  after: (set, current),
                 ),
               ),
             ),

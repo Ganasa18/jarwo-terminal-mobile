@@ -2,19 +2,19 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/flow_diagram.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_action.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_opened.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/ui_manifest.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/pc/pc_client.dart';
 import 'package:jarwo_terminal_mobile/domain/repositories/pipeline/pipeline_repository.dart';
 
 /// The PC over the paired WebSocket, through [TerminalCubit.request].
 class PipelineRepositoryImpl implements PipelineRepository {
   PipelineRepositoryImpl(this._client);
-  final TerminalCubit _client;
+  final PcClient _client;
 
   @override
   bool get demo => false;
@@ -59,7 +59,7 @@ class PipelineRepositoryImpl implements PipelineRepository {
 
   @override
   Future<Uint8List?> image(String path) async {
-    if (!_client.state.capabilities.contains('image')) return null;
+    if (!_client.capabilities.contains('image')) return null;
     final frame = await _client.request('image', {
       'path': path,
     }, const Duration(minutes: 1));

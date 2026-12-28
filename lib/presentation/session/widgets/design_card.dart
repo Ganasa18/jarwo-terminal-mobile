@@ -1,13 +1,13 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/design.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/presentation/session/design_preview_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/chat_images.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/design_parts.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 
 /// A `tampilkan_desain` call in the chat: the screens as thumbnails, opened
 /// full screen, with Setujui / Minta revisi for a mockup.
@@ -246,16 +246,14 @@ void openDesign(
       ? 'gelap'
       : 'terang';
   unawaited(
-    Navigator.of(context, rootNavigator: true).push(
-      AppRoutes.designPreview(
-        (_) => DesignPreviewScreen(
-          set: set,
-          images: images,
-          actions: actions,
-          start: start,
-          theme: theme,
-          history: history,
-        ),
+    context.router.push(
+      DesignPreviewRoute(
+        set: set,
+        images: images,
+        actions: actions,
+        start: start,
+        theme: theme,
+        history: history,
       ),
     ),
   );

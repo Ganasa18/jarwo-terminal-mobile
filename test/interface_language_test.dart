@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jarwo_terminal_mobile/app.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/domain/models/terminal/saved_pc.dart';
 import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers/test_app.dart';
 
 class _NoCredentials implements CredentialRepository {
   @override
@@ -27,7 +28,7 @@ void main() {
     addTearDown(client.close);
     final languageItems = find.byType(CheckedPopupMenuItem<InterfaceLanguage>);
 
-    await tester.pumpWidget(JarwoApp(client: client));
+    await tester.pumpWidget(await wholeApp(client));
     await tester.pumpAndSettle();
     expect(find.text('Pasangkan PC Anda'), findsOneWidget);
 
@@ -42,7 +43,7 @@ void main() {
     expect(MaterialLocalizations.of(context).copyButtonLabel, 'Copy');
 
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pumpWidget(JarwoApp(client: client));
+    await tester.pumpWidget(await wholeApp(client));
     await tester.pumpAndSettle();
     expect(find.text('Pair your PC'), findsOneWidget);
 

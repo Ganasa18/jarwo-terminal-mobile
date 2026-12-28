@@ -1,4 +1,3 @@
-
 /// Capabilities the PC advertises for Pipeline (proposed protocol; see
 /// docs/PIPELINE_TERMINAL_INTEGRATION.md). Never guess support.
 abstract final class PipelineCaps {

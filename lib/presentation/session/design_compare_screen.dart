@@ -1,4 +1,4 @@
-
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/design.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
@@ -8,8 +8,10 @@ import 'package:jarwo_terminal_mobile/presentation/session/widgets/design_parts.
 /// Keep one zoom and pan transform while flipping between the two PNGs.
 /// The comparison has no decision controls. Back returns to the original
 /// screen and any selection the reviewer made there.
+@RoutePage()
 class DesignCompareScreen extends StatefulWidget {
   const DesignCompareScreen({
+    super.key,
     required this.screen,
     required this.images,
     required this.before,

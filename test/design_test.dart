@@ -8,6 +8,8 @@ import 'package:jarwo_terminal_mobile/presentation/session/widgets/chat_images.d
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/design_card.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/design_parts.dart';
 
+import 'helpers/test_app.dart';
+
 ChatItem _design(String id) => ChatItem(
   ChatKind.tool,
   '{}',
@@ -102,7 +104,7 @@ void main() {
     final replies = <String>[];
     final png = File('assets/brand/jarwo.png').readAsBytesSync();
     await tester.pumpWidget(
-      MaterialApp(
+      testApp(
         home: Scaffold(
           body: DesignCard(
             set: _set(2),

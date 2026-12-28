@@ -1,5 +1,3 @@
-
-
 /// A live PC hook request. Session and permission IDs are separate from RPC IDs.
 class AgentPermission {
   AgentPermission.fromJson(Map<String, dynamic> json)

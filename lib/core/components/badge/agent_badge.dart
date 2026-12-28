@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:jarwo_terminal_mobile/domain/models/terminal/agent_profile.dart';
 

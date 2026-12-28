@@ -8,7 +8,7 @@ import 'package:jarwo_terminal_mobile/core/utils/error_text.dart';
 import 'package:jarwo_terminal_mobile/domain/models/terminal/agent_profile.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/folder_picker.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/routing/app_navigation.dart';
 
 Future<void> showNewSession(BuildContext context) async {
   final result = await showModalBottomSheet<(String, String, bool)>(
@@ -19,8 +19,7 @@ Future<void> showNewSession(BuildContext context) async {
     builder: (_) => const _NewSessionSheet(),
   );
   if (result != null && context.mounted) {
-    AppRoutes.openSession(
-      context,
+    context.openSession(
       result.$1,
       initialPrompt: result.$2,
       sendInitialPrompt: result.$3,

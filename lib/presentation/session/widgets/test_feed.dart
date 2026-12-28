@@ -2,14 +2,15 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/feature_test.dart';
-import 'package:jarwo_terminal_mobile/presentation/session/test_watch_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/file_card.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/test_card.dart';
+import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 
 /// A picture of a run and its width by height.
 typedef Shot = (MemoryImage, double);
@@ -215,15 +216,13 @@ class TestFeed extends ChangeNotifier {
     return TestCard(
       feed: this,
       run: runs[item.id]!,
-      open: (context) => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => TestWatchScreen(
-            feed: this,
-            id: item.id,
-            project: project,
-            files: files,
-            draft: draft,
-          ),
+      open: (context) => context.router.push(
+        TestWatchRoute(
+          feed: this,
+          id: item.id,
+          project: project,
+          files: files,
+          draft: draft,
         ),
       ),
     );

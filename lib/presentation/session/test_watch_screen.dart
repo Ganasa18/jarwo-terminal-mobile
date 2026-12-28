@@ -1,23 +1,25 @@
 import 'dart:async';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:jarwo_terminal_mobile/core/utils/error_text.dart';
 import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/feature_test.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/shared_file.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/presentation/session/test_full_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/file_card.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/qa_media.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/test_card.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/test_feed.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/test_pause.dart';
+import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
 const _strong = TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600);
 
 /// An automatic test: all screens, one of them with the others below, or what
 /// came out once it ended.
+@RoutePage()
 class TestWatchScreen extends StatefulWidget {
   const TestWatchScreen({
     super.key,
@@ -293,14 +295,12 @@ class _TestWatchScreenState extends State<TestWatchScreen> {
       );
 
   Future<void> _full(FeatureTest run, TestScreen one) async {
-    final worker = await Navigator.of(context).push<int>(
-      MaterialPageRoute(
-        builder: (_) => TestFullScreen(
-          feed: widget.feed,
-          id: run.id,
-          worker: one.worker,
-          pause: (on) => _do(() => widget.feed.pause(run.id, on)),
-        ),
+    final worker = await context.router.push<int>(
+      TestFullRoute(
+        feed: widget.feed,
+        id: run.id,
+        worker: one.worker,
+        pause: (on) => _do(() => widget.feed.pause(run.id, on)),
       ),
     );
     if (mounted && worker != null) setState(() => _worker = worker);
@@ -397,15 +397,13 @@ class _TestWatchScreenState extends State<TestWatchScreen> {
     final next = await widget.feed.again(run.id);
     if (!mounted || next.isEmpty) return;
     unawaited(
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) => TestWatchScreen(
-            feed: widget.feed,
-            id: next,
-            project: widget.project,
-            files: widget.files,
-            draft: widget.draft,
-          ),
+      context.router.replace(
+        TestWatchRoute(
+          feed: widget.feed,
+          id: next,
+          project: widget.project,
+          files: widget.files,
+          draft: widget.draft,
         ),
       ),
     );
@@ -429,7 +427,7 @@ class _TestWatchScreenState extends State<TestWatchScreen> {
         '${l.text('Laporan', 'Report')}: .jarwo/uji/${run.id}/laporan.md',
       ].join('\n'),
     );
-    Navigator.pop(context);
+    context.router.pop();
   }
 
   Widget _result(BuildContext context, FeatureTest run) {
@@ -615,11 +613,7 @@ class _TestWatchScreenState extends State<TestWatchScreen> {
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
           ),
           fact(l.text('Seharusnya', 'Expected'), engineSays(d.expected, l)),
-          fact(
-            l.text('Terlihat', 'Seen'),
-            engineSays(d.seen, l),
-            AppColors.qa,
-          ),
+          fact(l.text('Terlihat', 'Seen'), engineSays(d.seen, l), AppColors.qa),
           if (d.again case final again?)
             fact(
               l.text('Diulang', 'Repeated'),

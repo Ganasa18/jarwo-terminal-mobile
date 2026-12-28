@@ -6,7 +6,7 @@ import 'package:jarwo_terminal_mobile/core/utils/error_text.dart';
 import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_session.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/routing/app_navigation.dart';
 
 Future<void> showHandoff(BuildContext context, TerminalSession source) async {
   final client = context.read<TerminalCubit>();
@@ -27,7 +27,7 @@ Future<void> showHandoff(BuildContext context, TerminalSession source) async {
     builder: (_) => _HandoffSheet(source: source),
   );
   if (id != null && context.mounted) {
-    AppRoutes.openSession(context, id);
+    context.openSession(id);
   }
 }
 
@@ -68,12 +68,13 @@ class _HandoffSheetState extends State<_HandoffSheet> {
         'handoff_preview',
         {'id': widget.source.id, 'choice': _choice},
       );
-      if (mounted)
+      if (mounted) {
         setState(() {
           _base = text(result, 'base');
           _markdown.text = text(result, 'markdown');
           _transcriptBytes = number(result, 'transcript_bytes');
         });
+      }
     } on Object catch (e) {
       if (mounted) setState(() => _error = e);
     } finally {
@@ -97,8 +98,9 @@ class _HandoffSheetState extends State<_HandoffSheet> {
             'base': _base,
             'source_action': _sourceAction,
           });
-      if (mounted)
+      if (mounted) {
         Navigator.pop(context, text(result['session'] as Json, 'id'));
+      }
     } on Object catch (e) {
       if (mounted) setState(() => _error = e);
     } finally {

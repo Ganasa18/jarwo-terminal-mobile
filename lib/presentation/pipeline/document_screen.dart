@@ -1,64 +1,69 @@
 import 'dart:async';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:jarwo_terminal_mobile/bloc/pipeline/document_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
 import 'package:jarwo_terminal_mobile/core/components/code/code_view.dart';
 import 'package:jarwo_terminal_mobile/core/components/empty/empty_message.dart';
 import 'package:jarwo_terminal_mobile/core/utils/error_text.dart';
-import 'package:jarwo_terminal_mobile/domain/repositories/pipeline/pipeline_repository.dart';
+import 'package:jarwo_terminal_mobile/domain/cubit/load_cubit.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 
 Future<void> openDocument(BuildContext context, String name, String file) =>
-    Navigator.of(context).push<void>(AppRoutes.document(context, name, file));
+    context.router.push<void>(DocumentRoute(name: name, file: file));
 
 /// A blueprint document (PRD.md, USER_FLOW.md…) read from the PC.
-class DocumentScreen extends StatefulWidget {
-  const DocumentScreen({
-    super.key,
-    required this.api,
-    required this.root,
-    required this.name,
-    required this.file,
-  });
-  final PipelineRepository api;
-  final String root, name, file;
+@RoutePage()
+class DocumentScreen extends StatelessWidget {
+  const DocumentScreen({super.key, required this.name, required this.file});
+  final String name, file;
 
   @override
-  State<DocumentScreen> createState() => _DocumentScreenState();
+  Widget build(BuildContext context) => BlocProvider(
+    create: (context) {
+      final pipeline = context.read<PipelineCubit>();
+      return DocumentCubit(
+        pipeline.api,
+        root: pipeline.state.root,
+        name: name,
+        file: file,
+      )..load();
+    },
+    child: const _Document(),
+  );
 }
 
-class _DocumentScreenState extends State<DocumentScreen> {
-  late Future<String> _text = _load();
-
-  Future<String> _load() =>
-      widget.api.document(widget.root, widget.name, widget.file);
+class _Document extends StatelessWidget {
+  const _Document();
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(widget.file),
+      title: Text(context.read<DocumentCubit>().file),
       actions: [
         IconButton(
           tooltip: context.uiText('Muat ulang', 'Reload'),
-          onPressed: () => setState(() => _text = _load()),
+          onPressed: context.read<DocumentCubit>().load,
           icon: const Icon(Icons.refresh),
         ),
       ],
     ),
-    body: FutureBuilder<String>(
-      future: _text,
-      builder: (context, snap) {
-        if (snap.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snap.hasError) {
+    body: BlocBuilder<DocumentCubit, LoadState<String>>(
+      builder: (context, state) {
+        if (state is Failed<String>) {
           return EmptyMessage(
-            uiErrorText(context, snap.error!),
+            uiErrorText(context, state.error),
             icon: Icons.error_outline,
           );
         }
-        final text = snap.data ?? '';
+        if (state is! Ready<String>) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final text = state.data;
         if (text.trim().isEmpty) {
           return EmptyMessage(
             context.uiText('Dokumen kosong.', 'The document is empty.'),

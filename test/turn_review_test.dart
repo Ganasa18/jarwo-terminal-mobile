@@ -4,9 +4,10 @@ import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
 import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
-import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/turn_reviews.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers/test_app.dart';
 
 class _Store extends Fake implements CredentialRepository {}
 
@@ -88,11 +89,8 @@ Future<_Pc> _open(WidgetTester t, {bool english = true}) async {
   });
   final card = feed.card(items.single.review);
   await t.pumpWidget(
-    MaterialApp(
-      locale: const Locale('en'),
-      localizationsDelegates: english
-          ? const [InterfaceLanguage.delegate]
-          : null,
+    testApp(
+      locale: english ? const Locale('en') : null,
       home: Scaffold(body: ListView(children: [card!])),
     ),
   );

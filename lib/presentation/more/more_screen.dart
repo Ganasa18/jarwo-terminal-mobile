@@ -1,31 +1,34 @@
 import 'dart:async';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:jarwo_terminal_mobile/bloc/shell/shell_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
+import 'package:jarwo_terminal_mobile/bloc/theme/theme_cubit.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/presentation/main/main_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/main/widgets/language_button.dart';
 import 'package:jarwo_terminal_mobile/presentation/main/widgets/main_header.dart';
 import 'package:jarwo_terminal_mobile/presentation/more/widgets/pc_details_sheet.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/handoff_sheet.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 
 /// Tools that stay out of daily chat: Pipeline, usage, handoff, the paired
 /// PC and preferences.
+@RoutePage()
 class MoreScreen extends StatelessWidget {
   const MoreScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final scope = MainScreen.of(context);
+    final shell = context.watch<ShellCubit>().state;
     final state = context.watch<TerminalCubit>().state;
-    final client = context.read<TerminalCubit>();
-    final active = state.session(scope.active);
+    final active = state.session(shell.active);
     final unpaired = state.phase == ConnectionPhase.unpaired;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    void push(Route<void> route) =>
-        unawaited(Navigator.of(context).push<void>(route));
+    void push(PageRouteInfo route) =>
+        unawaited(context.router.push<void>(route));
 
     return Scaffold(
       appBar: shellAppBar(context, title: context.uiText('Lainnya', 'More')),
@@ -39,7 +42,7 @@ class MoreScreen extends StatelessWidget {
               'Blueprint dan pipeline',
               'Blueprints and pipeline',
             ),
-            onTap: () => push(AppRoutes.blueprints()),
+            onTap: () => push(const BlueprintListRoute()),
           ),
           if (state.capabilities.contains('files'))
             _Item(
@@ -50,13 +53,13 @@ class MoreScreen extends StatelessWidget {
                   : active.projectName,
               onTap: active == null
                   ? null
-                  : () => push(AppRoutes.changes(active.id)),
+                  : () => push(ChangesRoute(sessionId: active.id)),
             ),
           _Header(context.uiText('Agen', 'Agents')),
           _Item(
             icon: Icons.bar_chart,
             title: context.uiText('Pemakaian dan batas', 'Usage and limits'),
-            onTap: unpaired ? null : () => push(AppRoutes.usage(client)),
+            onTap: unpaired ? null : () => push(const TokenUsageRoute()),
           ),
           _Item(
             icon: Icons.swap_horiz,
@@ -78,40 +81,36 @@ class MoreScreen extends StatelessWidget {
                 : state.pc,
             value: connectionText(context, state),
             onTap: unpaired
-                ? () => unawaited(
-                    Navigator.of(
-                      context,
-                      rootNavigator: true,
-                    ).push<void>(AppRoutes.pairing()),
-                  )
+                ? () => unawaited(context.router.push<void>(const PairRoute()))
                 : () => showPcDetails(context),
           ),
-          if (scope.languageButton != null)
-            ListTile(
-              contentPadding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
-              minTileHeight: 56,
-              leading: const Icon(Icons.translate),
-              title: Text(context.uiText('Bahasa', 'Language')),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    context.uiText('Bahasa Indonesia', 'English'),
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+          ListTile(
+            contentPadding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+            minTileHeight: 56,
+            leading: const Icon(Icons.translate),
+            title: Text(context.uiText('Bahasa', 'Language')),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  context.uiText('Bahasa Indonesia', 'English'),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
-                  scope.languageButton!,
-                ],
-              ),
+                ),
+                const LanguageButton(),
+              ],
             ),
+          ),
           _Item(
             icon: dark ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
             title: context.uiText('Tampilan', 'Appearance'),
             value: dark
                 ? context.uiText('Gelap', 'Dark')
                 : context.uiText('Terang', 'Light'),
-            onTap: scope.onToggleTheme,
+            onTap: () => context.read<ThemeCubit>().toggle(
+              WidgetsBinding.instance.platformDispatcher.platformBrightness,
+            ),
           ),
         ],
       ),

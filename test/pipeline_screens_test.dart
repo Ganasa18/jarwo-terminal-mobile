@@ -1,8 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
@@ -11,7 +9,6 @@ import 'package:jarwo_terminal_mobile/domain/models/terminal/saved_pc.dart';
 import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
 import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/demo_pipeline_repository.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/presentation/main/main_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/agent_settings_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/blueprint_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/flow_diagram_screen.dart';
@@ -20,6 +17,8 @@ import 'package:jarwo_terminal_mobile/presentation/pipeline/new_blueprint_screen
 import 'package:jarwo_terminal_mobile/presentation/pipeline/review_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/tasks_screen.dart';
 import 'package:jarwo_terminal_mobile/theme/app_theme.dart';
+
+import 'helpers/test_app.dart';
 
 class _NoCredentials implements CredentialRepository {
   @override
@@ -71,7 +70,7 @@ void main() {
 
   Future<void> show(
     WidgetTester tester,
-    Widget home, {
+    Widget? home, {
     Brightness brightness = Brightness.light,
     bool settle = true,
   }) async {
@@ -81,23 +80,12 @@ void main() {
     // A fresh tree per screen: nothing animates on from the last one.
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(
-      MultiBlocProvider(
-        providers: [
-          BlocProvider.value(value: terminal),
-          BlocProvider.value(value: pipeline),
-        ],
-        child: MaterialApp(
-          locale: InterfaceLanguage.indonesian.locale,
-          localizationsDelegates: const [
-            InterfaceLanguage.delegate,
-            ...GlobalMaterialLocalizations.delegates,
-          ],
-          supportedLocales: [
-            for (final l in InterfaceLanguage.values) l.locale,
-          ],
-          theme: appTheme(brightness),
-          home: home,
-        ),
+      testApp(
+        terminal: terminal,
+        pipeline: pipeline,
+        locale: InterfaceLanguage.indonesian.locale,
+        theme: appTheme(brightness),
+        home: home,
       ),
     );
     // Some screens show a spinner while AI reviewers work: never settles.
@@ -110,11 +98,7 @@ void main() {
 
   for (final brightness in Brightness.values) {
     testWidgets('shell tabs and Pipeline (${brightness.name})', (tester) async {
-      await show(
-        tester,
-        MainScreen(onToggleTheme: () {}),
-        brightness: brightness,
-      );
+      await show(tester, null, brightness: brightness);
       Future<void> tab(String label) async {
         await tester.tap(
           find.descendant(

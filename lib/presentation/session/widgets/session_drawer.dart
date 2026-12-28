@@ -3,13 +3,14 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/shell/shell_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
 import 'package:jarwo_terminal_mobile/core/components/banner/connection_banner.dart';
 import 'package:jarwo_terminal_mobile/core/components/empty/empty_message.dart';
 import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_session.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/presentation/main/main_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/main/widgets/main_header.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/new_session_sheet.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/session_tile.dart';
@@ -58,7 +59,7 @@ class _SessionDrawerState extends State<SessionDrawer> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<TerminalCubit>().state;
-    final scope = MainScreen.of(context);
+    final scope = context.watch<ShellCubit>().state;
     final width = MediaQuery.sizeOf(context).width;
     // By start, newest first: output must not reorder the list.
     const recent = bySessionStart;
@@ -243,7 +244,8 @@ class _WorkspaceButton extends StatelessWidget {
   );
 
   Future<void> _pick(BuildContext context) async {
-    final shell = MainScreen.maybeOf(context);
+    final shell = context.read<ShellCubit>();
+    final pipeline = context.read<PipelineCubit>();
     final picked = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -272,6 +274,8 @@ class _WorkspaceButton extends StatelessWidget {
         ),
       ),
     );
-    if (picked != null) shell?.selectWorkspace(picked);
+    if (picked == null) return;
+    shell.selectWorkspace(picked);
+    if (picked.isNotEmpty) pipeline.selectRoot(picked);
   }
 }

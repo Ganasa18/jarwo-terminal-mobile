@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/feature_test.dart';
@@ -13,6 +14,7 @@ const _onBlack = Color(0xffa9a9b2);
 /// Only one worker's screen, over the whole phone: turned sideways for a page
 /// at a computer's size, upright for one at a phone's. A swipe goes to the
 /// next worker. Leaving answers with the worker looked at last.
+@RoutePage()
 class TestFullScreen extends StatefulWidget {
   const TestFullScreen({
     super.key,
@@ -69,7 +71,7 @@ class _TestFullScreenState extends State<TestFullScreen> {
   void _leave() {
     if (_left) return;
     _left = true;
-    Navigator.of(context).pop(_worker);
+    context.router.pop(_worker);
   }
 
   /// The phone turns the way the page is shaped.

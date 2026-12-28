@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
@@ -13,10 +14,11 @@ import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/review_materials.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/review_sheets.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/routing/app_navigation.dart';
 
 /// One review gate (PRD, alur or UI): the material, each reviewer's vote,
 /// and the owner's decision. The owner's vote settles the round.
+@RoutePage()
 class ReviewScreen extends StatelessWidget {
   const ReviewScreen({super.key, required this.name, required this.stage});
   final String name, stage;
@@ -269,7 +271,7 @@ class ReviewScreen extends StatelessWidget {
                       if (context.watch<TerminalCubit>().state.session(id) !=
                           null)
                         OutlinedButton.icon(
-                          onPressed: () => AppRoutes.openSession(context, id),
+                          onPressed: () => context.openSession(id),
                           icon: const Icon(Icons.terminal, size: 18),
                           label: Text(
                             context.uiText(

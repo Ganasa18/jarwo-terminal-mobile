@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
@@ -9,7 +10,7 @@ import 'package:jarwo_terminal_mobile/core/components/label/section_label.dart';
 import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/usage/token_usage_screen.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 
 /// The paired PC: address, usage, reconnect, pair another, forget.
 void showPcDetails(BuildContext context) {
@@ -72,7 +73,7 @@ void showPcDetails(BuildContext context) {
                     'all PC CLIs',
                   ),
                 ),
-                TokenSummary(client),
+                const TokenSummary(),
               ] else ...[
                 SectionLabel(
                   sheetContext.uiText('PEMAKAIAN', 'USAGE'),
@@ -103,12 +104,7 @@ void showPcDetails(BuildContext context) {
               OutlinedButton(
                 onPressed: () {
                   Navigator.pop(sheetContext);
-                  unawaited(
-                    Navigator.of(
-                      context,
-                      rootNavigator: true,
-                    ).push<void>(AppRoutes.pairing()),
-                  );
+                  unawaited(context.router.push<void>(const PairRoute()));
                 },
                 child: Text(
                   sheetContext.uiText('Pasangkan PC lain', 'Pair another PC'),

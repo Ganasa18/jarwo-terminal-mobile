@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
@@ -7,10 +8,11 @@ import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_action.dar
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_caps.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/routing/app_navigation.dart';
 
 /// "Blueprint baru": the PC starts a writer session that interviews the
 /// owner; its questions then arrive on the phone.
+@RoutePage()
 class NewBlueprintScreen extends StatefulWidget {
   const NewBlueprintScreen({super.key});
 
@@ -63,9 +65,8 @@ class _NewBlueprintScreenState extends State<NewBlueprintScreen> {
       ),
     );
     if (!ok || !mounted) return;
-    final navigator = Navigator.of(context);
-    navigator.pop();
-    AppRoutes.openBlueprint(navigator.context, name);
+    context.router.pop();
+    context.openBlueprint(name);
   }
 
   @override

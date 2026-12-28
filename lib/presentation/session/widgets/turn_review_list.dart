@@ -1,13 +1,13 @@
 import 'dart:async';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/session_review.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/presentation/session/turn_comment_screen.dart';
-import 'package:jarwo_terminal_mobile/presentation/session/turn_restore_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/diff_widgets.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/turn_reviews.dart';
+import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
 class TurnReviewList extends StatefulWidget {
@@ -62,21 +62,15 @@ class _TurnReviewListState extends State<TurnReviewList> {
   }
 
   Future<void> _detail() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => TurnReviewList(turn: turn, key: ValueKey(turn.key)),
-      ),
-    );
+    await context.router.push(TurnReviewRoute(turn: turn));
   }
 
   Future<void> _restore([Json? file]) async {
-    final changed = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => TurnRestoreScreen(turn: turn, initial: file),
-      ),
+    final changed = await context.router.push<bool>(
+      TurnRestoreRoute(turn: turn, initial: file),
     );
     if (changed == true && mounted && !widget.inline) {
-      Navigator.of(context).pop();
+      context.router.pop();
     }
   }
 
@@ -87,14 +81,12 @@ class _TurnReviewListState extends State<TurnReviewList> {
         : line.mark == '-'
         ? line.oldNo
         : line.newNo;
-    final report = await Navigator.of(context).push<String>(
-      MaterialPageRoute(
-        builder: (_) => TurnCommentScreen(path: path, line: line, number: no),
-      ),
+    final report = await context.router.push<String>(
+      TurnCommentRoute(path: path, line: line, number: no),
     );
     if (report == null || !mounted) return;
     turn.feed.draft(report);
-    if (!widget.inline) Navigator.pop(context);
+    if (!widget.inline) context.router.pop();
   }
 
   void _mark(String path) {
@@ -141,7 +133,9 @@ class _TurnReviewListState extends State<TurnReviewList> {
         for (final h in hunks) {
           lines.add(DiffNote(h.header));
           for (final l in h.lines) {
-            lines.add(InkWell(onTap: () => _comment(f, l), child: DiffLineRow(l)));
+            lines.add(
+              InkWell(onTap: () => _comment(f, l), child: DiffLineRow(l)),
+            );
           }
         }
         final done = seen.contains(path);
@@ -517,7 +511,7 @@ class _TurnReviewListState extends State<TurnReviewList> {
                     width: double.infinity,
                     child: FilledButton(
                       onPressed: next.isEmpty
-                          ? () => Navigator.pop(context)
+                          ? () => context.router.pop()
                           : () {
                               final idx = next.indexWhere(
                                 (f) => f['path'] == opened,

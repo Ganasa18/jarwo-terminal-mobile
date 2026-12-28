@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:bloc/bloc.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
 import 'package:jarwo_terminal_mobile/core/utils/json.dart';
+import 'package:jarwo_terminal_mobile/domain/cubit/safe_cubit.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/agent_permission.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/design.dart';
 import 'package:jarwo_terminal_mobile/domain/models/terminal/agent_profile.dart';
@@ -15,9 +15,10 @@ import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_session.da
 import 'package:jarwo_terminal_mobile/domain/models/terminal/workspace.dart';
 import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
 import 'package:jarwo_terminal_mobile/domain/repositories/credential/serial_credential_repository.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/pc/pc_client.dart';
 
 /// Owns one PC connection. Outgoing commands are never buffered or replayed.
-class TerminalCubit extends Cubit<TerminalState> {
+class TerminalCubit extends SafeCubit<TerminalState> implements PcClient {
   TerminalCubit(CredentialRepository credentials, {Duration? retryDelay})
     : _credentials = SerialCredentialRepository(credentials),
       _retryDelay = retryDelay,
@@ -42,7 +43,10 @@ class TerminalCubit extends Cubit<TerminalState> {
   /// Pipeline and interview changes the PC announces (`pipeline_changed`,
   /// `spec_question`, `spec_question_done`). Consumers fetch fresh state.
   final _pipelineEvents = StreamController<Json>.broadcast();
+  @override
   Stream<Json> get pipelineEvents => _pipelineEvents.stream;
+  @override
+  Set<String> get capabilities => state.capabilities;
   final Set<String> _seenActivity = {};
   final _turnMarkers = <String, String>{};
   WebSocket? _socket;
@@ -64,7 +68,9 @@ class TerminalCubit extends Cubit<TerminalState> {
       if (_saved != null) await _connect(Uri.parse(_saved!.url));
     } on Object {
       if (_closing || generation != _generation) return;
-      emit(state.copy(error: 'Penyimpanan aman tidak bisa dibuka. Coba lagi.'));
+      emit(
+        state.copyWith(error: 'Penyimpanan aman tidak bisa dibuka. Coba lagi.'),
+      );
     }
   }
 
@@ -85,7 +91,7 @@ class TerminalCubit extends Cubit<TerminalState> {
     } on Object {
       if (generation == _generation && !_closing) {
         emit(
-          state.copy(
+          state.copyWith(
             phase: ConnectionPhase.unpaired,
             error: 'Penyimpanan aman tidak bisa dibuka. Coba lagi.',
           ),
@@ -128,11 +134,12 @@ class TerminalCubit extends Cubit<TerminalState> {
     _retry?.cancel();
     final generation = ++_generation;
     emit(
-      state.copy(
+      state.copyWith(
         phase: _attempt == 0
             ? ConnectionPhase.connecting
             : ConnectionPhase.reconnecting,
         url: url.toString(),
+        error: null,
       ),
     );
     try {
@@ -145,7 +152,7 @@ class TerminalCubit extends Cubit<TerminalState> {
       }
       _socket = socket;
       socket.pingInterval = const Duration(seconds: 20);
-      emit(state.copy(phase: ConnectionPhase.authenticating));
+      emit(state.copyWith(phase: ConnectionPhase.authenticating, error: null));
       // asyncMap preserves paired -> sessions ordering while secure storage writes.
       socket
           .asyncMap((Object? raw) async {
@@ -185,7 +192,7 @@ class TerminalCubit extends Cubit<TerminalState> {
       if (value is! Json) return;
       frame = value;
     } on FormatException {
-      emit(state.copy(error: 'PC mengirim pesan yang tidak valid.'));
+      emit(state.copyWith(error: 'PC mengirim pesan yang tidak valid.'));
       return;
     }
     final type = text(frame, 'type');
@@ -210,7 +217,7 @@ class TerminalCubit extends Cubit<TerminalState> {
       ).map(TerminalSession.fromJson).toList();
       _turnMarkers.removeWhere((id, _) => !sessions.any((s) => s.id == id));
       emit(
-        state.copy(
+        state.copyWith(
           phase: ConnectionPhase.connected,
           pc: text(frame, 'pc'),
           device: text(frame, 'device'),
@@ -226,6 +233,7 @@ class TerminalCubit extends Cubit<TerminalState> {
           permissions: objects(
             frame['permissions'],
           ).map(AgentPermission.fromJson).toList(),
+          error: null,
         ),
       );
       if (first) {
@@ -239,8 +247,9 @@ class TerminalCubit extends Cubit<TerminalState> {
           text(frame, 'id').isNotEmpty &&
           const ['done', 'error', 'question'].contains(text(frame, 'kind')) &&
           _seenActivity.add(identity)) {
-        if (_seenActivity.length > 512)
+        if (_seenActivity.length > 512) {
           _seenActivity.remove(_seenActivity.first);
+        }
         if (text(frame, 'kind') == 'done') {
           _markAnswered(text(frame, 'id'));
         }
@@ -262,10 +271,11 @@ class TerminalCubit extends Cubit<TerminalState> {
       _pipelineEvents.add(frame);
     } else if (type == 'permissions') {
       emit(
-        state.copy(
+        state.copyWith(
           permissions: objects(
             frame['permissions'],
           ).map(AgentPermission.fromJson).toList(),
+          error: null,
         ),
       );
     } else if (type == 'permission') {
@@ -274,22 +284,24 @@ class TerminalCubit extends Cubit<TerminalState> {
           frame['permission'] as Json,
         );
         emit(
-          state.copy(
+          state.copyWith(
             permissions: [
               for (final p in state.permissions)
                 if (p.permissionId != permission.permissionId) p,
               permission,
             ],
+            error: null,
           ),
         );
       }
     } else if (type == 'permission_settled') {
       emit(
-        state.copy(
+        state.copyWith(
           permissions: [
             for (final p in state.permissions)
               if (p.permissionId != text(frame, 'permission_id')) p,
           ],
+          error: null,
         ),
       );
     } else if (type == 'session') {
@@ -312,15 +324,16 @@ class TerminalCubit extends Cubit<TerminalState> {
       }
     } else if (type == 'agents') {
       emit(
-        state.copy(
+        state.copyWith(
           agents: objects(frame['agents'])
               .map(AgentProfile.fromJson)
               .where((a) => a.found && a.enabled)
               .toList(),
+          error: null,
         ),
       );
     } else if (type == 'usage') {
-      emit(state.copy(usage: objects(frame['usage'])));
+      emit(state.copyWith(usage: objects(frame['usage']), error: null));
     } else if (type == 'snapshot' || type == 'output') {
       final id = text(frame, 'id');
       if (id != _attached) return;
@@ -349,8 +362,9 @@ class TerminalCubit extends Cubit<TerminalState> {
       _tests.add('');
       if (_attached != null) _snapshot(_attached!);
       send({'type': 'sessions'});
-      if (state.capabilities.contains('permissions'))
+      if (state.capabilities.contains('permissions')) {
         send({'type': 'permissions'});
+      }
       // Pipeline events may have been dropped too: refetch what is shown.
       _pipelineEvents.add(const {'type': 'pipeline_changed'});
     } else if (type == 'error') {
@@ -360,9 +374,9 @@ class TerminalCubit extends Cubit<TerminalState> {
         await _credentials.clear();
         if (generation != _generation || _closing) return;
         await _disconnect();
-        emit(state.copy(phase: ConnectionPhase.unpaired, error: message));
+        emit(state.copyWith(phase: ConnectionPhase.unpaired, error: message));
       } else {
-        emit(state.copy(error: message));
+        emit(state.copyWith(error: message));
       }
     }
     final request = _requests.remove(text(frame, 'request_id'));
@@ -400,7 +414,12 @@ class TerminalCubit extends Cubit<TerminalState> {
     if (state.session(id) == null || state.answeredSessions.contains(id)) {
       return;
     }
-    emit(state.copy(answeredSessions: {...state.answeredSessions, id}));
+    emit(
+      state.copyWith(
+        answeredSessions: {...state.answeredSessions, id},
+        error: null,
+      ),
+    );
   }
 
   /// Ignores a completion footer left in scrollback from an earlier turn.
@@ -460,11 +479,12 @@ class TerminalCubit extends Cubit<TerminalState> {
       );
     }
     emit(
-      state.copy(
+      state.copyWith(
         answeringPermissions: {
           ...state.answeringPermissions,
           permission.permissionId,
         },
+        error: null,
       ),
     );
     try {
@@ -473,37 +493,42 @@ class TerminalCubit extends Cubit<TerminalState> {
         'permission_id': permission.permissionId,
         'decision': decision,
       });
-      if (result['accepted'] != true)
+      if (result['accepted'] != true) {
         throw StateError('Izin sudah dijawab atau kedaluwarsa.');
+      }
       emit(
-        state.copy(
+        state.copyWith(
           permissions: [
             for (final p in state.permissions)
               if (p.permissionId != permission.permissionId) p,
           ],
+          error: null,
         ),
       );
     } on Object {
       if (_closing) rethrow;
       // An uncertain answer must never leave the same stale button actionable.
       emit(
-        state.copy(
+        state.copyWith(
           permissions: [
             for (final p in state.permissions)
               if (p.permissionId != permission.permissionId) p,
           ],
+          error: null,
         ),
       );
       if (state.connected) send({'type': 'permissions'});
       rethrow;
     } finally {
-      if (!_closing)
+      if (!_closing) {
         emit(
-          state.copy(
+          state.copyWith(
             answeringPermissions: {...state.answeringPermissions}
               ..remove(permission.permissionId),
+            error: null,
           ),
         );
+      }
     }
   }
 
@@ -552,8 +577,9 @@ class TerminalCubit extends Cubit<TerminalState> {
         if (!existing.contains(s.id) &&
             s.agent == agent &&
             s.cwd == cwd &&
-            !completed.isCompleted)
+            !completed.isCompleted) {
           completed.complete(s);
+        }
       }
       if ((!next.connected || next.error != null) && !completed.isCompleted) {
         completed.completeError(StateError(next.error ?? 'Koneksi terputus.'));
@@ -578,16 +604,18 @@ class TerminalCubit extends Cubit<TerminalState> {
     await request('forget', {'id': id}, const Duration(seconds: 15));
     detach(id);
     emit(
-      state.copy(
+      state.copyWith(
         sessions: [
           for (final s in state.sessions)
             if (s.id != id) s,
         ],
+        error: null,
       ),
     );
   }
 
   /// Extension RPCs are advertised by the PC; never guess support.
+  @override
   Future<Json> request(
     String type, [
     Json params = const {},
@@ -616,10 +644,10 @@ class TerminalCubit extends Cubit<TerminalState> {
     unawaited(socket?.close());
     _failRequests();
     if (_saved == null) {
-      emit(state.copy(phase: ConnectionPhase.unpaired, error: error));
+      emit(state.copyWith(phase: ConnectionPhase.unpaired, error: error));
       return;
     }
-    emit(state.copy(phase: ConnectionPhase.reconnecting, error: error));
+    emit(state.copyWith(phase: ConnectionPhase.reconnecting, error: error));
     final seconds = 1 << (_attempt++).clamp(0, 5);
     _retry?.cancel();
     _retry = Timer(
@@ -656,9 +684,10 @@ class TerminalCubit extends Cubit<TerminalState> {
       ...changed.values,
     ];
     emit(
-      state.copy(
+      state.copyWith(
         sessions: sessions,
         answeredSessions: _retainAnswered(sessions),
+        error: null,
       ),
     );
   }

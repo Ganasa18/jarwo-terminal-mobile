@@ -1,9 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jarwo_terminal_mobile/app.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
@@ -14,11 +12,13 @@ import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_chunk.dart
 import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_session.dart';
 import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
 import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/pipeline_repository_impl.dart';
-import 'package:jarwo_terminal_mobile/presentation/main/main_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/session_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/chat_view.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/design_card.dart';
+import 'package:jarwo_terminal_mobile/routing/app_navigation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers/test_app.dart';
 
 class _NoCredentials implements CredentialRepository {
   @override
@@ -47,7 +47,7 @@ class _Pc extends TerminalCubit {
   List<Json>? designsOnPc;
 
   void status(String value) => emit(
-    state.copy(
+    state.copyWith(
       phase: ConnectionPhase.connected,
       capabilities: {'transcript', if (designsOnPc != null) 'designs'},
       sessions: [
@@ -61,13 +61,14 @@ class _Pc extends TerminalCubit {
           'state': value,
         }),
       ],
+      error: null,
     ),
   );
 
   void chunk(String data) => _chunks.add(TerminalChunk(id, data));
 
   void legacyHandoff() => emit(
-    state.copy(
+    state.copyWith(
       agents: [
         AgentProfile.fromJson({'id': 'claude', 'name': 'Claude Code'}),
       ],
@@ -82,11 +83,12 @@ class _Pc extends TerminalCubit {
           'state': 'busy',
         }),
       ],
+      error: null,
     ),
   );
 
   void grouped() => emit(
-    state.copy(
+    state.copyWith(
       sessions: [
         for (final entry in [
           'session-100001',
@@ -103,13 +105,15 @@ class _Pc extends TerminalCubit {
             'detail': 'menunggu input',
           }),
       ],
+      error: null,
     ),
   );
 
   void disconnect() => emit(
-    state.copy(
+    state.copyWith(
       phase: ConnectionPhase.reconnecting,
       syncedMs: DateTime.now().millisecondsSinceEpoch,
+      error: null,
     ),
   );
 
@@ -157,9 +161,9 @@ class _Pc extends TerminalCubit {
 Future<void> _open(WidgetTester tester, _Pc pc) async {
   addTearDown(pc.close);
   await tester.pumpWidget(
-    BlocProvider<TerminalCubit>.value(
-      value: pc,
-      child: MaterialApp(home: SessionScreen(id: pc.id)),
+    testApp(
+      terminal: pc,
+      home: SessionScreen(id: pc.id),
     ),
   );
   await tester.pump(const Duration(milliseconds: 150));
@@ -171,16 +175,11 @@ Future<void> _shell(WidgetTester tester, _Pc pc) async {
   final pipeline = PipelineCubit(PipelineRepositoryImpl(pc), pc);
   addTearDown(pc.close);
   addTearDown(pipeline.close);
-  await tester.pumpWidget(
-    MultiBlocProvider(
-      providers: [
-        BlocProvider<TerminalCubit>.value(value: pc),
-        BlocProvider.value(value: pipeline),
-      ],
-      child: MaterialApp(home: MainScreen(onToggleTheme: () {})),
-    ),
-  );
-  await tester.pump();
+  await tester.pumpWidget(testApp(terminal: pc, pipeline: pipeline));
+  // The router builds the tabs, then their first pages.
+  for (var i = 0; i < 4; i++) {
+    await tester.pump();
+  }
 }
 
 Finder _inDrawer(String text) =>
@@ -717,7 +716,8 @@ void main() {
   testWidgets('Flutter provides built-in labels in Indonesian', (tester) async {
     final client = TerminalCubit(_NoCredentials());
     addTearDown(client.close);
-    await tester.pumpWidget(JarwoApp(client: client));
+    await tester.pumpWidget(await wholeApp(client));
+    await tester.pump();
     final context = tester.element(find.byType(Scaffold).first);
     expect(Localizations.localeOf(context), const Locale('id'));
     expect(MaterialLocalizations.of(context).copyButtonLabel, 'Salin');

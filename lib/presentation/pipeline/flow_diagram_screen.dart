@@ -1,15 +1,20 @@
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:jarwo_terminal_mobile/bloc/pipeline/flow_diagram_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
 import 'package:jarwo_terminal_mobile/core/components/motion/motion.dart';
+import 'package:jarwo_terminal_mobile/domain/cubit/load_cubit.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/flow_diagram.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 
 /// One flow diagram of a blueprint, drawn from the shapes the PC keeps.
 /// Pinch to zoom, drag to pan; it opens fitted to the screen width.
-class FlowDiagramScreen extends StatefulWidget {
+@RoutePage()
+class FlowDiagramScreen extends StatelessWidget {
   const FlowDiagramScreen({
     super.key,
     required this.blueprint,
@@ -19,22 +24,31 @@ class FlowDiagramScreen extends StatefulWidget {
   final String blueprint, diagram;
 
   @override
-  State<FlowDiagramScreen> createState() => _FlowDiagramScreenState();
+  Widget build(BuildContext context) => BlocProvider(
+    create: (context) {
+      final pipeline = context.read<PipelineCubit>();
+      return FlowDiagramCubit(
+        pipeline.api,
+        root: pipeline.state.root,
+        blueprint: blueprint,
+        diagram: diagram,
+      )..load();
+    },
+    child: const _Diagram(),
+  );
 }
 
-class _FlowDiagramScreenState extends State<FlowDiagramScreen> {
-  late Future<FlowDiagram> _load = _fetch();
+class _Diagram extends StatefulWidget {
+  const _Diagram();
+
+  @override
+  State<_Diagram> createState() => _DiagramState();
+}
+
+class _DiagramState extends State<_Diagram> {
+  late final _cubit = context.read<FlowDiagramCubit>();
   final _transform = TransformationController();
   Size? _fittedTo;
-
-  Future<FlowDiagram> _fetch() {
-    final cubit = context.read<PipelineCubit>();
-    return cubit.api.diagram(
-      cubit.state.root,
-      widget.blueprint,
-      widget.diagram,
-    );
-  }
 
   @override
   void dispose() {
@@ -55,37 +69,36 @@ class _FlowDiagramScreenState extends State<FlowDiagramScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(flowDiagramLabel(widget.blueprint, widget.diagram)),
+      title: Text(flowDiagramLabel(_cubit.blueprint, _cubit.diagram)),
     ),
-    body: FutureBuilder<FlowDiagram>(
-      future: _load,
+    body: BlocBuilder<FlowDiagramCubit, LoadState<FlowDiagram>>(
       // The loading spinner cross-fades into the drawing.
-      builder: (context, snap) => FadeSwitch(
+      builder: (context, state) => FadeSwitch(
         child: Builder(
-          key: ValueKey(snap.connectionState),
-          builder: (context) => _body(context, snap),
+          key: ValueKey(state is Loading),
+          builder: (context) => _body(context, state),
         ),
       ),
     ),
   );
 
-  Widget _body(BuildContext context, AsyncSnapshot<FlowDiagram> snap) {
-    if (snap.connectionState != ConnectionState.done) {
+  Widget _body(BuildContext context, LoadState<FlowDiagram> state) {
+    if (state is Loading) {
       return const Center(child: CircularProgressIndicator());
     }
-    final diagram = snap.data;
-    if (diagram == null) {
+    if (state is Failed<FlowDiagram>) {
       return _Message(
         context.uiText(
-          'Diagram tidak bisa dimuat: ${snap.error}',
-          'The diagram could not be loaded: ${snap.error}',
+          'Diagram tidak bisa dimuat: ${state.error}',
+          'The diagram could not be loaded: ${state.error}',
         ),
-        onRetry: () => setState(() {
+        onRetry: () {
           _fittedTo = null;
-          _load = _fetch();
-        }),
+          unawaited(_cubit.load());
+        },
       );
     }
+    final diagram = (state as Ready<FlowDiagram>).data;
     if (diagram.isEmpty) {
       return _Message(
         diagram.sequence.isNotEmpty

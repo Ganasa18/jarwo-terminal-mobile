@@ -44,7 +44,7 @@ IconData _toolIcon(String kind) => switch (kind) {
 
 /// A short activity list for a run of tool steps. The sheet has the full run.
 class ToolGroup extends StatelessWidget {
-  const ToolGroup(this.tools, this.images);
+  const ToolGroup(this.tools, this.images, {super.key});
 
   final List<ChatItem> tools;
   final ChatImages images;

@@ -1,3 +1,4 @@
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -6,8 +7,9 @@ import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
 import 'package:jarwo_terminal_mobile/core/utils/error_text.dart';
 import 'package:jarwo_terminal_mobile/domain/models/terminal/pairing_code.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 
+@RoutePage()
 class PairScreen extends StatefulWidget {
   const PairScreen({super.key});
   @override
@@ -33,7 +35,7 @@ class _PairScreenState extends State<PairScreen> {
   }
 
   Future<void> _scan() async {
-    final raw = await Navigator.of(context).push<String>(AppRoutes.qrScanner());
+    final raw = await context.router.push<String>(const QrScannerRoute());
     if (raw == null || !mounted) return;
     try {
       final pairing = PairingCode.fromQr(raw);
@@ -65,7 +67,7 @@ class _PairScreenState extends State<PairScreen> {
   ) => BlocListener<TerminalCubit, TerminalState>(
     listenWhen: (a, b) => a.phase != b.phase,
     listener: (context, state) {
-      if (_submitted && state.connected) Navigator.of(context).pop();
+      if (_submitted && state.connected) context.router.pop();
     },
     child: Scaffold(
       appBar: AppBar(title: Text(context.uiText('Pasangkan PC', 'Pair PC'))),

@@ -3,10 +3,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:jarwo_terminal_mobile/bloc/shell/shell_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
 import 'package:jarwo_terminal_mobile/core/components/banner/connection_banner.dart';
@@ -23,10 +25,11 @@ import 'package:jarwo_terminal_mobile/domain/models/session/session_review.dart'
 import 'package:jarwo_terminal_mobile/domain/models/session/shared_file.dart';
 import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_chunk.dart';
 import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_session.dart';
-import 'package:jarwo_terminal_mobile/infrastructure/repositories/draft/draft_repository_impl.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/draft/draft_repository.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/settings/settings_repository.dart';
 import 'package:jarwo_terminal_mobile/infrastructure/services/file_transfer_service.dart';
+import 'package:jarwo_terminal_mobile/injection/injector.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/presentation/main/main_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/chat_images.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/chat_view.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/composer.dart';
@@ -44,11 +47,12 @@ import 'package:jarwo_terminal_mobile/presentation/session/widgets/session_docum
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/session_files.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/test_feed.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/turn_reviews.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/routing/app_navigation.dart';
+import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 import 'package:jarwo_terminal_mobile/theme/ansi_theme.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xterm/xterm.dart' hide TerminalState;
 
+@RoutePage()
 class SessionScreen extends StatefulWidget {
   const SessionScreen({
     super.key,
@@ -102,7 +106,7 @@ bool _sameMessages(List<ChatItem>? before, List<ChatItem> after) {
 
 /// Unsent text and pictures per session, kept while the app runs so leaving
 /// a session does not throw the message away. The text is also written to
-/// [DraftStore], so it outlives the app.
+/// [DraftRepository], so it outlives the app.
 final _drafts = <String, (String, List<PendingImage>, List<PendingFile>)>{};
 
 class _QueuedMessage {
@@ -186,20 +190,13 @@ class _SessionScreenState extends State<SessionScreen> {
   /// Sticky modifiers for the next terminal key, and the terminal's keys.
   bool _ctrl = false, _alt = false, _moreKeys = true;
   bool _keysChanged = false;
-  static const _keysPref = 'terminal.expandedKeys';
+  final _settings = inject<SettingsRepository>();
+  final _savedDrafts = inject<DraftRepository>();
 
-  Future<void> _syncKeys({bool? save}) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (save != null) {
-        await prefs.setBool(_keysPref, save);
-      } else if (mounted && !_keysChanged) {
-        final expanded = prefs.getBool(_keysPref) ?? true;
-        if (_moreKeys != expanded) setState(() => _moreKeys = expanded);
-      }
-    } on Object {
-      // Keep the current selection if storage is unavailable.
-    }
+  Future<void> _restoreKeys() async {
+    final expanded = await _settings.expandedKeys();
+    if (!mounted || _keysChanged || _moreKeys == expanded) return;
+    setState(() => _moreKeys = expanded);
   }
 
   final _terminalFocus = FocusNode();
@@ -300,7 +297,7 @@ class _SessionScreenState extends State<SessionScreen> {
   @override
   void initState() {
     super.initState();
-    unawaited(_syncKeys());
+    unawaited(_restoreKeys());
     _client = context.read<TerminalCubit>();
     _reviews = TurnReviews(_client, widget.id, _addDraft);
     _chatImages = ChatImages(_fetchImage);
@@ -325,7 +322,7 @@ class _SessionScreenState extends State<SessionScreen> {
     }
     if (draft == null && _message.text.isEmpty && !widget.sendInitialPrompt) {
       unawaited(
-        DraftStore.read(widget.id).then((text) {
+        _savedDrafts.read(widget.id).then((text) {
           if (mounted && text.isNotEmpty && _message.text.isEmpty) {
             setState(() => _message.text = text);
           }
@@ -376,7 +373,7 @@ class _SessionScreenState extends State<SessionScreen> {
   }
 
   void _saveDraft() => unawaited(
-    DraftStore.write(widget.id, _message.text).catchError((Object _) {}),
+    _savedDrafts.write(widget.id, _message.text).catchError((Object _) {}),
   );
 
   @override
@@ -976,9 +973,9 @@ class _SessionScreenState extends State<SessionScreen> {
   Future<void> _load(int tab) async {
     if (tab == _filesView) {
       // Changes have their own page, with diffs per file and hunk.
-      await Navigator.of(
-        context,
-      ).push<void>(AppRoutes.changes(widget.id, onDraft: _draft));
+      await context.router.push<void>(
+        ChangesRoute(sessionId: widget.id, onDraft: _draft),
+      );
       return;
     }
     final generation = ++_documentGeneration;
@@ -1402,7 +1399,7 @@ class _SessionScreenState extends State<SessionScreen> {
                     onExpanded: () {
                       _keysChanged = true;
                       setState(() => _moreKeys = !_moreKeys);
-                      unawaited(_syncKeys(save: _moreKeys));
+                      unawaited(_settings.saveExpandedKeys(_moreKeys));
                     },
                     onKeyboard: () => _terminalFocus.hasFocus
                         ? _terminalFocus.unfocus()
@@ -1446,11 +1443,10 @@ class _SessionScreenState extends State<SessionScreen> {
         unawaited(
           confirmForgetSession(context, _client, session).then((done) {
             if (!done || !mounted) return;
-            final shell = MainScreen.maybeOf(context);
-            if (shell != null) {
-              shell.closeSession(widget.id);
+            if (context.read<ShellCubit>().state.active == widget.id) {
+              context.closeSession(widget.id);
             } else {
-              Navigator.of(context).pop();
+              context.router.pop();
             }
           }),
         );

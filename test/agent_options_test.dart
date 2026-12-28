@@ -93,7 +93,7 @@ class _NoCredentials implements CredentialRepository {
 class _Pc extends TerminalCubit {
   _Pc(this.lines) : super(_NoCredentials()) {
     emit(
-      state.copy(
+      state.copyWith(
         phase: ConnectionPhase.connected,
         capabilities: {'transcript', 'keys', 'submit_v1'},
         sessions: [
@@ -105,6 +105,7 @@ class _Pc extends TerminalCubit {
             'state': 'idle',
           }),
         ],
+        error: null,
       ),
     );
   }

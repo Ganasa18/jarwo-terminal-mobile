@@ -18,8 +18,9 @@ List<SessionTask> sessionTasks(List<ChatItem> items) {
   for (final item in items) {
     final name = item.name.toLowerCase().split('.').last;
     if (item.kind != ChatKind.tool ||
-        !const ['todowrite', 'update_plan', 'todo'].contains(name))
+        !const ['todowrite', 'update_plan', 'todo'].contains(name)) {
       continue;
+    }
     try {
       final args = jsonDecode(item.text);
       if (args is! Json) continue;

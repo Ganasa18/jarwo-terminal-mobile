@@ -1,12 +1,12 @@
 import 'dart:async';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
-import 'package:jarwo_terminal_mobile/presentation/session/qa_detail_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/qa_card.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 
 class QaFeed extends ChangeNotifier {
   QaFeed(this.client, this.parent, VoidCallback changed) {
@@ -79,13 +79,11 @@ class QaFeed extends ChangeNotifier {
     return QaCard(
       run: runs[id]!,
       open: (context) async {
-        final tester = await Navigator.of(context).push<bool>(
-          MaterialPageRoute(
-            builder: (_) => QaDetailScreen(feed: this, id: id, cwd: cwd, draft: draft),
-          ),
+        final tester = await context.router.push<bool>(
+          QaDetailRoute(feed: this, id: id, cwd: cwd, draft: draft),
         );
         if (tester == true && context.mounted && !closed) {
-          await Navigator.of(context).push(AppRoutes.session(id));
+          await context.router.push(SessionRoute(id: id));
           if (!closed) client.attach(parent);
         }
       },

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
@@ -11,7 +12,7 @@ import 'package:jarwo_terminal_mobile/domain/models/session/session_review.dart'
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/main/widgets/main_header.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/diff_widgets.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/routing/app_navigation.dart';
 
 class _FileDiff {
   bool loading = true, binary = false, truncated = false;
@@ -24,6 +25,7 @@ class _FileDiff {
 /// The session folder's working-tree changes as unified diffs. Each file's
 /// diff is fetched only when it is opened; counts show only for complete
 /// diffs. Read-only: nothing here changes the repository.
+@RoutePage()
 class ChangesScreen extends StatefulWidget {
   const ChangesScreen({super.key, required this.sessionId, this.onDraft});
   final String sessionId;
@@ -105,11 +107,11 @@ class _ChangesScreenState extends State<ChangesScreen> {
 
   void _discuss() {
     final draft = widget.onDraft;
-    Navigator.of(context).pop();
+    context.router.pop();
     if (draft != null) {
       draft(null, false);
     } else {
-      AppRoutes.openSession(context, widget.sessionId);
+      context.openSession(widget.sessionId);
     }
   }
 
@@ -168,7 +170,10 @@ class _ChangesScreenState extends State<ChangesScreen> {
                           ? _Summary(
                               title: session == null
                                   ? ''
-                                  : state.sessionTitle(session, english: context.english),
+                                  : state.sessionTitle(
+                                      session,
+                                      english: context.english,
+                                    ),
                               files: _files.length,
                               added: complete
                                   ? _files.fold<int>(
@@ -329,7 +334,7 @@ class _ChangesScreenState extends State<ChangesScreen> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
             child: OutlinedButton(
               onPressed: () {
-                Navigator.of(context).pop();
+                context.router.pop();
                 widget.onDraft!(path, false);
               },
               child: Text(
@@ -393,7 +398,8 @@ class _Summary extends StatelessWidget {
                   style: TextStyle(color: scheme.onSurfaceVariant),
                 ),
               ),
-              if (added != null && removed != null) DiffCounts(added!, removed!),
+              if (added != null && removed != null)
+                DiffCounts(added!, removed!),
             ],
           ),
         ],

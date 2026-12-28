@@ -21,7 +21,12 @@ String designKind(BuildContext context, DesignSet set) => set.isResult
 
 /// A PNG from the PC, with a retry when it did not come.
 class DesignPng extends StatefulWidget {
-  const DesignPng(this.images, this.path, {this.fit = BoxFit.contain});
+  const DesignPng(
+    this.images,
+    this.path, {
+    super.key,
+    this.fit = BoxFit.contain,
+  });
 
   final ChatImages images;
   final String path;
@@ -80,6 +85,7 @@ class _DesignPngState extends State<DesignPng> {
 /// Minta revisi / Setujui for a mockup.
 class DesignDecision extends StatelessWidget {
   const DesignDecision({
+    super.key,
     required this.set,
     required this.screen,
     required this.actions,

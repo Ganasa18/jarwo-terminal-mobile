@@ -1,56 +1,14 @@
 import 'dart:math';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
-import 'package:jarwo_terminal_mobile/core/utils/json.dart';
+import 'package:jarwo_terminal_mobile/bloc/usage/token_usage_cubit.dart';
+import 'package:jarwo_terminal_mobile/domain/cubit/load_cubit.dart';
+import 'package:jarwo_terminal_mobile/domain/models/usage/token_report.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
-
-/// Tokens one model used through one CLI, as Buddy sums them from the logs
-/// on the PC (Buddy `tokens`).
-class ModelUsage {
-  ModelUsage.fromJson(Json j)
-    : model = text(j, 'model'),
-      cli = text(j, 'cli'),
-      provider = text(j, 'provider'),
-      tokens = number(j, 'tokens'),
-      input = number(j, 'input'),
-      output = number(j, 'output'),
-      cacheRead = number(j, 'cache_read'),
-      cacheWrite = number(j, 'cache_write'),
-      requests = number(j, 'requests'),
-      cost = (j['cost'] as num?)?.toDouble() ?? 0,
-      daily = _ints(j['daily']);
-
-  final String model, cli, provider;
-  final int tokens, input, output, cacheRead, cacheWrite, requests;
-  final double cost;
-  final List<int> daily;
-}
-
-class TokenReport {
-  TokenReport.fromJson(Json j)
-    : days = number(j, 'days'),
-      tokens = number(j, 'tokens'),
-      requests = number(j, 'requests'),
-      daily = _ints(j['daily']),
-      models = [for (final m in objects(j['models'])) ModelUsage.fromJson(m)];
-
-  final int days, tokens, requests;
-  final List<int> daily;
-  final List<ModelUsage> models;
-}
-
-List<int> _ints(Object? value) => value is List
-    ? [for (final v in value) v is num ? v.toInt() : 0]
-    : const [];
-
-Future<TokenReport> fetchTokens(TerminalCubit client, int days) async =>
-    TokenReport.fromJson(
-      await client.request('tokens', {
-        'days': days,
-      }, const Duration(minutes: 1)),
-    );
+import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 
 /// 1234 → "1,2 rb", 155600000 → "155,6 jt", 1081654508 → "1,08 M".
 String formatTokens(int n, {bool english = false}) {
@@ -102,110 +60,105 @@ Color modelColor(int index) => _palette[index % _palette.length];
 
 /// The last 30 days in the PC sheet: the total, a bar split by model, and
 /// a link to the page.
-class TokenSummary extends StatefulWidget {
-  const TokenSummary(this.client, {super.key});
-
-  final TerminalCubit client;
-
-  @override
-  State<TokenSummary> createState() => _TokenSummaryState();
-}
-
-class _TokenSummaryState extends State<TokenSummary> {
-  late Future<TokenReport> _report = fetchTokens(widget.client, 30);
+class TokenSummary extends StatelessWidget {
+  const TokenSummary({super.key});
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return FutureBuilder<TokenReport>(
-      future: _report,
-      builder: (context, snap) {
-        final report = snap.data;
-        Widget body;
-        if (snap.hasError) {
-          body = Row(
-            children: [
-              Expanded(
-                child: Text(
-                  context.uiText(
-                    'Data token tidak bisa dibaca.',
-                    'Could not load token usage.',
+    return BlocProvider(
+      create: (context) =>
+          TokenUsageCubit(context.read<TerminalCubit>())..load(),
+      child: BlocBuilder<TokenUsageCubit, LoadState<TokenReport>>(
+        builder: (context, state) {
+          final report = state is Ready<TokenReport> ? state.data : null;
+          Widget body;
+          if (state is Failed) {
+            body = Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    context.uiText(
+                      'Data token tidak bisa dibaca.',
+                      'Could not load token usage.',
+                    ),
                   ),
                 ),
+                TextButton(
+                  onPressed: context.read<TokenUsageCubit>().load,
+                  child: Text(context.uiText('Coba lagi', 'Try again')),
+                ),
+              ],
+            );
+          } else if (report == null) {
+            body = const LinearProgressIndicator(minHeight: 2);
+          } else if (report.tokens == 0) {
+            body = Text(
+              context.uiText(
+                'Belum ada token tercatat 30 hari terakhir.',
+                'No tokens recorded in the last 30 days.',
+              ),
+            );
+          } else {
+            final top = report.models.take(4).toList();
+            body = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _tokenValue(context, report.tokens),
+                  style: const TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  '${_requestCount(context, report.requests)} · '
+                  '${context.uiText('${report.models.length} model', report.models.length == 1 ? '1 model' : '${report.models.length} models')}',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _ShareBar(report),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  children: [
+                    for (var i = 0; i < top.length; i++)
+                      _Legend(
+                        modelColor(i),
+                        '${top[i].model} '
+                        '${(top[i].tokens * 100 / report.tokens).round()}%',
+                      ),
+                  ],
+                ),
+              ],
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: body,
               ),
               TextButton(
                 onPressed: () =>
-                    setState(() => _report = fetchTokens(widget.client, 30)),
-                child: Text(context.uiText('Coba lagi', 'Try again')),
-              ),
-            ],
-          );
-        } else if (report == null) {
-          body = const LinearProgressIndicator(minHeight: 2);
-        } else if (report.tokens == 0) {
-          body = Text(
-            context.uiText(
-              'Belum ada token tercatat 30 hari terakhir.',
-              'No tokens recorded in the last 30 days.',
-            ),
-          );
-        } else {
-          final top = report.models.take(4).toList();
-          body = Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _tokenValue(context, report.tokens),
-                style: const TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w700,
+                    context.router.push<void>(const TokenUsageRoute()),
+                child: Text(
+                  context.uiText('Lihat per model ›', 'View by model ›'),
                 ),
               ),
-              Text(
-                '${_requestCount(context, report.requests)} · '
-                '${context.uiText('${report.models.length} model', report.models.length == 1 ? '1 model' : '${report.models.length} models')}',
-                style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
-              ),
-              const SizedBox(height: 10),
-              _ShareBar(report),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 12,
-                runSpacing: 4,
-                children: [
-                  for (var i = 0; i < top.length; i++)
-                    _Legend(
-                      modelColor(i),
-                      '${top[i].model} '
-                      '${(top[i].tokens * 100 / report.tokens).round()}%',
-                    ),
-                ],
-              ),
             ],
           );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: body,
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(
-                context,
-              ).push<void>(AppRoutes.usage(widget.client)),
-              child: Text(
-                context.uiText('Lihat per model ›', 'View by model ›'),
-              ),
-            ),
-          ],
-        );
-      },
+        },
+      ),
     );
   }
 }
@@ -279,35 +232,31 @@ class _Legend extends StatelessWidget {
 }
 
 /// Tokens per model for 7 days, 30 days or everything logged.
-class TokenUsageScreen extends StatefulWidget {
-  const TokenUsageScreen(this.client, {super.key});
-
-  final TerminalCubit client;
+@RoutePage()
+class TokenUsageScreen extends StatelessWidget {
+  const TokenUsageScreen({super.key});
 
   @override
-  State<TokenUsageScreen> createState() => _TokenUsageScreenState();
+  Widget build(BuildContext context) => BlocProvider(
+    create: (context) => TokenUsageCubit(context.read<TerminalCubit>())..load(),
+    child: const _TokenUsage(),
+  );
 }
 
-class _TokenUsageScreenState extends State<TokenUsageScreen> {
-  int _days = 30;
-  late Future<TokenReport> _report = fetchTokens(widget.client, _days);
-
-  void _period(int days) => setState(() {
-    _days = days;
-    _report = fetchTokens(widget.client, days);
-  });
+class _TokenUsage extends StatelessWidget {
+  const _TokenUsage();
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final usage = context.read<TokenUsageCubit>();
     return Scaffold(
       appBar: AppBar(
         title: Text(context.uiText('Pemakaian token', 'Token usage')),
       ),
-      body: FutureBuilder<TokenReport>(
-        future: _report,
-        builder: (context, snap) {
-          final report = snap.data;
+      body: BlocBuilder<TokenUsageCubit, LoadState<TokenReport>>(
+        builder: (context, state) {
+          final report = state is Ready<TokenReport> ? state.data : null;
           final daily = report?.daily ?? const <int>[];
           final average = daily.isEmpty
               ? ''
@@ -316,10 +265,7 @@ class _TokenUsageScreenState extends State<TokenUsageScreen> {
                   daily.fold<int>(0, (sum, day) => sum + day) ~/ daily.length,
                 );
           return RefreshIndicator(
-            onRefresh: () async {
-              _period(_days);
-              await _report.catchError((Object _) => TokenReport.fromJson({}));
-            },
+            onRefresh: usage.load,
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
               children: [
@@ -333,19 +279,18 @@ class _TokenUsageScreenState extends State<TokenUsageScreen> {
                     ])
                       ChoiceChip(
                         label: Text(label),
-                        selected: _days == days,
-                        onSelected: (_) => _period(days),
+                        selected: usage.days == days,
+                        onSelected: (_) => usage.period(days),
                       ),
                   ],
                 ),
                 const SizedBox(height: 12),
-                if (snap.hasError)
+                if (state is Failed<TokenReport>)
                   Padding(
                     padding: const EdgeInsets.all(24),
-                    child: Text('${snap.error}', textAlign: TextAlign.center),
+                    child: Text('${state.error}', textAlign: TextAlign.center),
                   )
-                else if (report == null ||
-                    snap.connectionState != ConnectionState.done)
+                else if (report == null)
                   const Padding(
                     padding: EdgeInsets.all(40),
                     child: Center(child: CircularProgressIndicator()),
@@ -370,7 +315,7 @@ class _TokenUsageScreenState extends State<TokenUsageScreen> {
                                 'rata-rata $average/hari',
                                 '$average per day on average',
                               ),
-                            if (_days == 0)
+                            if (usage.days == 0)
                               context.uiText(
                                 'grafik 30 hari terakhir',
                                 'Chart shows the last 30 days',

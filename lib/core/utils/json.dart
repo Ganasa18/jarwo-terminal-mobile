@@ -1,5 +1,3 @@
-
-
 typedef Json = Map<String, dynamic>;
 
 String text(Json json, String key, [String fallback = '']) =>

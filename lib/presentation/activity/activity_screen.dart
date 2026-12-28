@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
@@ -15,7 +16,8 @@ import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/main/widgets/main_header.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/session_tile.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/routing/app_navigation.dart';
+import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
 /// How many rows Activity shows under "Needs attention"; the tab badge.
@@ -40,6 +42,7 @@ int attentionCount(TerminalState terminal, PipelineState pipeline, int now) =>
 
 /// One feed across sessions and Pipeline: what needs the owner first,
 /// then what finished. Every row opens its session, review or task.
+@RoutePage()
 class ActivityScreen extends StatelessWidget {
   const ActivityScreen({super.key});
 
@@ -115,13 +118,15 @@ class ActivityScreen extends StatelessWidget {
                   color: s.alive
                       ? AppColors.done
                       : Theme.of(context).colorScheme.onSurfaceVariant,
-                  title: s.projectName.isEmpty ? terminal.sessionTitle(s, english: context.english) : s.projectName,
+                  title: s.projectName.isEmpty
+                      ? terminal.sessionTitle(s, english: context.english)
+                      : s.projectName,
                   detail: [
                     terminal.agent(s.agent)?.name ?? s.agent,
                     sessionStatusText(context, terminal, s),
                   ].where((v) => v.isNotEmpty).join(' · '),
                   time: agoText(context, s.lastMs),
-                  onTap: () => AppRoutes.openSession(context, s.id),
+                  onTap: () => context.openSession(s.id),
                 ),
             ],
           ],
@@ -154,7 +159,9 @@ class ActivityScreen extends StatelessWidget {
         _Row(
           icon: Icons.help_outline,
           color: AppColors.ask,
-          title: s.projectName.isEmpty ? terminal.sessionTitle(s, english: context.english) : s.projectName,
+          title: s.projectName.isEmpty
+              ? terminal.sessionTitle(s, english: context.english)
+              : s.projectName,
           detail: [
             terminal.agent(s.agent)?.name ?? s.agent,
             if (s.detail.isEmpty)
@@ -163,7 +170,7 @@ class ActivityScreen extends StatelessWidget {
               s.detail,
           ].where((v) => v.isNotEmpty).join(' · '),
           time: agoText(context, s.lastMs),
-          onTap: () => AppRoutes.openSession(context, s.id),
+          onTap: () => context.openSession(s.id),
         ),
       );
     }
@@ -174,8 +181,11 @@ class ActivityScreen extends StatelessWidget {
           color: AppColors.ask,
           title: 'Interview ${q.blueprint}',
           detail: q.question,
-          onTap: () =>
-              _openOver(context, q.blueprint, AppRoutes.interview(q.blueprint)),
+          onTap: () => _openOver(
+            context,
+            q.blueprint,
+            InterviewRoute(name: q.blueprint),
+          ),
         ),
       );
     }
@@ -194,8 +204,11 @@ class ActivityScreen extends StatelessWidget {
               'Suara reviewer seri. Keputusanmu menentukan.',
               'The reviewers are tied. Your decision settles it.',
             ),
-            onTap: () =>
-                _openOver(context, b.name, AppRoutes.review(b.name, stage)),
+            onTap: () => _openOver(
+              context,
+              b.name,
+              ReviewRoute(name: b.name, stage: stage),
+            ),
           ),
         );
       }
@@ -214,9 +227,7 @@ class ActivityScreen extends StatelessWidget {
             ),
             onTap: () {
               unawaited(context.read<PipelineCubit>().open(b.name));
-              unawaited(
-                Navigator.of(context).push<void>(AppRoutes.tasks(b.name)),
-              );
+              unawaited(context.router.push<void>(TasksRoute(name: b.name)));
             },
           ),
         );
@@ -226,9 +237,13 @@ class ActivityScreen extends StatelessWidget {
   }
 
   /// The blueprint overview first, so Back leads to its steps.
-  static void _openOver(BuildContext context, String name, Route<void> route) {
-    AppRoutes.openBlueprint(context, name);
-    unawaited(Navigator.of(context).push<void>(route));
+  static void _openOver(
+    BuildContext context,
+    String name,
+    PageRouteInfo route,
+  ) {
+    context.openBlueprint(name);
+    unawaited(context.router.push<void>(route));
   }
 }
 
@@ -314,7 +329,12 @@ class _PermissionCard extends StatelessWidget {
                 minimumSize: const Size.fromHeight(48),
               ),
               onPressed: () => unawaited(
-                Navigator.of(context).push<void>(AppRoutes.permission(p)),
+                context.router.push<void>(
+                  PermissionRoute(
+                    sessionId: p.sessionId,
+                    permissionId: p.permissionId,
+                  ),
+                ),
               ),
               child: Text(
                 context.uiText('Tinjau permintaan', 'Review request'),

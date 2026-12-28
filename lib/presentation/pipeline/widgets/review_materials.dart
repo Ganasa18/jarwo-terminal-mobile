@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
@@ -14,7 +15,7 @@ import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/document_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/review_sheets.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
 class _DocRow extends StatelessWidget {
@@ -59,7 +60,7 @@ class _DocRow extends StatelessWidget {
 }
 
 class PrdMaterial extends StatelessWidget {
-  const PrdMaterial({required this.name, required this.spec});
+  const PrdMaterial({super.key, required this.name, required this.spec});
   final String name;
   final BlueprintSpec? spec;
 
@@ -100,7 +101,7 @@ class PrdMaterial extends StatelessWidget {
 }
 
 class FlowMaterial extends StatelessWidget {
-  const FlowMaterial({required this.name, required this.p});
+  const FlowMaterial({super.key, required this.name, required this.p});
   final String name;
   final PipelineSnapshot p;
 
@@ -131,9 +132,7 @@ class FlowMaterial extends StatelessWidget {
                     dense: true,
                     leading: CircleAvatar(
                       radius: 16,
-                      backgroundColor: AppColors.accent.withValues(
-                        alpha: .18,
-                      ),
+                      backgroundColor: AppColors.accent.withValues(alpha: .18),
                       child: Text(
                         f.code,
                         style: const TextStyle(
@@ -188,9 +187,9 @@ class FlowMaterial extends StatelessWidget {
                       leading: const Icon(Icons.account_tree_outlined),
                       title: Text(flowDiagramLabel(name, d)),
                       trailing: const Icon(Icons.chevron_right),
-                      onTap: () => Navigator.of(
-                        context,
-                      ).push(AppRoutes.flowDiagram(name, d)),
+                      onTap: () => context.router.push(
+                        FlowDiagramRoute(blueprint: name, diagram: d),
+                      ),
                     ),
                   ],
                 ],
@@ -215,6 +214,7 @@ class FlowMaterial extends StatelessWidget {
 
 class UiMaterial extends StatefulWidget {
   const UiMaterial({
+    super.key,
     required this.name,
     required this.p,
     required this.writer,
@@ -561,16 +561,8 @@ class _ScreenThumb extends StatelessWidget {
   }
 
   void _full(BuildContext context, Uint8List bytes) => unawaited(
-    Navigator.of(context).push<void>(
-      AppRoutes.pipelinePreview(
-        (_) => Scaffold(
-          appBar: AppBar(title: Text(screen.name)),
-          body: InteractiveViewer(
-            maxScale: 5,
-            child: Center(child: Image.memory(bytes)),
-          ),
-        ),
-      ),
+    context.router.push<void>(
+      DesignImageRoute(title: screen.name, bytes: bytes),
     ),
   );
 }

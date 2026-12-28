@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
@@ -10,7 +11,8 @@ import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_caps.dart'
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/qa_media.dart';
-import 'package:jarwo_terminal_mobile/routing/route.dart';
+import 'package:jarwo_terminal_mobile/routing/app_navigation.dart';
+import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
 /// A task: dependencies, criteria, the agent's last note, and where it
@@ -303,9 +305,9 @@ class _Sessions extends StatelessWidget {
                     tooltip: context.uiText('File berubah', 'Changed files'),
                     icon: const Icon(Icons.difference_outlined),
                     onPressed: () => unawaited(
-                      Navigator.of(
-                        context,
-                      ).push<void>(AppRoutes.changes(session.id)),
+                      context.router.push<void>(
+                        ChangesRoute(sessionId: session.id),
+                      ),
                     ),
                   ),
                 IconButton(
@@ -313,7 +315,7 @@ class _Sessions extends StatelessWidget {
                   icon: const Icon(Icons.chat_bubble_outline),
                   onPressed: () {
                     Navigator.of(context).pop();
-                    AppRoutes.openSession(context, session.id);
+                    context.openSession(session.id);
                   },
                 ),
               ],

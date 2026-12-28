@@ -1,84 +1,62 @@
-import 'dart:async';
-
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:jarwo_terminal_mobile/bloc/session/file_diff_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/core/components/code/code_view.dart';
 import 'package:jarwo_terminal_mobile/core/utils/json.dart';
+import 'package:jarwo_terminal_mobile/domain/cubit/load_cubit.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/session_review.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 
-class FileDiffScreen extends StatefulWidget {
+@RoutePage()
+class FileDiffScreen extends StatelessWidget {
   const FileDiffScreen({
+    super.key,
     required this.sessionId,
     required this.path,
     required this.onDraft,
   });
   final String sessionId, path;
   final void Function(String? path, bool proceed) onDraft;
-  @override
-  State<FileDiffScreen> createState() => _FileDiffScreenState();
-}
-
-class _FileDiffScreenState extends State<FileDiffScreen> {
-  Json? _data;
-  String? _error;
-  bool _loading = true;
 
   @override
-  void initState() {
-    super.initState();
-    unawaited(_load());
+  Widget build(BuildContext context) => BlocProvider(
+    create: (context) => FileDiffCubit(
+      context.read<TerminalCubit>(),
+      session: sessionId,
+      path: path,
+    )..load(),
+    child: BlocBuilder<FileDiffCubit, LoadState<Json>>(builder: _page),
+  );
+
+  void _draft(BuildContext context, bool proceed) {
+    context.router.pop();
+    onDraft(path, proceed);
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final data = await context.read<TerminalCubit>().request('file_diff', {
-        'id': widget.sessionId,
-        'path': widget.path,
-      });
-      if (mounted) setState(() => _data = data);
-    } on Object catch (error) {
-      if (mounted) setState(() => _error = error.toString());
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  void _draft(bool proceed) {
-    Navigator.of(context).pop();
-    widget.onDraft(widget.path, proceed);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final data = _data;
+  Widget _page(BuildContext context, LoadState<Json> state) {
+    final data = state is Ready<Json> ? state.data : null;
     final lines = diffLines(data == null ? '' : text(data, 'patch'));
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.path, style: const TextStyle(fontSize: 14)),
-      ),
+      appBar: AppBar(title: Text(path, style: const TextStyle(fontSize: 14))),
       body: SafeArea(
         child: Column(
           children: [
             Expanded(
-              child: _loading
+              child: state is Loading
                   ? const Center(child: CircularProgressIndicator())
-                  : _error != null
+                  : state is Failed<Json>
                   ? Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Padding(
                             padding: const EdgeInsets.all(20),
-                            child: Text(_error!),
+                            child: Text('${state.error}'),
                           ),
                           TextButton(
-                            onPressed: () => unawaited(_load()),
+                            onPressed: context.read<FileDiffCubit>().load,
                             child: Text(
                               context.uiText('Coba lagi', 'Try again'),
                             ),
@@ -110,7 +88,7 @@ class _FileDiffScreenState extends State<FileDiffScreen> {
                               child: CodeBlock(
                                 lines.map((l) => l.text).join('\n'),
                                 marks: lines.map((l) => l.mark).toList(),
-                                language: languageOf(widget.path),
+                                language: languageOf(path),
                                 numbers: false,
                               ),
                             ),
@@ -128,14 +106,14 @@ class _FileDiffScreenState extends State<FileDiffScreen> {
                       ),
                     ),
             ),
-            if (!_loading && _error == null)
+            if (state is Ready)
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: Row(
                   children: [
                     Expanded(
                       child: OutlinedButton(
-                        onPressed: () => _draft(false),
+                        onPressed: () => _draft(context, false),
                         child: Text(
                           context.uiText('Minta ubah…', 'Request changes…'),
                         ),
@@ -144,7 +122,7 @@ class _FileDiffScreenState extends State<FileDiffScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: FilledButton(
-                        onPressed: () => _draft(true),
+                        onPressed: () => _draft(context, true),
                         child: Text(
                           context.uiText('Oke, lanjut', 'Looks good, continue'),
                         ),

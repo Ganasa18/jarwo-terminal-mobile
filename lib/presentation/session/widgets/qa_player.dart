@@ -1,10 +1,11 @@
-
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/qa_media.dart';
+import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 import 'package:video_player/video_player.dart';
 
 class QaPlayer extends StatelessWidget {
-  const QaPlayer(this.player, {required this.fullscreen});
+  const QaPlayer(this.player, {super.key, required this.fullscreen});
   final VideoPlayerController player;
   final bool fullscreen;
   @override
@@ -45,21 +46,10 @@ class QaPlayer extends StatelessWidget {
                     color: Colors.white,
                     onPressed: () {
                       if (fullscreen) {
-                        Navigator.pop(context);
+                        context.router.pop();
                         return;
                       }
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => Scaffold(
-                            backgroundColor: Colors.black,
-                            body: SafeArea(
-                              child: Center(
-                                child: QaPlayer(player, fullscreen: true),
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
+                      context.router.push(QaPlayerRoute(player: player));
                     },
                     icon: Icon(
                       fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
