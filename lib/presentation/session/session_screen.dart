@@ -39,8 +39,8 @@ import 'package:jarwo_terminal_mobile/presentation/session/widgets/panel_card.da
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/phone_images.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/qa_feed.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/session_chrome.dart';
-import 'package:jarwo_terminal_mobile/presentation/session/widgets/session_document.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/session_files.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/session_review.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/test_feed.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/turn_reviews.dart';
 import 'package:jarwo_terminal_mobile/routing/app_navigation.dart';
@@ -583,7 +583,7 @@ class _SessionScreenState extends State<SessionScreen> {
                     request: () =>
                         _client.request('file_list', {'id': widget.id}),
                   ),
-                  _ => _document(state, view),
+                  _ => _summary(view),
                 },
               ),
               if (view.view == SessionView.chat) ...[
@@ -806,20 +806,15 @@ class _SessionScreenState extends State<SessionScreen> {
     ),
   );
 
-  Widget _document(TerminalState state, SessionState view) => SessionDocument(
-    summary: view.view == SessionView.summary,
-    sessionId: widget.id,
-    items: view.items,
+  Widget _summary(SessionState view) => SessionSummary(
+    tasks: sessionTasks(view.items),
     markdown: view.markdown,
     truncated: view.summaryTruncated,
-    files: const [],
-    capabilities: state.capabilities,
     loading: view.loading,
     error: view.loadError == null
         ? null
         : uiErrorText(context, view.loadError!),
-    onRetry: () => _show(view.view),
-    onDraft: _draft,
+    onRetry: () => _show(SessionView.summary),
   );
 
   /// Back to Chat with a review request in the composer; with no [path]

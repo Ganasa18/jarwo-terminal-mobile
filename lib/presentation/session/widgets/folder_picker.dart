@@ -1,34 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:jarwo_terminal_mobile/bloc/folder/folder_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/core/utils/error_text.dart';
-import 'package:jarwo_terminal_mobile/core/utils/json.dart';
-import 'package:jarwo_terminal_mobile/domain/models/terminal/workspace.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/pc_folder.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-
-/// A folder on the PC: a workspace or a folder inside one.
-class PcFolder {
-  const PcFolder(this.name, this.path, {this.parent = '', this.branch = ''});
-
-  PcFolder.fromJson(Json j)
-    : name = text(j, 'name'),
-      path = text(j, 'path'),
-      parent = text(j, 'parent'),
-      branch = text(j, 'branch');
-
-  final String name, path, parent, branch;
-}
-
-/// The workspaces once each: Buddy may list one folder twice.
-List<PcFolder> workspaceFolders(List<Workspace> workspaces) {
-  final seen = <String>{};
-  return [
-    for (final w in workspaces)
-      if (seen.add(w.path.toLowerCase().replaceAll(RegExp(r'[\\/]+$'), '')))
-        PcFolder(w.name, w.path, branch: w.branch),
-  ];
-}
 
 /// Search folders across the PC's workspaces, or walk into one; only folders
 /// inside a workspace are offered (Buddy refuses any other).
@@ -38,13 +16,14 @@ Future<PcFolder?> pickFolder(BuildContext context, TerminalCubit client) =>
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      builder: (_) => _FolderPicker(client),
+      builder: (_) => BlocProvider(
+        create: (_) => FolderCubit(client),
+        child: const _FolderPicker(),
+      ),
     );
 
 class _FolderPicker extends StatefulWidget {
-  const _FolderPicker(this.client);
-
-  final TerminalCubit client;
+  const _FolderPicker();
 
   @override
   State<_FolderPicker> createState() => _FolderPickerState();
@@ -52,94 +31,19 @@ class _FolderPicker extends StatefulWidget {
 
 class _FolderPickerState extends State<_FolderPicker> {
   final _query = TextEditingController();
-  Timer? _debounce;
-
-  /// The folders walked into, from a workspace down; empty at the top.
-  final List<PcFolder> _trail = [];
-  List<PcFolder> _items = const [];
-  bool _loading = false;
-  Object? _error;
-  int _request = 0;
-
-  bool get _canBrowse => widget.client.state.capabilities.contains('folders');
-
-  @override
-  void initState() {
-    super.initState();
-    _items = workspaceFolders(widget.client.state.workspaces);
-  }
-
   @override
   void dispose() {
-    _debounce?.cancel();
     _query.dispose();
     super.dispose();
-  }
-
-  Future<void> _load({String path = '', String query = ''}) async {
-    if (!_canBrowse) return;
-    final request = ++_request;
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final frame = await widget.client.request('folders', {
-        'path': path,
-        'query': query,
-      }, const Duration(seconds: 20));
-      if (!mounted || request != _request) return;
-      setState(() {
-        _items = [
-          for (final j in objects(frame['items'])) PcFolder.fromJson(j),
-        ];
-      });
-    } on Object catch (error) {
-      if (mounted && request == _request) setState(() => _error = error);
-    } finally {
-      if (mounted && request == _request) setState(() => _loading = false);
-    }
-  }
-
-  void _search(String value) {
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 350), () {
-      if (value.trim().isEmpty) {
-        _open(_trail.isEmpty ? null : _trail.last, keepTrail: true);
-      } else {
-        unawaited(_load(query: value.trim()));
-      }
-    });
-  }
-
-  void _open(PcFolder? folder, {bool keepTrail = false}) {
-    setState(() {
-      if (!keepTrail) {
-        if (folder == null) {
-          _trail.clear();
-        } else {
-          final at = _trail.indexWhere((f) => f.path == folder.path);
-          if (at >= 0) {
-            _trail.removeRange(at + 1, _trail.length);
-          } else {
-            _trail.add(folder);
-          }
-        }
-      }
-    });
-    if (folder == null) {
-      setState(() => _items = workspaceFolders(widget.client.state.workspaces));
-      unawaited(_load());
-    } else {
-      unawaited(_load(path: folder.path));
-    }
   }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final folders = context.read<FolderCubit>();
+    final state = context.watch<FolderCubit>().state;
     final searching = _query.text.trim().isNotEmpty;
-    final here = _trail.isEmpty ? null : _trail.last;
+    final here = state.here;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         16,
@@ -157,9 +61,7 @@ class _FolderPickerState extends State<_FolderPicker> {
                 IconButton(
                   onPressed: () => here == null || searching
                       ? Navigator.pop(context)
-                      : _open(
-                          _trail.length > 1 ? _trail[_trail.length - 2] : null,
-                        ),
+                      : folders.up(),
                   icon: Icon(
                     here == null || searching ? Icons.close : Icons.arrow_back,
                   ),
@@ -178,12 +80,12 @@ class _FolderPickerState extends State<_FolderPicker> {
               ],
             ),
             const SizedBox(height: 8),
-            if (_canBrowse)
+            if (folders.canBrowse)
               TextField(
                 controller: _query,
                 onChanged: (value) {
                   setState(() {});
-                  _search(value);
+                  folders.search(value);
                 },
                 decoration: InputDecoration(
                   hintText: context.uiText(
@@ -195,7 +97,7 @@ class _FolderPickerState extends State<_FolderPicker> {
                       ? IconButton(
                           onPressed: () {
                             _query.clear();
-                            _search('');
+                            folders.search('');
                             setState(() {});
                           },
                           icon: const Icon(Icons.close),
@@ -220,14 +122,18 @@ class _FolderPickerState extends State<_FolderPicker> {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    _Crumb('Workspace', onTap: () => _open(null)),
-                    for (final f in _trail) ...[
+                    _Crumb('Workspace', onTap: () => folders.open(null)),
+                    for (final f in state.trail) ...[
                       Icon(
                         Icons.chevron_right,
                         size: 18,
                         color: scheme.onSurfaceVariant,
                       ),
-                      _Crumb(f.name, current: f == here, onTap: () => _open(f)),
+                      _Crumb(
+                        f.name,
+                        current: f == here,
+                        onTap: () => folders.open(f),
+                      ),
                     ],
                   ],
                 ),
@@ -251,16 +157,16 @@ class _FolderPickerState extends State<_FolderPicker> {
                 ),
               ),
             ),
-            if (_loading) const LinearProgressIndicator(minHeight: 2),
+            if (state.loading) const LinearProgressIndicator(minHeight: 2),
             Expanded(
-              child: _error != null
+              child: state.error != null
                   ? Center(
                       child: Text(
-                        uiErrorText(context, _error!),
+                        uiErrorText(context, state.error!),
                         textAlign: TextAlign.center,
                       ),
                     )
-                  : _items.isEmpty && !_loading
+                  : state.items.isEmpty && !state.loading
                   ? Center(
                       child: Text(
                         searching
@@ -276,10 +182,10 @@ class _FolderPickerState extends State<_FolderPicker> {
                       ),
                     )
                   : ListView.separated(
-                      itemCount: _items.length,
+                      itemCount: state.items.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 2),
                       itemBuilder: (context, i) {
-                        final f = _items[i];
+                        final f = state.items[i];
                         return _FolderRow(
                           f,
                           query: searching ? _query.text.trim() : '',
@@ -287,8 +193,8 @@ class _FolderPickerState extends State<_FolderPicker> {
                           // A search result is picked; a listed one opened.
                           onTap: searching
                               ? () => Navigator.pop(context, f)
-                              : _canBrowse
-                              ? () => _open(f)
+                              : folders.canBrowse
+                              ? () => folders.open(f)
                               : () => Navigator.pop(context, f),
                           onPick: () => Navigator.pop(context, f),
                         );

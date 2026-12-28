@@ -3,24 +3,16 @@ import 'dart:async';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:jarwo_terminal_mobile/bloc/session/changes_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/session/changes_state.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/core/components/banner/connection_banner.dart';
 import 'package:jarwo_terminal_mobile/core/components/empty/empty_message.dart';
 import 'package:jarwo_terminal_mobile/core/utils/error_text.dart';
-import 'package:jarwo_terminal_mobile/core/utils/json.dart';
-import 'package:jarwo_terminal_mobile/domain/models/session/session_review.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/main/widgets/main_header.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/diff_widgets.dart';
 import 'package:jarwo_terminal_mobile/routing/app_navigation.dart';
-
-class _FileDiff {
-  bool loading = true, binary = false, truncated = false;
-  String? error;
-  List<DiffHunk> hunks = const [];
-  int get added => hunks.fold(0, (sum, h) => sum + h.added);
-  int get removed => hunks.fold(0, (sum, h) => sum + h.removed);
-}
 
 /// The session folder's working-tree changes as unified diffs. Each file's
 /// diff is fetched only when it is opened; counts show only for complete
@@ -38,71 +30,22 @@ class ChangesScreen extends StatefulWidget {
 }
 
 class _ChangesScreenState extends State<ChangesScreen> {
-  List<(String, String, String)> _files = const [];
-  bool _loading = true;
-  String? _error;
-  final _diffs = <String, _FileDiff>{};
-  final _open = <String>{};
+  late final _changes = ChangesCubit(
+    context.read<TerminalCubit>(),
+    widget.sessionId,
+  );
   final _closedHunks = <String>{};
 
   @override
   void initState() {
     super.initState();
-    unawaited(_load());
+    unawaited(_changes.load());
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final data = await context.read<TerminalCubit>().request('files', {
-        'id': widget.sessionId,
-      });
-      final rows = data['changes'] as List? ?? const [];
-      if (!mounted) return;
-      setState(() {
-        _files = [
-          for (final row in rows)
-            if (row is Json && row['path'] is String)
-              (text(row, 'path'), text(row, 'status'), text(row, 'old_path'))
-            else if (row is List && row.length >= 2)
-              ('${row[0]}', '${row[1]}', ''),
-        ];
-        _diffs.clear();
-      });
-    } on Object catch (error) {
-      if (mounted) setState(() => _error = uiErrorText(context, error));
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _toggle(String path) async {
-    if (!_open.add(path)) {
-      setState(() => _open.remove(path));
-      return;
-    }
-    setState(() {});
-    final existing = _diffs[path];
-    if (existing != null && existing.error == null) return;
-    final diff = _diffs[path] = _FileDiff();
-    try {
-      final data = await context.read<TerminalCubit>().request('file_diff', {
-        'id': widget.sessionId,
-        'path': path,
-      });
-      diff
-        ..binary = data['binary'] == true
-        ..truncated = data['truncated'] == true
-        ..hunks = parseHunks(text(data, 'patch'));
-    } on Object catch (error) {
-      if (mounted) diff.error = uiErrorText(context, error);
-    } finally {
-      diff.loading = false;
-      if (mounted) setState(() {});
-    }
+  @override
+  void dispose() {
+    unawaited(_changes.close());
+    super.dispose();
   }
 
   void _discuss() {
@@ -116,17 +59,15 @@ class _ChangesScreenState extends State<ChangesScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      BlocBuilder<ChangesCubit, ChangesState>(bloc: _changes, builder: _page);
+
+  Widget _page(BuildContext context, ChangesState changes) {
     final state = context.watch<TerminalCubit>().state;
     final session = state.session(widget.sessionId);
     final canDiff = state.capabilities.contains('file_diff');
-    final rows = _rows(canDiff);
-    final complete =
-        _files.isNotEmpty &&
-        _files.every((f) {
-          final d = _diffs[f.$1];
-          return d != null && !d.loading && d.error == null && !d.truncated;
-        });
+    final rows = _rows(changes, canDiff);
+    final counts = changes.counts;
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
@@ -143,7 +84,7 @@ class _ChangesScreenState extends State<ChangesScreen> {
           IconButton(
             tooltip: context.uiText('Muat ulang', 'Reload'),
             icon: const Icon(Icons.refresh),
-            onPressed: _loading ? null : () => unawaited(_load()),
+            onPressed: changes.loading ? null : _changes.load,
           ),
         ],
       ),
@@ -152,11 +93,14 @@ class _ChangesScreenState extends State<ChangesScreen> {
           children: [
             ConnectionBanner(state),
             Expanded(
-              child: _loading
+              child: changes.loading
                   ? const Center(child: CircularProgressIndicator())
-                  : _error != null
-                  ? _Problem(message: _error!, onRetry: _load)
-                  : _files.isEmpty
+                  : changes.error != null
+                  ? _Problem(
+                      message: uiErrorText(context, changes.error!),
+                      onRetry: _changes.load,
+                    )
+                  : changes.files.isEmpty
                   ? EmptyMessage(
                       context.uiText(
                         'Tidak ada perubahan file Git.',
@@ -174,19 +118,9 @@ class _ChangesScreenState extends State<ChangesScreen> {
                                       session,
                                       english: context.english,
                                     ),
-                              files: _files.length,
-                              added: complete
-                                  ? _files.fold<int>(
-                                      0,
-                                      (s, f) => s + _diffs[f.$1]!.added,
-                                    )
-                                  : null,
-                              removed: complete
-                                  ? _files.fold<int>(
-                                      0,
-                                      (s, f) => s + _diffs[f.$1]!.removed,
-                                    )
-                                  : null,
+                              files: changes.files.length,
+                              added: counts?.$1,
+                              removed: counts?.$2,
                             )
                           : rows[i - 1],
                     ),
@@ -241,25 +175,22 @@ class _ChangesScreenState extends State<ChangesScreen> {
   }
 
   /// Files, then the open files' hunks and lines, as one lazy list.
-  List<Widget> _rows(bool canDiff) {
+  List<Widget> _rows(ChangesState changes, bool canDiff) {
     final rows = <Widget>[];
-    for (final (path, status, oldPath) in _files) {
-      final diff = _diffs[path];
-      final open = _open.contains(path);
-      final complete =
-          diff != null &&
-          !diff.loading &&
-          diff.error == null &&
-          !diff.truncated;
+    for (final file in changes.files) {
+      final path = file.path;
+      final diff = changes.diffs[path];
+      final open = changes.open.contains(path);
+      final complete = diff != null && diff.complete;
       rows.add(
         _FileRow(
           path: path,
-          status: status,
-          oldPath: oldPath,
+          status: file.status,
+          oldPath: file.oldPath,
           open: open,
           added: complete ? diff.added : null,
           removed: complete ? diff.removed : null,
-          onTap: canDiff ? () => unawaited(_toggle(path)) : null,
+          onTap: canDiff ? () => unawaited(_changes.toggle(path)) : null,
         ),
       );
       if (!open || diff == null) continue;
@@ -273,7 +204,7 @@ class _ChangesScreenState extends State<ChangesScreen> {
         continue;
       }
       if (diff.error != null) {
-        rows.add(DiffNote(diff.error!));
+        rows.add(DiffNote(uiErrorText(context, diff.error!)));
         continue;
       }
       if (diff.binary) {

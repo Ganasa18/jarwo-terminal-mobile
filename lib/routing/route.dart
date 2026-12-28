@@ -44,7 +44,6 @@ class AppRouter extends RootStackRouter {
     AutoRoute(page: SessionRoute.page),
     AutoRoute(page: PermissionRoute.page),
     AutoRoute(page: ChangesRoute.page),
-    AutoRoute(page: FileDiffRoute.page),
     AutoRoute(page: TurnReviewRoute.page),
     AutoRoute(page: TurnRestoreRoute.page),
     AutoRoute(page: TurnCommentRoute.page),

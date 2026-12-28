@@ -4,8 +4,10 @@ import 'dart:typed_data';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:jarwo_terminal_mobile/bloc/pipeline/design_screens_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
 import 'package:jarwo_terminal_mobile/core/utils/error_text.dart';
+import 'package:jarwo_terminal_mobile/domain/cubit/load_cubit.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/flow_diagram.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_action.dart';
@@ -212,7 +214,7 @@ class FlowMaterial extends StatelessWidget {
   }
 }
 
-class UiMaterial extends StatefulWidget {
+class UiMaterial extends StatelessWidget {
   const UiMaterial({
     super.key,
     required this.name,
@@ -223,63 +225,9 @@ class UiMaterial extends StatefulWidget {
   final PipelineSnapshot p;
 
   @override
-  State<UiMaterial> createState() => _UiMaterialState();
-}
-
-class _UiMaterialState extends State<UiMaterial> {
-  UiManifest? _manifest;
-  Object? _error;
-
-  /// Counts the loads, so an answer for an earlier design is dropped.
-  int _load = 0;
-  final _images = <String, Future<Uint8List?>>{};
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_read());
-  }
-
-  @override
-  void didUpdateWidget(UiMaterial old) {
-    super.didUpdateWidget(old);
-    if (old.p.design == widget.p.design) return;
-    _manifest = null;
-    _error = null;
-    _images.clear();
-    unawaited(_read());
-  }
-
-  /// Until the PC has drawn every screen; those that are ready show meanwhile.
-  Future<void> _read() async {
-    final load = ++_load;
-    if (widget.p.design.isEmpty) return;
-    final cubit = context.read<PipelineCubit>();
-    while (true) {
-      try {
-        final next = await cubit.api.uiManifest(cubit.state.root, widget.name);
-        if (!mounted || load != _load) return;
-        setState(() => _manifest = next);
-        if (!next.drawing) return;
-      } catch (e) {
-        if (!mounted || load != _load) return;
-        // Lost halfway: what is shown stays, and it asks again.
-        if (_manifest == null) {
-          setState(() => _error = e);
-          return;
-        }
-      }
-      await Future<void>.delayed(const Duration(seconds: 2));
-      if (!mounted || load != _load) return;
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final p = widget.p;
     final state = context.watch<PipelineCubit>().state;
     final online = state.canAct(PipelineCaps.review);
-    final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
@@ -303,126 +251,26 @@ class _UiMaterialState extends State<UiMaterial> {
               ),
               TextButton(
                 onPressed: online
-                    ? () => unawaited(
-                        showLinkDesign(context, name: widget.name, p: p),
-                      )
+                    ? () => unawaited(showLinkDesign(context, name: name, p: p))
                     : null,
                 child: Text(context.uiText('Ganti desain', 'Change design')),
               ),
             ],
           ),
           if (p.design.isNotEmpty)
-            Builder(
-              builder: (context) {
-                final manifest = _manifest;
-                if (manifest == null && _error == null) {
-                  return SizedBox(
-                    height: 120,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const CircularProgressIndicator(),
-                        const SizedBox(height: 14),
-                        Text(
-                          context.uiText(
-                            'PC sedang menyiapkan gambar layar',
-                            'The PC is preparing the screens',
-                          ),
-                          style: TextStyle(color: scheme.onSurfaceVariant),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-                final screens = manifest?.screens ?? const <UiScreen>[];
-                if (screens.isEmpty) {
-                  return Text(
-                    _error != null
-                        ? uiErrorText(context, _error!)
-                        : context.uiText(
-                            'Desain belum punya layar.',
-                            'The design has no screens yet.',
-                          ),
-                    style: TextStyle(color: scheme.onSurfaceVariant),
-                  );
-                }
-                final ready = screens.where((s) => s.path.isNotEmpty).length;
-                final covered = {for (final s in screens) ...s.flows};
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(
-                      height: 232,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: screens.length,
-                        separatorBuilder: (_, _) => const SizedBox(width: 10),
-                        itemBuilder: (context, i) => _ScreenThumb(
-                          screen: screens[i],
-                          image: screens[i].path.isEmpty
-                              ? null
-                              : _images[screens[i].path] ??= context
-                                    .read<PipelineCubit>()
-                                    .api
-                                    .image(screens[i].path),
-                        ),
-                      ),
-                    ),
-                    if (manifest!.drawing)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 10),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            LinearProgressIndicator(
-                              value: ready / screens.length,
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              context.uiText(
-                                '$ready dari ${screens.length} layar siap',
-                                '$ready of ${screens.length} screens ready',
-                              ),
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    if (p.flows.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        context.uiText('CAKUPAN ALUR', 'FLOW COVERAGE'),
-                        style: TextStyle(
-                          fontSize: 11,
-                          letterSpacing: .7,
-                          fontWeight: FontWeight.w600,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final f in p.flows)
-                            Pill(
-                              '${f.code} ${f.name}',
-                              covered.contains(f.code)
-                                  ? AppColors.done
-                                  : AppColors.ask,
-                              icon: covered.contains(f.code)
-                                  ? Icons.check
-                                  : Icons.remove,
-                            ),
-                        ],
-                      ),
-                    ],
-                  ],
+            // Another design starts over, without the old one's pictures.
+            BlocProvider(
+              key: ValueKey((state.root, p.design)),
+              create: (context) {
+                final cubit = DesignScreensCubit(
+                  context.read<PipelineCubit>().api,
+                  root: state.root,
+                  name: name,
                 );
+                unawaited(cubit.watch());
+                return cubit;
               },
+              child: _DesignScreens(p),
             ),
           const SizedBox(height: 12),
           Wrap(
@@ -434,9 +282,9 @@ class _UiMaterialState extends State<UiMaterial> {
                     ? () => unawaited(
                         showDesignRequest(
                           context,
-                          name: widget.name,
+                          name: name,
                           p: p,
-                          writer: widget.writer,
+                          writer: writer,
                         ),
                       )
                     : null,
@@ -491,11 +339,122 @@ class _UiMaterialState extends State<UiMaterial> {
       context,
       PipelineCaps.review,
       PipelineAction('pipeline_review_skip', {
-        'name': widget.name,
+        'name': name,
         'stage': 'ui',
       }, key: 'skip:ui'),
       label: context.uiText('Lewati review UI', 'Skip the UI review'),
       success: context.uiText('Review UI dilewati.', 'UI review skipped.'),
+    );
+  }
+}
+
+/// The design's screens as pictures, and the flows they cover.
+class _DesignScreens extends StatelessWidget {
+  const _DesignScreens(this.p);
+  final PipelineSnapshot p;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final design = context.watch<DesignScreensCubit>().state;
+    if (design is Loading<UiManifest>) {
+      return SizedBox(
+        height: 120,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const CircularProgressIndicator(),
+            const SizedBox(height: 14),
+            Text(
+              context.uiText(
+                'PC sedang menyiapkan gambar layar',
+                'The PC is preparing the screens',
+              ),
+              style: TextStyle(color: scheme.onSurfaceVariant),
+            ),
+          ],
+        ),
+      );
+    }
+    final manifest = design is Ready<UiManifest> ? design.data : null;
+    final screens = manifest?.screens ?? const <UiScreen>[];
+    if (screens.isEmpty) {
+      return Text(
+        design is Failed<UiManifest>
+            ? uiErrorText(context, design.error)
+            : context.uiText(
+                'Desain belum punya layar.',
+                'The design has no screens yet.',
+              ),
+        style: TextStyle(color: scheme.onSurfaceVariant),
+      );
+    }
+    final ready = screens.where((s) => s.path.isNotEmpty).length;
+    final covered = {for (final s in screens) ...s.flows};
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: 232,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: screens.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            itemBuilder: (context, i) => _ScreenThumb(
+              screen: screens[i],
+              image: screens[i].path.isEmpty
+                  ? null
+                  : context.read<DesignScreensCubit>().image(screens[i].path),
+            ),
+          ),
+        ),
+        if (manifest!.drawing)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                LinearProgressIndicator(value: ready / screens.length),
+                const SizedBox(height: 6),
+                Text(
+                  context.uiText(
+                    '$ready dari ${screens.length} layar siap',
+                    '$ready of ${screens.length} screens ready',
+                  ),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (p.flows.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(
+            context.uiText('CAKUPAN ALUR', 'FLOW COVERAGE'),
+            style: TextStyle(
+              fontSize: 11,
+              letterSpacing: .7,
+              fontWeight: FontWeight.w600,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final f in p.flows)
+                Pill(
+                  '${f.code} ${f.name}',
+                  covered.contains(f.code) ? AppColors.done : AppColors.ask,
+                  icon: covered.contains(f.code) ? Icons.check : Icons.remove,
+                ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }

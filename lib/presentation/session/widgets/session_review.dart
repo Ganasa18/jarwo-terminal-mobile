@@ -1,13 +1,8 @@
-import 'dart:async';
-
-import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:jarwo_terminal_mobile/core/components/code/code_view.dart';
-import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/session_review.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 
 class SessionSummary extends StatelessWidget {
   const SessionSummary({
@@ -118,83 +113,4 @@ class SessionSummary extends StatelessWidget {
       ],
     ),
   );
-}
-
-class SessionFiles extends StatelessWidget {
-  const SessionFiles({
-    super.key,
-    required this.sessionId,
-    required this.changes,
-    required this.canDiff,
-    required this.onDraft,
-  });
-  final String sessionId;
-  final List changes;
-  final bool canDiff;
-  final void Function(String? path, bool proceed) onDraft;
-
-  @override
-  Widget build(BuildContext context) {
-    if (changes.isEmpty) {
-      return Center(
-        child: Text(
-          context.uiText(
-            'Tidak ada perubahan file Git.',
-            'No Git file changes.',
-          ),
-        ),
-      );
-    }
-    return ListView(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 6),
-          child: Text(
-            context.uiText(
-              'Perubahan working tree di PC',
-              'Working tree changes on the PC',
-            ),
-            style: const TextStyle(fontSize: 12),
-          ),
-        ),
-        for (final row in changes)
-          if (row is Json && row['path'] is String ||
-              row is List && row.length >= 2)
-            Builder(
-              builder: (context) {
-                final path = row is Json ? text(row, 'path') : '${row[0]}';
-                final status = row is Json ? text(row, 'status') : '${row[1]}';
-                final oldPath = row is Json ? text(row, 'old_path') : '';
-                return ListTile(
-                  leading: const Icon(Icons.insert_drive_file_outlined),
-                  title: Text(
-                    path,
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 12,
-                    ),
-                  ),
-                  subtitle: oldPath.isNotEmpty
-                      ? Text(context.uiText('Dari $oldPath', 'From $oldPath'))
-                      : null,
-                  trailing: Text(status),
-                  onTap: !canDiff
-                      ? null
-                      : () {
-                          unawaited(
-                            context.router.push<void>(
-                              FileDiffRoute(
-                                sessionId: sessionId,
-                                path: path,
-                                onDraft: onDraft,
-                              ),
-                            ),
-                          );
-                        },
-                );
-              },
-            ),
-      ],
-    );
-  }
 }
