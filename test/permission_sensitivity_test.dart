@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jarwo_terminal_mobile/domain/permissions.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/agent_permission.dart';
 
 void main() {
   test('destructive and publishing commands need a second confirmation', () {

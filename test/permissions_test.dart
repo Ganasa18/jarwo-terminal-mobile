@@ -1,4 +1,4 @@
-import 'package:jarwo_terminal_mobile/domain/permissions.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/agent_permission.dart';
 import 'package:test/test.dart';
 
 void main() {

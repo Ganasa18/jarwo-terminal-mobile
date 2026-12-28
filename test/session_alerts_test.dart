@@ -1,5 +1,5 @@
-import 'package:jarwo_terminal_mobile/domain/models.dart';
-import 'package:jarwo_terminal_mobile/domain/session_alerts.dart';
+import 'package:jarwo_terminal_mobile/core/services/alert/session_alerts.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_session.dart';
 import 'package:test/test.dart';
 
 TerminalSession session(

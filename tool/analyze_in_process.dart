@@ -1,6 +1,7 @@
 // Run with the Flutter tool's package_config when subprocess execution is
 // unavailable. This uses the real analyzer, not a substitute type checker.
 import 'dart:io';
+
 import 'package:analyzer/dart/analysis/analysis_context_collection.dart';
 import 'package:analyzer/dart/analysis/results.dart';
 

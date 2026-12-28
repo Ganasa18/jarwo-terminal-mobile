@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:jarwo_terminal_mobile/domain/chat.dart';
-import 'package:jarwo_terminal_mobile/domain/session_review.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/session_review.dart';
 import 'package:test/test.dart';
 
 ChatItem plan(String name, Object args, {String result = ''}) =>

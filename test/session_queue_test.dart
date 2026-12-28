@@ -1,20 +1,25 @@
 import 'dart:async';
 
+import 'helpers/test_app.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jarwo_terminal_mobile/app.dart';
-import 'package:jarwo_terminal_mobile/modules/sessions/controllers/terminal_cubit.dart';
-import 'package:jarwo_terminal_mobile/domain/credentials.dart';
-import 'package:jarwo_terminal_mobile/modules/sessions/views/widgets/chat_view.dart';
-import 'package:jarwo_terminal_mobile/modules/sessions/views/widgets/design_card.dart';
-import 'package:jarwo_terminal_mobile/infrastructure/pipeline_api.dart';
-import 'package:jarwo_terminal_mobile/modules/home/views/shell_page.dart';
-import 'package:jarwo_terminal_mobile/modules/pipeline/controllers/pipeline_cubit.dart';
-import 'package:jarwo_terminal_mobile/modules/sessions/views/session_page.dart';
+import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/agent_profile.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/saved_pc.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_chunk.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_session.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
+import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/pipeline_repository_impl.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/session_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/chat_view.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/design_card.dart';
+import 'package:jarwo_terminal_mobile/routing/app_navigation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _NoCredentials implements CredentialStore {
+class _NoCredentials implements CredentialRepository {
   @override
   Future<SavedPc?> read() async => null;
 
@@ -41,7 +46,7 @@ class _Pc extends TerminalCubit {
   List<Json>? designsOnPc;
 
   void status(String value) => emit(
-    state.copy(
+    state.copyWith(
       phase: ConnectionPhase.connected,
       capabilities: {'transcript', if (designsOnPc != null) 'designs'},
       sessions: [
@@ -55,13 +60,14 @@ class _Pc extends TerminalCubit {
           'state': value,
         }),
       ],
+      error: null,
     ),
   );
 
   void chunk(String data) => _chunks.add(TerminalChunk(id, data));
 
   void legacyHandoff() => emit(
-    state.copy(
+    state.copyWith(
       agents: [
         AgentProfile.fromJson({'id': 'claude', 'name': 'Claude Code'}),
       ],
@@ -76,11 +82,12 @@ class _Pc extends TerminalCubit {
           'state': 'busy',
         }),
       ],
+      error: null,
     ),
   );
 
   void grouped() => emit(
-    state.copy(
+    state.copyWith(
       sessions: [
         for (final entry in [
           'session-100001',
@@ -97,13 +104,15 @@ class _Pc extends TerminalCubit {
             'detail': 'menunggu input',
           }),
       ],
+      error: null,
     ),
   );
 
   void disconnect() => emit(
-    state.copy(
+    state.copyWith(
       phase: ConnectionPhase.reconnecting,
       syncedMs: DateTime.now().millisecondsSinceEpoch,
+      error: null,
     ),
   );
 
@@ -151,9 +160,9 @@ class _Pc extends TerminalCubit {
 Future<void> _open(WidgetTester tester, _Pc pc) async {
   addTearDown(pc.close);
   await tester.pumpWidget(
-    BlocProvider<TerminalCubit>.value(
-      value: pc,
-      child: MaterialApp(home: SessionPage(id: pc.id)),
+    testApp(
+      terminal: pc,
+      home: SessionScreen(id: pc.id),
     ),
   );
   await tester.pump(const Duration(milliseconds: 150));
@@ -162,19 +171,14 @@ Future<void> _open(WidgetTester tester, _Pc pc) async {
 
 /// The whole shell around [pc], as the app shows it.
 Future<void> _shell(WidgetTester tester, _Pc pc) async {
-  final pipeline = PipelineCubit(RemotePipelineApi(pc), pc);
+  final pipeline = PipelineCubit(PipelineRepositoryImpl(pc), pc);
   addTearDown(pc.close);
   addTearDown(pipeline.close);
-  await tester.pumpWidget(
-    MultiBlocProvider(
-      providers: [
-        BlocProvider<TerminalCubit>.value(value: pc),
-        BlocProvider.value(value: pipeline),
-      ],
-      child: MaterialApp(home: ShellPage(onToggleTheme: () {})),
-    ),
-  );
-  await tester.pump();
+  await tester.pumpWidget(testApp(terminal: pc, pipeline: pipeline));
+  // The router builds the tabs, then their first pages.
+  for (var i = 0; i < 4; i++) {
+    await tester.pump();
+  }
 }
 
 Finder _inDrawer(String text) =>
@@ -374,7 +378,7 @@ void main() {
       await tester.tap(_inDrawer(title));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 550));
-      expect(find.byType(SessionPage), findsOneWidget);
+      expect(find.byType(SessionScreen), findsOneWidget);
       expect(find.text('Codex baru'), findsOneWidget);
       expect(find.text('Tersambung'), findsOneWidget);
       expect(
@@ -453,7 +457,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 550));
     expect(
-      tester.widget<SessionPage>(find.byType(SessionPage)).id,
+      tester.widget<SessionScreen>(find.byType(SessionScreen)).id,
       'session-100002',
     );
     expect(find.byType(NavigationBar), findsNothing);
@@ -478,7 +482,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Draf tersimpan');
     await tester.dragFrom(const Offset(3, 340), const Offset(650, 0));
     await tester.pumpAndSettle();
-    expect(find.byType(SessionPage), findsNothing);
+    expect(find.byType(SessionScreen), findsNothing);
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
       activityTab,
@@ -711,7 +715,8 @@ void main() {
   testWidgets('Flutter provides built-in labels in Indonesian', (tester) async {
     final client = TerminalCubit(_NoCredentials());
     addTearDown(client.close);
-    await tester.pumpWidget(JarwoApp(client: client));
+    await tester.pumpWidget(await wholeApp(client));
+    await tester.pump();
     final context = tester.element(find.byType(Scaffold).first);
     expect(Localizations.localeOf(context), const Locale('id'));
     expect(MaterialLocalizations.of(context).copyButtonLabel, 'Salin');

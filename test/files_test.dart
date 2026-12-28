@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -6,12 +5,13 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jarwo_terminal_mobile/domain/chat.dart';
-import 'package:jarwo_terminal_mobile/domain/models.dart';
-import 'package:jarwo_terminal_mobile/domain/shared_file.dart';
+import 'package:jarwo_terminal_mobile/core/utils/error_text.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/attachment.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/shared_file.dart';
+import 'package:jarwo_terminal_mobile/infrastructure/services/file_transfer_service.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/modules/sessions/controllers/file_transfers.dart';
-import 'package:jarwo_terminal_mobile/shared/widgets/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _path =

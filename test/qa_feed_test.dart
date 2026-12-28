@@ -1,23 +1,29 @@
 import 'dart:io';
-import 'package:jarwo_terminal_mobile/domain/pipeline.dart';
-import 'package:jarwo_terminal_mobile/modules/pipeline/views/widgets/task_sheets.dart';
+
+import 'helpers/test_app.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jarwo_terminal_mobile/domain/chat.dart';
-import 'package:jarwo_terminal_mobile/domain/credentials.dart';
-import 'package:jarwo_terminal_mobile/modules/sessions/controllers/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/modules/sessions/views/widgets/qa_feed.dart';
-import 'package:jarwo_terminal_mobile/modules/sessions/views/widgets/qa_media.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/task_sheets.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/qa_card.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/qa_feed.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/qa_media.dart';
 
-class _Store extends Fake implements CredentialStore {}
+class _Store extends Fake implements CredentialRepository {}
 
 class _Pc extends TerminalCubit {
   _Pc() : super(_Store()) {
     emit(
-      state.copy(
+      state.copyWith(
         phase: ConnectionPhase.connected,
         capabilities: const {'qa_chat_v1'},
+        error: null,
       ),
     );
   }
@@ -80,12 +86,13 @@ void main() {
       'video': false,
     });
     await tester.pumpWidget(
-      MaterialApp(
+      testApp(
         home: Scaffold(
           body: feed.card(feed.items([]).single, 'D:/Toko', (_) {}),
         ),
       ),
     );
+    await tester.pump();
     await tester.tap(find.text('Pantau pengujian'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -175,7 +182,8 @@ void main() {
         'D:/Toko',
         (s) => draft = s,
       );
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: card)));
+      await tester.pumpWidget(testApp(home: Scaffold(body: card)));
+      await tester.pump();
       await tester.tap(find.text('Lihat hasil'));
       await tester.pumpAndSettle();
       expect(find.text('Putar dari 02:18'), findsOneWidget);

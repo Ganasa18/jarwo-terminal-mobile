@@ -1,0 +1,60 @@
+# Structure
+
+The layout follows the owner's `my_japan_tools`. A new file goes where its kind
+goes, not into a folder per feature on top.
+
+| Folder | What is in it |
+| --- | --- |
+| `lib/main.dart`, `bootstrap.dart`, `app.dart` | Start, dependency setup, the app widget and its lifecycle |
+| `lib/injection/injector.dart` | `setupInjector()` registers what the app shares; `inject<T>()` reads it |
+| `lib/routing/route.dart` | Every page and its address; `route.gr.dart` is generated |
+| `lib/routing/app_navigation.dart` | Moves that take more than one push: show a tab, open a session |
+| `lib/bloc/<area>/` | Cubits and their states |
+| `lib/domain/cubit/` | What cubits build on: `SafeCubit`, `LoadCubit` |
+| `lib/domain/models/<area>/` | Data as the app uses it. No Flutter widgets |
+| `lib/domain/repositories/` | What the app may ask for, as interfaces |
+| `lib/infrastructure/` | How it is done: storage, the PC, file transfers |
+| `lib/core/components/` | Widgets used by more than one page |
+| `lib/core/services/`, `core/utils/` | Notifications, reading the terminal, small helpers |
+| `lib/presentation/<area>/` | One `*_screen.dart` per page, its parts in `widgets/` |
+| `lib/theme/`, `lib/l10n/` | Colours and the interface language |
+
+## State
+
+- What comes from the PC or outlives a rebuild is in a cubit. A cubit never
+  sees a `BuildContext`.
+- One thing read once is a `LoadCubit<T>`: write `fetch()`, and the page
+  switches over `Loading`, `Ready` and `Failed`.
+- Larger states are `freezed` classes changed with `copyWith`. The ones that
+  hold long lists use `equal: false`, so a terminal update is not compared
+  item by item.
+- `TerminalState.copyWith` keeps the last error. Pass `error: null` to clear it.
+- `setState` stays for what only one widget knows: an open panel, a text
+  field, a selection.
+- Shared cubits (`TerminalCubit`, `PipelineCubit`, `ShellCubit`, theme,
+  language) are provided in `app.dart`. A page makes its own cubit and closes it.
+
+## Routes
+
+1. Give the widget `@RoutePage()` and a name ending in `Screen`, with
+   "Screen" nowhere else in the name.
+2. Add it to `tabPages()` (stays inside the tab) or `fullScreenPages()`
+   (covers the tabs) in `route.dart`.
+3. Run `make runner-build` and open it with `context.router.push(XRoute())`.
+
+The four tabs each keep their own stack.
+
+## Text
+
+Interface text is written in place as `context.uiText('Indonesian', 'English')`.
+Text that a cubit needs gets the language passed in.
+
+## Not taken from my_japan_tools
+
+- Its `HttpOverrides` accepts any TLS certificate. Here certificates are checked.
+- Its bloc observer prints whole states. Here that would log terminal content,
+  so only type names are printed, in debug builds.
+
+## Checks
+
+`make check` formats, analyzes, runs the tests, and runs the protocol check.

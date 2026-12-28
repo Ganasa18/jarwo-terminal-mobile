@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jarwo_terminal_mobile/modules/sessions/controllers/cli_panel.dart';
+import 'package:jarwo_terminal_mobile/core/services/terminal/cli_panel.dart';
 
 final _rule = '─' * 60;
 

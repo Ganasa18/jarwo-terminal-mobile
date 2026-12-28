@@ -1,17 +1,21 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'helpers/test_app.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jarwo_terminal_mobile/domain/chat.dart';
-import 'package:jarwo_terminal_mobile/domain/credentials.dart';
-import 'package:jarwo_terminal_mobile/domain/feature_test.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
+import 'package:jarwo_terminal_mobile/core/utils/json.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/feature_test.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/modules/sessions/controllers/terminal_cubit.dart';
-import 'package:jarwo_terminal_mobile/modules/sessions/views/widgets/test_feed.dart';
-import 'package:jarwo_terminal_mobile/modules/sessions/views/widgets/test_watch.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/test_full_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/test_watch_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/test_card.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/test_feed.dart';
 
 const _wide =
     '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDACgcHiMeGSgjISMtKygwPGRBPDc3PHtYXUlkkYCZ'
@@ -27,14 +31,15 @@ const _tall =
     '/9oACAEBAAA/ANYAAAYIDbwfHx/SPx2AKmnYd1+Y6NOw7r8x0adh3X5jo07DuvzHS1SsUpWs'
     'eqx4SAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/Z';
 
-class _Store extends Fake implements CredentialStore {}
+class _Store extends Fake implements CredentialRepository {}
 
 class _Pc extends TerminalCubit {
   _Pc() : super(_Store()) {
     emit(
-      state.copy(
+      state.copyWith(
         phase: ConnectionPhase.connected,
         capabilities: const {'feature_tests_v1'},
+        error: null,
       ),
     );
   }
@@ -167,23 +172,12 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      MaterialApp(
-        locale: locale,
-        supportedLocales: const [Locale('id'), Locale('en')],
-        localizationsDelegates: const [
-          InterfaceLanguage.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        home: child,
-      ),
-    );
+    await tester.pumpWidget(testApp(locale: locale, home: child));
+    await tester.pump(); // The router's first page.
     await tester.pump();
   }
 
-  Widget page([String id = 't1']) => TestWatchPage(
+  Widget page([String id = 't1']) => TestWatchScreen(
     feed: feed,
     id: id,
     project: 'toko',

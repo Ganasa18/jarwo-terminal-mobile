@@ -1,4 +1,4 @@
-import 'package:jarwo_terminal_mobile/domain/conpty.dart';
+import 'package:jarwo_terminal_mobile/core/services/terminal/conpty.dart';
 import 'package:test/test.dart';
 
 void main() {

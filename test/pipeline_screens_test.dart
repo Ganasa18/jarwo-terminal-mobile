@@ -1,26 +1,25 @@
 import 'dart:async';
 
+import 'helpers/test_app.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jarwo_terminal_mobile/modules/pipeline/controllers/pipeline_cubit.dart';
-import 'package:jarwo_terminal_mobile/modules/sessions/controllers/terminal_cubit.dart';
-import 'package:jarwo_terminal_mobile/domain/credentials.dart';
-import 'package:jarwo_terminal_mobile/infrastructure/pipeline_api.dart';
-import 'package:jarwo_terminal_mobile/infrastructure/pipeline_demo.dart';
+import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/ui_manifest.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/saved_pc.dart';
+import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
+import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/demo_pipeline_repository.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/modules/pipeline/views/agent_settings_page.dart';
-import 'package:jarwo_terminal_mobile/modules/pipeline/views/blueprint_page.dart';
-import 'package:jarwo_terminal_mobile/modules/pipeline/views/flow_diagram_page.dart';
-import 'package:jarwo_terminal_mobile/modules/pipeline/views/interview_page.dart';
-import 'package:jarwo_terminal_mobile/modules/pipeline/views/new_blueprint_page.dart';
-import 'package:jarwo_terminal_mobile/modules/pipeline/views/review_page.dart';
-import 'package:jarwo_terminal_mobile/modules/pipeline/views/tasks_page.dart';
-import 'package:jarwo_terminal_mobile/modules/home/views/shell_page.dart';
-import 'package:jarwo_terminal_mobile/theme/terminal_theme.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/agent_settings_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/blueprint_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/flow_diagram_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/interview_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/new_blueprint_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/review_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/tasks_screen.dart';
+import 'package:jarwo_terminal_mobile/theme/app_theme.dart';
 
-class _NoCredentials implements CredentialStore {
+class _NoCredentials implements CredentialRepository {
   @override
   Future<SavedPc?> read() async => null;
   @override
@@ -31,7 +30,7 @@ class _NoCredentials implements CredentialStore {
 
 /// A PC that draws one more screen each time it is asked; [first] holds back
 /// its first answer, and one answer gets lost on the way.
-class _DrawingApi extends DemoPipelineApi {
+class _DrawingApi extends DemoPipelineRepository {
   final first = Completer<void>();
   int asked = 0;
 
@@ -61,7 +60,7 @@ void main() {
 
   setUp(() {
     terminal = TerminalCubit(_NoCredentials());
-    pipeline = PipelineCubit(DemoPipelineApi(), terminal);
+    pipeline = PipelineCubit(DemoPipelineRepository(), terminal);
   });
   tearDown(() async {
     await pipeline.close();
@@ -70,7 +69,7 @@ void main() {
 
   Future<void> show(
     WidgetTester tester,
-    Widget home, {
+    Widget? home, {
     Brightness brightness = Brightness.light,
     bool settle = true,
   }) async {
@@ -80,23 +79,12 @@ void main() {
     // A fresh tree per screen: nothing animates on from the last one.
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(
-      MultiBlocProvider(
-        providers: [
-          BlocProvider.value(value: terminal),
-          BlocProvider.value(value: pipeline),
-        ],
-        child: MaterialApp(
-          locale: InterfaceLanguage.indonesian.locale,
-          localizationsDelegates: const [
-            InterfaceLanguage.delegate,
-            ...GlobalMaterialLocalizations.delegates,
-          ],
-          supportedLocales: [
-            for (final l in InterfaceLanguage.values) l.locale,
-          ],
-          theme: terminalTheme(brightness),
-          home: home,
-        ),
+      testApp(
+        terminal: terminal,
+        pipeline: pipeline,
+        locale: InterfaceLanguage.indonesian.locale,
+        theme: appTheme(brightness),
+        home: home,
       ),
     );
     // Some screens show a spinner while AI reviewers work: never settles.
@@ -109,11 +97,7 @@ void main() {
 
   for (final brightness in Brightness.values) {
     testWidgets('shell tabs and Pipeline (${brightness.name})', (tester) async {
-      await show(
-        tester,
-        ShellPage(onToggleTheme: () {}),
-        brightness: brightness,
-      );
+      await show(tester, null, brightness: brightness);
       Future<void> tab(String label) async {
         await tester.tap(
           find.descendant(
@@ -152,29 +136,29 @@ void main() {
   ) async {
     await pipeline.loadList();
     await pipeline.open('billing-v2');
-    await show(tester, const TasksPage(name: 'billing-v2'));
+    await show(tester, const TasksScreen(name: 'billing-v2'));
     expect(find.text('Hentikan penjadwalan'), findsOneWidget);
     await tester.tap(find.text('Rekonsiliasi invoice ganda'));
     await tester.pumpAndSettle();
     expect(find.text('PINDAHKAN KE'), findsOneWidget);
 
-    await show(tester, const AgentSettingsPage(name: 'billing-v2'));
+    await show(tester, const AgentSettingsScreen(name: 'billing-v2'));
     expect(find.text('Simpan pengaturan'), findsOneWidget);
 
     await pipeline.open('onboarding-flow');
     await show(
       tester,
-      const ReviewPage(name: 'onboarding-flow', stage: 'alur'),
+      const ReviewScreen(name: 'onboarding-flow', stage: 'alur'),
       settle: false,
     );
     expect(find.textContaining('Reviewer AI belum selesai'), findsOneWidget);
 
     await pipeline.open('billing-v3');
-    await show(tester, const InterviewPage(name: 'billing-v3'));
+    await show(tester, const InterviewScreen(name: 'billing-v3'));
     expect(find.text('Kirim jawaban'), findsOneWidget);
     expect(find.text('Disarankan agen'), findsOneWidget);
 
-    await show(tester, const NewBlueprintPage());
+    await show(tester, const NewBlueprintScreen());
     expect(find.text('Mulai interview'), findsOneWidget);
   });
 
@@ -188,7 +172,7 @@ void main() {
     await pipeline.open('mobile-pipeline');
     await show(
       tester,
-      const ReviewPage(name: 'mobile-pipeline', stage: 'ui'),
+      const ReviewScreen(name: 'mobile-pipeline', stage: 'ui'),
       settle: false,
     );
     expect(find.text('PC sedang menyiapkan gambar layar'), findsOneWidget);
@@ -211,7 +195,7 @@ void main() {
     await pipeline.open('mobile-pipeline');
     await show(
       tester,
-      const FlowDiagramPage(
+      const FlowDiagramScreen(
         blueprint: 'mobile-pipeline',
         diagram: 'spec mobile-pipeline - A1 Daftar akun',
       ),
@@ -232,7 +216,7 @@ void main() {
     tester,
   ) async {
     await pipeline.open('onboarding-flow');
-    await show(tester, const BlueprintPage(name: 'onboarding-flow'));
+    await show(tester, const BlueprintScreen(name: 'onboarding-flow'));
     await tester.tap(find.byType(PopupMenuButton<String>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Arsipkan blueprint'));

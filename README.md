@@ -40,15 +40,9 @@ reconnect. URL `ws://` hanya diizinkan untuk fixture loopback.
 
 ## Struktur
 
-| Lokasi | Isi |
-| --- | --- |
-| `lib/routes/app_routes.dart` | Definisi rute layar penuh dan parameter rute bertipe |
-| `lib/modules/<fitur>/controllers/` | Cubit dan state koneksi, sesi, atau Pipeline |
-| `lib/modules/<fitur>/views/` | Layar dan widget per fitur: shell 4 tab (Chat, Tugas, Aktivitas, Lainnya) dan laci sesi di `home`, serta Sesi, Pairing, Pipeline, dan Usage |
-| `lib/shared/widgets/` | Komponen yang dipakai lintas fitur |
-| `lib/domain/` dan `lib/infrastructure/` | Model protokol, validasi, penyimpanan, dan akses ke PC |
-| `lib/theme/` dan `lib/l10n/` | Tema dan bahasa antarmuka |
-| `test/` dan `tool/` | Tes Flutter dan pemeriksaan protokol |
+Susunan folder, cara membuat state (cubit), rute, dan aturan teks dua bahasa ada
+di [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Perintah harian ada di `Makefile`;
+`make runner-build` dijalankan setelah mengubah rute atau state freezed.
 
 Usage, Ringkasan, File dan handoff aktif sesuai capabilities PC. Fitur monitoring
 baru memerlukan pembaruan mobile dan Buddy; lihat

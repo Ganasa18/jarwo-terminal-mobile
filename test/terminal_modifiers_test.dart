@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jarwo_terminal_mobile/domain/conpty.dart';
+import 'package:jarwo_terminal_mobile/core/services/terminal/conpty.dart';
 
 void main() {
   test('Ctrl and Alt change what a key sends', () {

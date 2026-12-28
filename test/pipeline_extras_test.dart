@@ -2,13 +2,14 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jarwo_terminal_mobile/domain/chat.dart';
-import 'package:jarwo_terminal_mobile/domain/flow_diagram.dart';
-import 'package:jarwo_terminal_mobile/domain/models.dart';
-import 'package:jarwo_terminal_mobile/domain/pipeline.dart';
-import 'package:jarwo_terminal_mobile/domain/pipeline_alerts.dart';
-import 'package:jarwo_terminal_mobile/modules/pipeline/views/flow_diagram_page.dart';
-import 'package:jarwo_terminal_mobile/modules/sessions/views/widgets/chat_view.dart';
+import 'package:jarwo_terminal_mobile/core/services/alert/pipeline_alerts.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/flow_diagram.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_session.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/flow_diagram_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/chat_images.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/chat_view.dart';
 
 BlueprintSummary _blueprint(String name, {String prd = '', bool q = false}) =>
     BlueprintSummary.fromJson({

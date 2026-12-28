@@ -1,11 +1,13 @@
 import 'dart:io';
 
+import 'helpers/test_app.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jarwo_terminal_mobile/modules/sessions/views/widgets/chat_view.dart';
-import 'package:jarwo_terminal_mobile/modules/sessions/views/widgets/design_card.dart';
-import 'package:jarwo_terminal_mobile/domain/chat.dart';
-import 'package:jarwo_terminal_mobile/domain/design.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
+import 'package:jarwo_terminal_mobile/domain/models/session/design.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/chat_images.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/design_card.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/design_parts.dart';
 
 ChatItem _design(String id) => ChatItem(
   ChatKind.tool,
@@ -101,7 +103,7 @@ void main() {
     final replies = <String>[];
     final png = File('assets/brand/jarwo.png').readAsBytesSync();
     await tester.pumpWidget(
-      MaterialApp(
+      testApp(
         home: Scaffold(
           body: DesignCard(
             set: _set(2),
