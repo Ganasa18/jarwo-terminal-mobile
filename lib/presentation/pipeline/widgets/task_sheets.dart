@@ -1,41 +1,40 @@
 import 'dart:async';
 
-import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
+import 'package:jarwo_terminal_mobile/core/components/list/plain_list.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_action.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_caps.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/qa_media.dart';
-import 'package:jarwo_terminal_mobile/routing/app_navigation.dart';
-import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
-/// A task: dependencies, criteria, the agent's last note, and where it
-/// may move. Locked moves show the PC's reason before the owner tries.
-Future<void> showTaskDetail(
+/// Where a task may move. Locked moves show the PC's reason before the owner
+/// tries.
+Future<void> showMoveTask(
   BuildContext context, {
   required String name,
   required String id,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
-  builder: (_) => _TaskDetail(name: name, id: id),
+  showDragHandle: true,
+  builder: (_) => _MoveTask(name: name, id: id),
 );
 
-class _TaskDetail extends StatefulWidget {
-  const _TaskDetail({required this.name, required this.id});
+class _MoveTask extends StatefulWidget {
+  const _MoveTask({required this.name, required this.id});
   final String name, id;
 
   @override
-  State<_TaskDetail> createState() => _TaskDetailState();
+  State<_MoveTask> createState() => _MoveTaskState();
 }
 
-class _TaskDetailState extends State<_TaskDetail> {
+class _MoveTaskState extends State<_MoveTask> {
   String _to = '';
 
   Future<void> _move() async {
@@ -69,117 +68,16 @@ class _TaskDetailState extends State<_TaskDetail> {
         ),
       );
     }
-    final scheme = Theme.of(context).colorScheme;
     final online = state.canAct(PipelineCaps.control);
     final busy = state.busy.contains('move:${c.id}');
-    return DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: .8,
-      maxChildSize: .95,
-      builder: (context, scroll) => ListView(
-        controller: scroll,
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+    return SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         children: [
-          Row(
-            children: [
-              Text(
-                c.id,
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Pill(c.priority, AppColors.accent),
-              const SizedBox(width: 6),
-              Pill(
-                cardStatusLabel(context, c.status),
-                cardColor(context, c.status),
-              ),
-              if (c.estimate.isNotEmpty) ...[
-                const SizedBox(width: 6),
-                Text(
-                  c.estimate,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            c.title,
-            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
-          ),
-          if (c.body.isNotEmpty) ...[const SizedBox(height: 8), Text(c.body)],
-          if (c.deps.isNotEmpty) ...[
-            FieldLabel(context.uiText('Bergantung pada', 'Depends on')),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final d in c.deps)
-                  Pill(
-                    '$d · ${cardStatusLabel(context, p.card(d)?.status ?? '')}',
-                    p.card(d)?.status == 'selesai'
-                        ? AppColors.done
-                        : AppColors.ask,
-                  ),
-              ],
-            ),
-          ],
-          _Sessions(card: c),
-          if (c.hasQaEvidence)
-            QaMonitor(
-              card: c,
-              root: state.root,
-              name: widget.name,
-              online: state.online,
-              client: state.capabilities.contains('pipeline_qa_media_v1')
-                  ? context.read<TerminalCubit>()
-                  : null,
-            ),
-          if (c.findings.isNotEmpty) ...[
-            FieldLabel(
-              context.uiText(
-                'Temuan reviewer AI (${c.revisions}× dikembalikan)',
-                'AI reviewer findings (sent back ${c.revisions}×)',
-              ),
-            ),
-            Panel(padding: const EdgeInsets.all(12), child: Text(c.findings)),
-          ],
-          if (c.notes.isNotEmpty) ...[
-            FieldLabel(context.uiText('Riwayat pengerjaan', 'Work history')),
-            for (final (i, note) in c.notes.reversed.indexed)
-              _HistoryRow(note: note, latest: i == 0),
-          ],
-          if (c.criteria.isNotEmpty) ...[
-            FieldLabel(
-              context.uiText('Kriteria selesai', 'Acceptance criteria'),
-            ),
-            for (final k in c.criteria)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      c.status == 'selesai'
-                          ? Icons.check_box
-                          : Icons.check_box_outline_blank,
-                      size: 18,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(k)),
-                  ],
-                ),
-              ),
-          ],
+          Text(c.title, style: rowTitle),
           FieldLabel(
-            context.uiText('PINDAHKAN KE', 'MOVE TO'),
+            context.uiText('Pindahkan ke', 'Move to'),
             hint: c.locked
                 ? context.uiText(
                     'Agen sedang mengerjakan tugas ini. Hentikan sesinya di PC dulu bila ingin memindahkan.',
@@ -247,85 +145,7 @@ class _TaskDetailState extends State<_TaskDetail> {
   }
 }
 
-/// The agent, reviewer and tester sessions on a task, as the PC lists
-/// them: each opens in Chat; the worker's also shows its changed files.
-class _Sessions extends StatelessWidget {
-  const _Sessions({required this.card});
-  final PipelineCard card;
-
-  @override
-  Widget build(BuildContext context) {
-    final terminal = context.watch<TerminalCubit>().state;
-    final c = card;
-    final rows = [
-      for (final (id, role) in [
-        (c.session, context.uiText('Agen', 'Agent')),
-        (c.reviewer, context.uiText('Reviewer AI', 'AI reviewer')),
-        (c.tester, 'QA'),
-      ])
-        if (id.isNotEmpty && terminal.session(id) != null)
-          (terminal.session(id)!, role),
-    ];
-    if (rows.isEmpty) return const SizedBox.shrink();
-    final canDiff = terminal.capabilities.contains('files');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        FieldLabel(context.uiText('Sesi', 'Sessions')),
-        for (final (session, role) in rows)
-          Panel(
-            padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '$role · ${terminal.agent(session.agent)?.name ?? session.agent}',
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      if (session.detail.isNotEmpty)
-                        Text(
-                          session.detail,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                if (canDiff && session.id == c.session)
-                  IconButton(
-                    tooltip: context.uiText('File berubah', 'Changed files'),
-                    icon: const Icon(Icons.difference_outlined),
-                    onPressed: () => unawaited(
-                      context.router.push<void>(
-                        ChangesRoute(sessionId: session.id),
-                      ),
-                    ),
-                  ),
-                IconButton(
-                  tooltip: context.uiText('Buka chat', 'Open chat'),
-                  icon: const Icon(Icons.chat_bubble_outline),
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    context.openSession(session.id);
-                  },
-                ),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-}
-
+/// The QA of a task in a VM: the screen while it runs, then its recordings.
 class QaMonitor extends StatelessWidget {
   const QaMonitor({
     super.key,
@@ -449,42 +269,6 @@ class QaMonitor extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _HistoryRow extends StatelessWidget {
-  const _HistoryRow({required this.note, required this.latest});
-  final String note;
-  final bool latest;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Icon(
-              Icons.circle,
-              size: 8,
-              color: latest ? AppColors.accent : scheme.outlineVariant,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              note,
-              style: TextStyle(
-                color: latest ? scheme.onSurface : scheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

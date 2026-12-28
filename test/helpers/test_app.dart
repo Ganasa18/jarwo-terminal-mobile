@@ -5,11 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:jarwo_terminal_mobile/app.dart';
+import 'package:jarwo_terminal_mobile/bloc/activity/decision_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/github/github_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/locale/locale_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/shell/shell_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/theme/theme_cubit.dart';
+import 'package:jarwo_terminal_mobile/infrastructure/repositories/activity/decision_repository_impl.dart';
 import 'package:jarwo_terminal_mobile/injection/injector.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/routing/route.dart';
@@ -32,6 +35,13 @@ Widget testApp({
     providers: [
       if (terminal != null) BlocProvider<TerminalCubit>.value(value: terminal),
       if (pipeline != null) BlocProvider<PipelineCubit>.value(value: pipeline),
+      if (terminal != null && pipeline != null) ...[
+        BlocProvider(
+          create: (_) =>
+              DecisionCubit(const DecisionRepositoryImpl(), terminal, pipeline),
+        ),
+        BlocProvider(create: (_) => GithubCubit(terminal, pipeline)),
+      ],
       BlocProvider(
         create: (_) {
           final shell = ShellCubit(inject());

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_state.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
@@ -28,6 +29,11 @@ class PipelineCubit extends SafeCubit<PipelineState> {
   late final StreamSubscription<TerminalState> _terminalWatch;
   late final StreamSubscription<Json> _eventWatch;
   Timer? _listSoon, _openSoon;
+  final _otherSoon = <String, Timer>{};
+
+  /// Actions the PC carried out, with the question an answer was for.
+  Stream<(PipelineAction, String)> get decided => _decided.stream;
+  final _decided = StreamController<(PipelineAction, String)>.broadcast();
 
   /// Bumped when the workspace or blueprint changes: older replies are dropped.
   int _listGeneration = 0, _openGeneration = 0;
@@ -43,10 +49,18 @@ class PipelineCubit extends SafeCubit<PipelineState> {
     }
     if (_api.demo && root.isEmpty) root = 'demo';
     final rootChanged = root != state.root;
+    final others = {
+      for (final w in t.workspaces)
+        if (w.path != root) w.path,
+    };
     emit(
       state.copyWith(online: online, capabilities: t.capabilities, root: root),
     );
     if (!online || !state.can(PipelineCaps.read)) return;
+    if (!wasOnline || !setEquals(others, _others)) {
+      _others = others;
+      unawaited(_loadOthers());
+    }
     if (!wasOnline || rootChanged) {
       unawaited(loadList());
       if (state.openName.isNotEmpty && !rootChanged) {
@@ -58,7 +72,13 @@ class PipelineCubit extends SafeCubit<PipelineState> {
   }
 
   void _onEvent(Json event) {
-    if (text(event, 'root').isNotEmpty && text(event, 'root') != state.root) {
+    final root = text(event, 'root');
+    if (root.isNotEmpty && root != state.root) {
+      _otherSoon[root]?.cancel();
+      _otherSoon[root] = Timer(
+        const Duration(milliseconds: 300),
+        () => _loadOther(root),
+      );
       return;
     }
     // Events only say "something changed": fetch, close together ones once.
@@ -75,16 +95,50 @@ class PipelineCubit extends SafeCubit<PipelineState> {
     }
   }
 
+  Set<String> _others = const {};
+
+  Future<void> loadEverywhere() async {
+    await loadList();
+    await _loadOthers();
+  }
+
+  /// One after the other: a PC may have many workspaces.
+  Future<void> _loadOthers() async {
+    for (final root in _others.toList()) {
+      if (isClosed || !state.online) return;
+      await _loadOther(root);
+    }
+  }
+
+  Future<void> _loadOther(String root) async {
+    if (!_others.contains(root) || !state.online) return;
+    try {
+      final list = await _api.list(root);
+      // It may have become the workspace on screen meanwhile.
+      if (isClosed || root == state.root) return;
+      emit(state.copyWith(elsewhere: {...state.elsewhere, root: list}));
+    } on Object {
+      // Asked again with its next change or the next connection.
+    }
+  }
+
   void selectRoot(String root) {
     if (root == state.root) return;
     final previous = state.openName;
+    final known = state.elsewhere[root];
+    _others = {..._others, state.root}..remove(root);
     if (previous.isNotEmpty) unawaited(_unsubscribe(previous));
     _openGeneration++;
     emit(
       state.copyWith(
         root: root,
-        blueprints: const [],
-        questions: const [],
+        blueprints: known?.blueprints ?? const [],
+        questions: known?.questions ?? const [],
+        elsewhere: {
+          ...state.elsewhere,
+          if (state.root.isNotEmpty)
+            state.root: PipelineList(state.blueprints, state.questions),
+        }..remove(root),
         openName: '',
         snapshot: null,
         spec: null,
@@ -215,6 +269,9 @@ class PipelineCubit extends SafeCubit<PipelineState> {
     }
     final operationId = newOperationId();
     final blueprint = text(action.params, 'name', state.openName);
+    final question = action.type == 'spec_answer'
+        ? state.questionFor(blueprint)?.question ?? ''
+        : '';
     emit(state.copyWith(busy: {...state.busy, action.key}));
     try {
       final outcome = await _api.act(
@@ -229,6 +286,7 @@ class PipelineCubit extends SafeCubit<PipelineState> {
       if (isClosed) return outcome;
       switch (outcome.kind) {
         case OutcomeKind.done:
+          _decided.add((action, question));
           if (outcome.opened != null && blueprint == state.openName) {
             _applyOpened(outcome.opened!);
           } else {
@@ -308,6 +366,10 @@ class PipelineCubit extends SafeCubit<PipelineState> {
   Future<void> close() async {
     _listSoon?.cancel();
     _openSoon?.cancel();
+    for (final t in _otherSoon.values) {
+      t.cancel();
+    }
+    await _decided.close();
     await _terminalWatch.cancel();
     await _eventWatch.cancel();
     return super.close();

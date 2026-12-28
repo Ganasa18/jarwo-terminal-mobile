@@ -464,15 +464,15 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('swipe and system Back return to Activity without losing draft', (
+  testWidgets('swipe and system Back return to Work without losing draft', (
     tester,
   ) async {
     final pc = _Pc('activity-session', workspace: 'Workspace A')..status('ask');
     await _shell(tester, pc);
-    await tester.tap(find.text('Aktivitas'));
+    await tester.tap(find.text('Pekerjaan'));
     await tester.pumpAndSettle();
     Future<void> open() async {
-      await tester.tap(find.text('Workspace A'));
+      await tester.tap(find.text('Jawab'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.byType(NavigationBar), findsNothing);
@@ -485,7 +485,7 @@ void main() {
     expect(find.byType(SessionScreen), findsNothing);
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      activityTab,
+      workTab,
     );
     await open();
     expect(find.text('Draf tersimpan'), findsOneWidget);
@@ -499,7 +499,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      activityTab,
+      workTab,
     );
     expect(pc.inputs, isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());

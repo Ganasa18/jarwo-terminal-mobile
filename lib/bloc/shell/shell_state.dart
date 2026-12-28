@@ -2,6 +2,9 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'shell_state.freezed.dart';
 
+/// The views of the Work tab, in the order of its switch.
+enum WorkView { waiting, tasks, qa }
+
 /// What the tabs, the session drawer and the open chat share.
 @freezed
 abstract class ShellState with _$ShellState {
@@ -12,6 +15,8 @@ abstract class ShellState with _$ShellState {
 
     /// A workspace path, or empty for every workspace.
     @Default('') String workspace,
+
+    @Default(WorkView.waiting) WorkView work,
 
     /// Whether the chat page is on the stack: no bottom bar, no drawer swipe.
     @Default(false) bool chatOpen,

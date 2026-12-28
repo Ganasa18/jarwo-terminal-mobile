@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -10,6 +12,7 @@ import 'package:jarwo_terminal_mobile/core/components/motion/motion.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_caps.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
+import 'package:jarwo_terminal_mobile/presentation/main/widgets/workspace_sheet.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
 import 'package:jarwo_terminal_mobile/routing/app_navigation.dart';
 import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
@@ -173,33 +176,7 @@ class _WorkspacePicker extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       onTap: workspaces.length < 2
           ? null
-          : () => showModalBottomSheet<void>(
-              context: context,
-              builder: (sheet) => SafeArea(
-                child: ListView(
-                  shrinkWrap: true,
-                  children: [
-                    for (final w in workspaces)
-                      ListTile(
-                        leading: const Icon(Icons.folder_outlined),
-                        title: Text(w.name),
-                        subtitle: Text(
-                          w.path,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        trailing: w.path == state.root
-                            ? const Icon(Icons.check)
-                            : null,
-                        onTap: () {
-                          Navigator.of(sheet).pop();
-                          context.read<PipelineCubit>().selectRoot(w.path);
-                        },
-                      ),
-                  ],
-                ),
-              ),
-            ),
+          : () => unawaited(pickWorkspace(context)),
       child: Row(
         children: [
           const Icon(Icons.folder_outlined, size: 20),

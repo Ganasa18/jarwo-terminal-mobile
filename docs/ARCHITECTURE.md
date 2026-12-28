@@ -31,8 +31,8 @@ goes, not into a folder per feature on top.
 - `TerminalState.copyWith` keeps the last error. Pass `error: null` to clear it.
 - `setState` stays for what only one widget knows: an open panel, a text
   field, a selection.
-- Shared cubits (`TerminalCubit`, `PipelineCubit`, `ShellCubit`, theme,
-  language) are provided in `app.dart`. A page makes its own cubit and closes it.
+- Shared cubits (`TerminalCubit`, `PipelineCubit`, `GithubCubit`,
+  `DecisionCubit`, `ShellCubit`, theme, language) are provided in `app.dart`. A page makes its own cubit and closes it.
 
 ## Routes
 
@@ -42,7 +42,8 @@ goes, not into a folder per feature on top.
    (covers the tabs) in `route.dart`.
 3. Run `make runner-build` and open it with `context.router.push(XRoute())`.
 
-The four tabs each keep their own stack.
+The four tabs (Chat, Work, GitHub, More) each keep their own stack. A new area
+gets a view inside a tab, not a fifth tab.
 
 ## Text
 

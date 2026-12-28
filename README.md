@@ -71,8 +71,9 @@ reconnect. URL `ws://` hanya diizinkan untuk fixture loopback.
 │   │   ├── main/           Tab bar, header, session list
 │   │   ├── home/           Chat tab
 │   │   ├── session/        Conversation, terminal, files, message box
-│   │   ├── pipeline/       Tasks tab
-│   │   ├── activity/       Activity tab
+│   │   ├── work/           Work tab: what waits, tasks, QA
+│   │   ├── pipeline/       Blueprints and one task
+│   │   ├── github/         GitHub tab: pull requests, issues, reviews
 │   │   ├── more/           More tab
 │   │   ├── pairing/        Connect to a PC
 │   │   └── usage/

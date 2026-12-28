@@ -5,9 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/shell/shell_cubit.dart';
+import 'package:jarwo_terminal_mobile/bloc/shell/shell_state.dart';
 import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 
-const chatTab = 0, tasksTab = 1, activityTab = 2, moreTab = 3;
+const chatTab = 0, workTab = 1, githubTab = 2, moreTab = 3;
 
 /// Moves that need more than one push. Everything else is
 /// `context.router.push(SomeRoute())`. Works from any page, sheet or drawer,
@@ -69,6 +70,15 @@ extension AppNavigation on BuildContext {
       _stack?.removeWhere((route) => route.name == OpenChatRoute.name);
     }
     shell.closeSession(id);
+  }
+
+  /// The Work tab with this blueprint's tasks.
+  void showTasks(String name) {
+    unawaited(read<PipelineCubit>().open(name));
+    final shell = read<ShellCubit>()..cancelRestore();
+    shell.showWork(WorkView.tasks);
+    final tabs = _tabs?..setActiveIndex(workTab);
+    tabs?.stackRouterOfIndex(workTab)?.popUntilRoot();
   }
 
   /// The blueprint's overview, read again from the PC.

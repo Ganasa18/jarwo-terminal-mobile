@@ -36,6 +36,7 @@ PreferredSizeWidget shellAppBar(
   VoidCallback? onTitle,
   String? titleTooltip,
   List<Widget> actions = const [],
+  PreferredSizeWidget? bottom,
 }) {
   final state = context.watch<TerminalCubit>().state;
   final shell = context.watch<ShellCubit>().state;
@@ -57,6 +58,7 @@ PreferredSizeWidget shellAppBar(
       tooltip: titleTooltip,
     ),
     actions: [...actions, const SizedBox(width: 4)],
+    bottom: bottom,
   );
 }
 

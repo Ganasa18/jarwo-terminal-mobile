@@ -16,12 +16,27 @@ import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 typedef Shot = (MemoryImage, double);
 
 /// The automatic web tests of one session, followed while they run
-/// (`feature_tests_v1`; the PC's docs/mobile/feature-tests.md).
+/// (`feature_tests_v1`; the PC's docs/mobile/feature-tests.md), or every test
+/// of a workspace (`tests_list_v1`; docs/mobile/tests-list.md there).
 class TestFeed extends ChangeNotifier {
-  TestFeed(this.client, this.session, VoidCallback changed) {
+  TestFeed(this.client, this.session, VoidCallback changed) : root = '' {
     addListener(changed);
+    _start();
+  }
+
+  TestFeed.workspace(this.client, this.root) : session = '' {
+    _others = [
+      client.qaUpdates.listen((_) => _soon()),
+      client.pipelineEvents.listen((_) => _soon()),
+    ];
+    _start();
+  }
+
+  void _start() {
     _updates = client.testUpdates.listen((id) {
-      if (id.isEmpty || id == session) unawaited(refresh());
+      if (whole ? _watching : id.isEmpty || id == session) {
+        unawaited(refresh());
+      }
     });
     _connection = client.stream
         .map((s) => s.connected && s.capabilities.contains(capability))
@@ -32,14 +47,28 @@ class TestFeed extends ChangeNotifier {
     unawaited(refresh());
   }
 
-  static const capability = 'feature_tests_v1';
+  static const chatCapability = 'feature_tests_v1';
+  static const listCapability = 'tests_list_v1';
   static const _keep = 60;
 
   final TerminalCubit client;
-  final String session;
+  final String session, root;
+  bool get whole => root.isNotEmpty;
+  String get capability => whole ? listCapability : chatCapability;
+  Json get _about => whole ? {'root': root} : {'id': session};
+
+  /// Of a workspace: tests that chats started, and tasks tested in a VM.
+  var chat = const <Json>[], cards = const <Json>[];
+
+  /// The first answer is here.
+  bool loaded = false;
+  bool get empty => runs.isEmpty && chat.isEmpty && cards.isEmpty;
+  Object? error;
   final runs = <String, FeatureTest>{};
   late final StreamSubscription<String> _updates;
   late final StreamSubscription<bool> _connection;
+  List<StreamSubscription<Json>> _others = const [];
+  Timer? _news;
   final _held = <String, List<(TestScreen, DateTime)>>{};
   final _shots = <String, Shot>{};
   final _loading = <String>{};
@@ -53,8 +82,29 @@ class TestFeed extends ChangeNotifier {
   bool get ready =>
       client.state.connected && client.state.capabilities.contains(capability);
 
+  /// Nobody looks: live runs are not asked for until someone does again.
+  bool get watching => _watching;
+  bool _watching = true;
+  set watching(bool on) {
+    if (on == _watching) return;
+    _watching = on;
+    if (on) {
+      unawaited(refresh());
+    } else {
+      _next?.cancel();
+    }
+  }
+
+  void _soon() {
+    if (!_watching) return;
+    _news?.cancel();
+    _news = Timer(const Duration(milliseconds: 500), refresh);
+  }
+
   /// All runs, or only [run].
-  Future<void> refresh([String run = '']) async {
+  Future<void> refresh([String run = '']) => _refresh([if (run != '') run]);
+
+  Future<void> _refresh(List<String> only) async {
     if (_closed || !ready) return;
     if (_busy) {
       _again = true;
@@ -63,28 +113,53 @@ class TestFeed extends ChangeNotifier {
     _busy = true;
     var failed = false;
     try {
-      final reply = await client.request('uji_runs', {
-        'id': session,
-        if (run.isNotEmpty) 'run': run,
-      });
-      if (_closed) return;
-      final now = DateTime.now();
-      for (final item in objects(reply['items'])) {
-        final test = FeatureTest.fromJson(item, now);
-        runs[test.id] = test;
-        _held[test.id] = holdScreens(_held[test.id] ?? const [], test, now);
+      for (final run in only.isEmpty ? const [''] : only) {
+        final reply = await client.request('uji_runs', {
+          ..._about,
+          if (run.isNotEmpty) 'run': run,
+        });
+        if (_closed) return;
+        _take(reply, all: run.isEmpty);
       }
+      loaded = true;
+      error = null;
       notifyListeners();
-    } catch (_) {
+    } catch (e) {
       failed = true;
+      if (whole && !_closed) {
+        error = e;
+        notifyListeners();
+      }
     } finally {
       _busy = false;
       if (!_closed) _plan(failed);
     }
   }
 
+  void _take(Json reply, {required bool all}) {
+    final now = DateTime.now();
+    final listed = <String>{};
+    for (final item in objects(reply['items'])) {
+      final test = FeatureTest.fromJson(item, now);
+      listed.add(test.id);
+      // The whole of one that ended says more than its line in the list.
+      final known = runs[test.id];
+      if (test.brief && known != null && !known.brief && known.ended > 0) {
+        continue;
+      }
+      runs[test.id] = test;
+      _held[test.id] = holdScreens(_held[test.id] ?? const [], test, now);
+    }
+    if (whole && all) {
+      runs.removeWhere((id, _) => !listed.contains(id));
+      chat = objects(reply['chat']);
+      cards = objects(reply['cards']);
+    }
+  }
+
   void _plan(bool failed) {
     _next?.cancel();
+    if (!_watching) return;
     if (_again) {
       _again = false;
       unawaited(refresh());
@@ -95,7 +170,10 @@ class TestFeed extends ChangeNotifier {
     if (!open && !failed) return;
     _next = Timer(
       Duration(milliseconds: failed ? 5000 : (live.isEmpty ? 3000 : 1200)),
-      () => refresh(live.length == 1 && !failed ? live.single.id : ''),
+      () => _refresh([
+        if (!failed && (whole || live.length == 1))
+          for (final r in live) r.id,
+      ]),
     );
   }
 
@@ -147,23 +225,23 @@ class TestFeed extends ChangeNotifier {
 
   Future<Json> media(String run, String file, int offset) => client.request(
     'uji_media',
-    {'id': session, 'run': run, 'file': file, 'offset': offset},
+    {..._about, 'run': run, 'file': file, 'offset': offset},
   );
 
   Future<void> pause(String run, bool on) =>
       _order('uji_pause', run, {'on': on});
   Future<void> stop(String run) => _order('uji_stop', run);
 
+  /// The report as one file on the PC.
+  Future<Json> report(String run) =>
+      client.request('uji_report', {..._about, 'run': run});
+
   /// The id of the new run.
   Future<String> again(String run) async =>
       text(await _order('uji_again', run), 'run');
 
   Future<Json> _order(String type, String run, [Json more = const {}]) async {
-    final reply = await client.request(type, {
-      'id': session,
-      'run': run,
-      ...more,
-    });
+    final reply = await client.request(type, {..._about, 'run': run, ...more});
     await refresh();
     return reply;
   }
@@ -172,6 +250,10 @@ class TestFeed extends ChangeNotifier {
   void dispose() {
     _closed = true;
     _next?.cancel();
+    _news?.cancel();
+    for (final s in _others) {
+      unawaited(s.cancel());
+    }
     unawaited(_updates.cancel());
     unawaited(_connection.cancel());
     super.dispose();

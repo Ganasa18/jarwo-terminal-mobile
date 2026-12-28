@@ -16,7 +16,7 @@ import 'package:jarwo_terminal_mobile/presentation/pipeline/flow_diagram_screen.
 import 'package:jarwo_terminal_mobile/presentation/pipeline/interview_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/new_blueprint_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/review_screen.dart';
-import 'package:jarwo_terminal_mobile/presentation/pipeline/tasks_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/work/tasks_view.dart';
 import 'package:jarwo_terminal_mobile/theme/app_theme.dart';
 
 class _NoCredentials implements CredentialRepository {
@@ -109,11 +109,13 @@ void main() {
       }
 
       expect(find.text('Pasangkan PC Anda'), findsOneWidget);
-      await tab('Aktivitas');
-      expect(find.text('PERLU PERHATIAN'), findsOneWidget);
-      expect(find.textContaining('Interview billing-v3'), findsOneWidget);
-      await tab('Tugas');
-      expect(find.widgetWithText(ChoiceChip, 'Semua'), findsOneWidget);
+      await tab('Pekerjaan');
+      expect(find.text('Interview · billing-v3'), findsOneWidget);
+      await tester.tap(find.text('Tugas'));
+      await tester.pumpAndSettle();
+      expect(find.text('Dikerjakan'), findsOneWidget);
+      await tab('GitHub');
+      expect(find.text('Pull request'), findsOneWidget);
       await tab('Lainnya');
       await tester.tap(find.text('Blueprint dan pipeline'));
       await tester.pumpAndSettle();
@@ -136,11 +138,19 @@ void main() {
   ) async {
     await pipeline.loadList();
     await pipeline.open('billing-v2');
-    await show(tester, const TasksScreen(name: 'billing-v2'));
-    expect(find.text('Hentikan penjadwalan'), findsOneWidget);
+    await show(tester, const TasksView());
+    expect(find.textContaining('12 dari'), findsOneWidget);
+    expect(find.text('Jeda'), findsOneWidget);
+    // Finished tasks are folded.
+    expect(find.text('Tugas selesai 1'), findsNothing);
     await tester.tap(find.text('Rekonsiliasi invoice ganda'));
     await tester.pumpAndSettle();
-    expect(find.text('PINDAHKAN KE'), findsOneWidget);
+    expect(find.text('Dikerjakan setelah'), findsOneWidget);
+    await tester.tap(find.byTooltip('Pilihan lain'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pindahkan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pindahkan ke'), findsOneWidget);
 
     await show(tester, const AgentSettingsScreen(name: 'billing-v2'));
     expect(find.text('Simpan pengaturan'), findsOneWidget);

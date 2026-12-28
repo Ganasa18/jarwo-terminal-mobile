@@ -77,6 +77,8 @@ class ShellCubit extends SafeCubit<ShellState> {
 
   void selectWorkspace(String path) => emit(state.copyWith(workspace: path));
 
+  void showWork(WorkView view) => emit(state.copyWith(work: view));
+
   /// The first prompt is used once, by the page built for that session.
   (String, bool) takeInitialPrompt(String id) {
     if (id != state.active) return ('', false);

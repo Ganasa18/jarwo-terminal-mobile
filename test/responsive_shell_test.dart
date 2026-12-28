@@ -60,7 +60,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        for (final label in ['Tugas', 'Aktivitas', 'Lainnya', 'Chat']) {
+        for (final label in ['Pekerjaan', 'GitHub', 'Lainnya', 'Chat']) {
           await tester.tap(
             find.descendant(
               of: find.byType(NavigationBar),
@@ -71,23 +71,20 @@ void main() {
           expect(tester.takeException(), isNull, reason: label);
         }
 
-        await tester.tap(
-          find.descendant(
-            of: find.byType(NavigationBar),
-            matching: find.text('Tugas'),
-          ),
-        );
+        await tester.tap(find.text('Pekerjaan'));
         await tester.pumpAndSettle();
-        final qa = find.widgetWithText(ChoiceChip, 'QA 1');
-        await tester.ensureVisible(qa);
+        for (final view in ['QA', 'Tugas']) {
+          await tester.tap(find.text(view).first);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: view);
+        }
+        final task = find.text('Keyboard tidak menutupi kolom bayar');
+        await tester.ensureVisible(task);
         await tester.pumpAndSettle();
-        await tester.tap(qa);
+        await tester.tap(task);
         await tester.pumpAndSettle();
-        expect(tester.widget<ChoiceChip>(qa).selected, isTrue);
-        expect(find.text('BIL-11'), findsNothing);
-        await tester.tap(find.text('BIL-16'));
-        await tester.pumpAndSettle();
-        expect(find.text('Sedang diuji di VM'), findsOneWidget);
+        expect(find.text('BIL-16'), findsOneWidget);
+        expect(find.text('Sedang diuji'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }
