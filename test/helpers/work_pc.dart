@@ -15,6 +15,7 @@ class WorkPc extends TerminalCubit {
       'tests_list_v1',
       'pipeline_read_v1',
       'pipeline_control_v1',
+      'permissions',
     },
   }) : super(_Store()) {
     emit(
@@ -36,6 +37,9 @@ class WorkPc extends TerminalCubit {
   Json tests = {'items': <Json>[], 'chat': <Json>[], 'cards': <Json>[]};
   late Json pull = pullJson();
 
+  @override
+  void send(Json frame) {}
+
   List<Json> of(String type) => [
     for (final (t, p) in calls)
       if (t == type) p,
@@ -50,6 +54,7 @@ class WorkPc extends TerminalCubit {
     calls.add((type, params));
     if (broken[type] case final error?) throw error;
     return switch (type) {
+      'permission_answer' => {'accepted': true},
       'uji_runs' => tests,
       'github_list' => {
         'me': 'aku',

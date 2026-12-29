@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
@@ -5,16 +7,48 @@ import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/agent_permission.dart';
 import 'package:jarwo_terminal_mobile/domain/models/terminal/terminal_session.dart';
 import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/demo_pipeline_repository.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_action.dart';
+import 'package:jarwo_terminal_mobile/domain/models/terminal/workspace.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/session_screen.dart';
+import 'package:jarwo_terminal_mobile/presentation/work/decision/decision_slider.dart';
+import 'package:jarwo_terminal_mobile/presentation/work/decision/reasons.dart';
+import 'package:jarwo_terminal_mobile/presentation/work/widgets/work_row.dart';
+import 'package:jarwo_terminal_mobile/presentation/work/work_item_screen.dart';
 import 'package:jarwo_terminal_mobile/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers/test_app.dart';
 import 'helpers/work_pc.dart';
 
-/// The Work tab: what waits, the tasks, the tests.
+/// A PC that answers a decision when [gate] opens, or refuses it.
+class _Api extends DemoPipelineRepository {
+  final sent = <(String, Json)>[];
+  Completer<void>? gate = Completer<void>();
+  String refusal = '';
+
+  @override
+  Future<ActionOutcome> act(PipelineAction action, String operationId) async {
+    sent.add((action.type, action.params));
+    await gate!.future;
+    return refusal.isEmpty
+        ? super.act(action, operationId)
+        : ActionOutcome(OutcomeKind.failed, message: refusal);
+  }
+}
+
+/// The Work tab: the inbox, a decision on its page, the lanes, the tests.
 void main() {
   late WorkPc pc;
   late PipelineCubit pipeline;
+  late _Api api;
+  const review = 'Validasi nomor NPWP di form tagihan';
+
+  /// The liquid never settles while it waves.
+  Future<void> run(WidgetTester tester, int ms) async {
+    for (var i = 0; i < ms; i += 20) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+  }
 
   Future<void> show(
     WidgetTester tester,
@@ -23,7 +57,7 @@ void main() {
   }) async {
     SharedPreferences.setMockInitialValues({});
     pc = on;
-    pipeline = PipelineCubit(DemoPipelineRepository(), pc);
+    pipeline = PipelineCubit(api = _Api(), pc);
     addTearDown(() async {
       await pipeline.close();
       await pc.close();
@@ -54,7 +88,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  WorkPc asking() {
+  WorkPc asking({String command = 'npm run migrate'}) {
     final pc = WorkPc();
     // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
     pc.emit(
@@ -65,7 +99,7 @@ void main() {
             'agent': 'codex',
             'cwd': '/toko',
             'alive': true,
-            'status': 'ask',
+            'state': 'ask',
           }),
         ],
         permissions: [
@@ -73,7 +107,7 @@ void main() {
             'id': 's1',
             'permission_id': 'p1',
             'tool': 'shell',
-            'command': 'npm run migrate',
+            'command': command,
             'options': ['allow', 'deny'],
             'deadline_ms':
                 DateTime.now().millisecondsSinceEpoch + 60 * 60 * 1000,
@@ -84,36 +118,247 @@ void main() {
     return pc;
   }
 
-  testWidgets('waiting lists each thing once, and its count is on the tab', (
+  Future<TestGesture> grab(WidgetTester tester, double part) async {
+    final knob = find.byKey(const Key('knob'));
+    final way = (tester.getSize(find.byType(DecisionSlider)).width - 64) / 2;
+    // A drag starts after the touch slop.
+    final g = await tester.startGesture(tester.getCenter(knob));
+    await g.moveBy(Offset(part.sign * 20, 0));
+    await g.moveBy(Offset(part * way, 0));
+    await tester.pump();
+    return g;
+  }
+
+  /// The swipe to one end, and everything that follows it.
+  Future<void> decide(WidgetTester tester, {required bool yes}) async {
+    final g = await grab(tester, yes ? 1.1 : -1.1);
+    await g.up();
+    await run(tester, 5000);
+  }
+
+  testWidgets('the inbox lists each thing once, what needs you first', (
     tester,
   ) async {
     await show(tester, asking());
-    expect(find.text('npm run migrate'), findsOneWidget);
-    expect(find.text('Tinjau'), findsOneWidget);
+    final rows = tester.widgetList<WorkRow>(find.byType(WorkRow)).toList();
+    expect(rows.first.item.title, 'npm run migrate');
     // The asking session is that same permission, not a second row.
-    expect(find.textContaining('menunggu jawabanmu'), findsNothing);
-    expect(find.text('Interview · billing-v3 · toko-merchant'), findsOneWidget);
-    final rows = find.byType(FilledButton).evaluate().length;
-    expect(find.widgetWithText(Badge, '$rows'), findsOneWidget);
-    expect(find.text('Menunggu  $rows'), findsOneWidget);
+    expect(rows.where((r) => r.item.sessions.contains('s1')), hasLength(1));
+    final waiting = rows.takeWhile((r) => r.item.needsYou).length;
+    expect(rows.skip(waiting).any((r) => r.item.needsYou), isFalse);
+    expect(find.widgetWithText(Badge, '$waiting'), findsOneWidget);
+    expect(find.text('Inbox  $waiting'), findsOneWidget);
+    expect(find.text('Siap disetujui'), findsOneWidget);
+    expect(find.text('Terblokir'), findsOneWidget);
   });
 
-  testWidgets('blocked tasks lead to the tasks of their blueprint', (
+  testWidgets('a project or session narrows both views, not the badge', (
+    tester,
+  ) async {
+    final on = asking();
+    // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+    on.emit(
+      on.state.copyWith(
+        workspaces: [
+          ...on.state.workspaces,
+          Workspace.fromJson({'name': 'gudang', 'path': '/gudang'}),
+        ],
+      ),
+    );
+    await show(tester, on);
+    final badge = tester
+        .widget<Text>(
+          find.descendant(
+            of: find.byType(Badge).first,
+            matching: find.byType(Text),
+          ),
+        )
+        .data!;
+    await tester.tap(find.byTooltip('Pilih proyek atau sesi'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 sesi aktif'), findsOneWidget);
+    expect(find.text('Tidak ada sesi aktif'), findsOneWidget);
+    await tester.tap(find.text('Sesi'));
+    await tester.pumpAndSettle();
+    expect(find.byType(WorkRow), findsOneWidget);
+    expect(find.text('npm run migrate'), findsOneWidget);
+    await tester.tap(find.byTooltip('Pilih proyek atau sesi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('gudang'));
+    await tester.pumpAndSettle();
+    expect(find.text('npm run migrate'), findsNothing);
+    expect(find.textContaining('gudang / '), findsOneWidget);
+    expect(find.widgetWithText(Badge, badge), findsOneWidget);
+  });
+
+  testWidgets('a full swipe approves the task as it was shown', (tester) async {
+    await show(tester, WorkPc());
+    await tap(tester, find.text(review));
+    expect(find.text('Riwayat'), findsOneWidget);
+    expect(find.text('Revisi: Nomor 15 digit masih ditolak'), findsOneWidget);
+    expect(find.text('Revisi selesai'), findsOneWidget);
+    // Let go early: nothing is decided.
+    var g = await grab(tester, .7);
+    await g.up();
+    await run(tester, 800);
+    expect(api.sent, isEmpty);
+    g = await grab(tester, 1.1);
+    await g.up();
+    await run(tester, 300);
+    final (type, params) = api.sent.single;
+    expect(type, 'pipeline_card_move');
+    expect(params['status'], 'selesai');
+    expect(params['id'], 'BIL-13');
+    expect(params['expected_updated'], greaterThan(0));
+    expect(params, isNot(contains('expected_revision')));
+    // The page stays covered until the PC has answered.
+    await run(tester, 6000);
+    expect(find.byType(WorkItemScreen), findsOneWidget);
+    api.gate!.complete();
+    await run(tester, 5000);
+    expect(find.byType(WorkItemScreen), findsNothing);
+    expect(find.text('Disetujui'), findsOneWidget);
+    expect(find.text('Siap disetujui'), findsNothing);
+  });
+
+  testWidgets('a rejected task goes back with the reason', (tester) async {
+    await show(tester, WorkPc());
+    api.gate!.complete();
+    await tap(tester, find.text(review));
+    await decide(tester, yes: false);
+    expect(find.text('Apa yang harus diperbaiki?'), findsOneWidget);
+    await tester.tap(find.text('Kirim ke worker'));
+    expect(api.sent, isEmpty);
+    // Cancel plays it back to the slider.
+    await tester.tap(find.text('Batal'));
+    await run(tester, 1600);
+    expect(find.byType(Reasons), findsNothing);
+    await decide(tester, yes: false);
+    await tester.tap(find.text('Hasilnya salah'));
+    await tester.enterText(find.byType(TextField), 'Totalnya kurang');
+    await run(tester, 300);
+    await tester.tap(find.text('Kirim ke worker'));
+    await run(tester, 2500);
+    final (type, params) = api.sent.single;
+    expect(type, 'pipeline_card_revise');
+    expect(params['notes'], 'Hasilnya salah. Totalnya kurang');
+    expect(find.byType(WorkItemScreen), findsNothing);
+    expect(find.text('Revisi dikirim ke worker'), findsOneWidget);
+  });
+
+  testWidgets('a refusal of the PC lets the liquid down and says why', (
+    tester,
+  ) async {
+    await show(tester, WorkPc(), locale: const Locale('en'));
+    api
+      ..gate!.complete()
+      ..refusal = 'Data berubah di PC. Muat ulang lalu coba lagi.';
+    await tap(tester, find.text(review));
+    expect(find.text('Changes finished'), findsOneWidget);
+    await decide(tester, yes: true);
+    expect(find.byType(WorkItemScreen), findsOneWidget);
+    expect(find.byKey(const Key('knob')).hitTestable(), findsOneWidget);
+    expect(
+      find.text('It changed on the PC. Read it again, then decide.'),
+      findsOneWidget,
+    );
+    await run(tester, 5000);
+  });
+
+  testWidgets('a blocked task is tried again or gets a direction', (
     tester,
   ) async {
     await show(tester, WorkPc());
-    final blocked = find.ancestor(
-      of: find.textContaining('butuh arahanmu'),
-      matching: find.byType(InkWell),
-    );
-    await tap(tester, blocked.first);
-    expect(find.textContaining('billing-v2 / '), findsOneWidget);
-    expect(find.textContaining('12 dari'), findsOneWidget);
-    await tap(tester, find.text('Jeda'));
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pumpAndSettle();
-    expect(find.text('Jalankan'), findsOneWidget);
+    api.gate!.complete();
+    await tap(tester, find.text('Rekonsiliasi invoice ganda'));
+    expect(find.text('Kenapa berhenti'), findsOneWidget);
+    // Refused by the demo: what it waits for is not done.
+    await decide(tester, yes: true);
+    expect(api.sent.single.$2['status'], 'dikerjakan');
+    expect(find.byType(WorkItemScreen), findsOneWidget);
+    await run(tester, 5000);
+    await decide(tester, yes: false);
+    expect(find.text('Apa arahanmu?'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Pakai tabel yang lama');
+    await run(tester, 300);
+    await tester.tap(find.text('Kirim ke worker'));
+    await run(tester, 2500);
+    expect(api.sent.last.$2['notes'], 'Pakai tabel yang lama');
+    expect(find.byType(WorkItemScreen), findsNothing);
   });
+
+  testWidgets('a permission is answered by the slider, a risky one twice', (
+    tester,
+  ) async {
+    await show(tester, asking(command: 'git push origin main'));
+    await tap(tester, find.text('git push origin main'));
+    var g = await grab(tester, 1.1);
+    await g.up();
+    await run(tester, 600);
+    expect(find.text('Izinkan perintah berisiko?'), findsOneWidget);
+    await tester.tap(find.text('Batal'));
+    await run(tester, 900);
+    expect(pc.of('permission_answer'), isEmpty);
+    g = await grab(tester, -1.1);
+    await g.up();
+    await run(tester, 6000);
+    expect(pc.of('permission_answer').single['decision'], 'deny');
+    expect(find.byType(WorkItemScreen), findsNothing);
+    expect(find.text('Ditolak'), findsOneWidget);
+  });
+
+  testWidgets('a chat opened from a task returns to it', (tester) async {
+    final on = asking();
+    await show(tester, on);
+    await tap(tester, find.text('npm run migrate'));
+    await tester.ensureVisible(find.text('Chat lengkap'));
+    await run(tester, 200);
+    await tester.tap(find.text('Chat lengkap'));
+    await run(tester, 900);
+    expect(find.byType(SessionScreen), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await run(tester, 900);
+    expect(find.byType(SessionScreen), findsNothing);
+    expect(find.byType(WorkItemScreen), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await run(tester, 1200);
+    expect(find.byType(WorkItemScreen), findsNothing);
+    expect(find.byType(NavigationBar), findsOneWidget);
+  });
+
+  testWidgets('tasks are the lanes of the board; the menu pauses the agents', (
+    tester,
+  ) async {
+    await show(tester, WorkPc());
+    api.gate!.complete();
+    await tap(tester, find.text('Tugas'));
+    for (final lane in ['Backlog', 'Dikerjakan', 'Review']) {
+      expect(find.text(lane), findsOneWidget);
+    }
+    // Finished tasks are folded.
+    expect(find.text('Tugas selesai 1'), findsNothing);
+    expect(find.text('butuh kamu'), findsWidgets);
+    await tap(tester, find.text('Backlog'));
+    expect(find.text('Pengingat jatuh tempo'), findsNothing);
+    await tap(tester, find.byTooltip('Pilihan lain'));
+    await tester.tap(find.text('Jeda agen'));
+    await run(tester, 1500);
+    expect(api.sent.single.$2['run'], isFalse);
+    await run(tester, 5000);
+    await tap(tester, find.byTooltip('Pilihan lain'));
+    expect(find.text('Jeda agen'), findsNothing);
+    expect(find.text('Jalankan agen'), findsOneWidget);
+  });
+
+  Future<void> tests(WidgetTester tester, {bool english = false}) async {
+    await tap(tester, find.text(english ? 'Tasks' : 'Tugas'));
+    await tap(
+      tester,
+      find.byTooltip(english ? 'More options' : 'Pilihan lain'),
+    );
+    await tester.tap(find.text(english ? 'All tests' : 'Semua uji'));
+    await run(tester, 600);
+  }
 
   testWidgets('QA lists tests of every kind, and asks only when shown', (
     tester,
@@ -176,17 +421,15 @@ void main() {
       };
     await show(tester, on);
     expect(pc.of('uji_runs'), isEmpty);
-    await tester.tap(find.text('QA'));
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.pump(const Duration(milliseconds: 100));
+    await tests(tester);
     expect(find.text('1 dari 4 uji selesai'), findsOneWidget);
     expect(find.text('Pantau'), findsOneWidget);
     expect(find.text('Hasil uji'), findsOneWidget);
     expect(find.textContaining('1 dari 4 gagal'), findsOneWidget);
     expect(find.textContaining('4 lulus'), findsOneWidget);
     expect(find.text('Tugas selesai 2'), findsOneWidget);
-    // Back on the tasks, the running test is no longer followed.
-    await tester.tap(find.text('Tugas'));
+    // With the page closed, the running test is no longer followed.
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     final asked = pc.of('uji_runs').length;
     await tester.pump(const Duration(seconds: 5));
@@ -197,7 +440,7 @@ void main() {
     tester,
   ) async {
     await show(tester, WorkPc(), locale: const Locale('en'));
-    await tap(tester, find.text('QA'));
+    await tests(tester, english: true);
     expect(find.textContaining('No tests yet'), findsOneWidget);
     await tap(tester, find.text('Open chat'));
     expect(
@@ -206,7 +449,7 @@ void main() {
     );
     await tester.pumpWidget(const SizedBox.shrink());
     await show(tester, WorkPc(capabilities: const {'pipeline_read_v1'}));
-    await tap(tester, find.text('QA'));
+    await tests(tester);
     expect(find.textContaining('Perbarui Jarwo Terminal'), findsOneWidget);
   });
 }

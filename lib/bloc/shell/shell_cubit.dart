@@ -75,7 +75,9 @@ class ShellCubit extends SafeCubit<ShellState> {
     unawaited(_settings.savePinnedSessions(pinned.toList()));
   }
 
-  void selectWorkspace(String path) => emit(state.copyWith(workspace: path));
+  /// The project of the tabs and, for Work, one of its sessions.
+  void selectWorkspace(String path, {String session = ''}) =>
+      emit(state.copyWith(workspace: path, workSession: session));
 
   void showWork(WorkView view) => emit(state.copyWith(work: view));
 

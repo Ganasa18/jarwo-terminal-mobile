@@ -67,3 +67,17 @@ Text that a cubit needs gets the language passed in.
 | Chat | Waiting | One file decided |
 | --- | --- | --- |
 | ![One line per turn](screenshots/agent-edits/chat-en.png) | ![Edits that wait for a decision](screenshots/agent-edits/review-en.png) | ![One file accepted](screenshots/agent-edits/partly-decided-id.png) |
+
+## Work: Inbox and Tasks
+
+`WorkScreen` has two views of the same tasks. The Inbox (`inboxItems`) lists what needs the owner first, oldest on top, then the latest news of every task and what was answered from this phone. Tasks shows the lanes of the PC's board. Both read `BlueprintSummary.cards`, which a PC with the capability `work_inbox_v1` sends with its list of blueprints; no blueprint has to be opened. An older PC shows its permissions and questions, and asks to be updated for Tasks.
+
+The project or session chosen in the bar (`WorkScope`) is for both views and is the same workspace the session drawer uses. The number on the tab counts every project, so a filter never hides that something waits.
+
+A row grows into its page (`WorkItemScreen`, a `Hero` over the tabs). The slider decides: `Choice` says what each end does on the PC. The order of the animation is fixed: the ring closes into the knob, the slider floods, and only then the page rises. The liquid stays until the PC has answered and goes back down when the PC refuses. A decision carries the task's `updated`, so the PC refuses it when the task changed meanwhile, but not when another task did. Interview questions, tied votes and agent questions keep their own screens.
+
+The PC sends the story of a task as kinds (`worker` `changes`), and the phone writes them in the language of its own setting. Only the agents' own notes are shown as they were written. The messages are described in the PC repository, `docs/mobile/work-inbox.md`.
+
+| Inbox | Tasks | A task | Approved |
+| --- | --- | --- | --- |
+| ![What needs the owner is on top](screenshots/inbox/inbox-en.png) | ![The lanes of the board](screenshots/inbox/tasks-en.png) | ![Result, history and slider](screenshots/inbox/task-en.png) | ![Approved, three tasks can start](screenshots/inbox/approved-en.png) |

@@ -35,6 +35,42 @@ String sessionStatusText(
   };
 }
 
+/// The mark in front of a session: what it does now.
+(IconData, Color) sessionLook(
+  BuildContext context,
+  TerminalState state,
+  TerminalSession s,
+) {
+  final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+  if (state.permissionFor(s.id) != null) {
+    return (Icons.gpp_maybe_outlined, AppColors.ask);
+  }
+  if (!s.alive || s.status == 'done') {
+    return (Icons.stop_circle_outlined, muted);
+  }
+  if (state.hasFinishedReply(s)) {
+    return (Icons.check_circle_outline, AppColors.done);
+  }
+  return switch (s.status) {
+    'ask' => (Icons.help_outline, AppColors.ask),
+    'busy' => (Icons.autorenew, AppColors.busy),
+    _ => (Icons.radio_button_unchecked, muted),
+  };
+}
+
+/// What a session is about, under its project: the project is not repeated.
+String sessionName(
+  BuildContext context,
+  TerminalState state,
+  TerminalSession s,
+) {
+  final title = state.sessionTitle(s, english: context.english);
+  if (title.isNotEmpty && title != 'Terminal' && title != s.projectName) {
+    return title;
+  }
+  return s.branch.isNotEmpty ? s.branch : context.uiText('Sesi', 'Session');
+}
+
 /// Collapse repeated project labels, keeping the recency order of each
 /// project's first appearance. Session IDs stay separate even for two
 /// identically named CLI sessions on the same branch.
@@ -95,15 +131,7 @@ class SessionGroups extends StatelessWidget {
           context.uiText('$busy bekerja', '$busy working'),
       ];
       final names = <String, int>{};
-      String name(TerminalSession s) {
-        final title = state.sessionTitle(s, english: context.english);
-        if (title.isNotEmpty && title != 'Terminal' && title != project) {
-          return title;
-        }
-        return s.branch.isNotEmpty
-            ? s.branch
-            : context.uiText('Sesi', 'Session');
-      }
+      String name(TerminalSession s) => sessionName(context, state, s);
 
       for (final s in list) {
         names.update(name(s), (n) => n + 1, ifAbsent: () => 1);
@@ -176,18 +204,7 @@ class SessionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = session;
     final scheme = Theme.of(context).colorScheme;
-    final permission = state.permissionFor(s.id) != null;
-    final (icon, color) = permission
-        ? (Icons.gpp_maybe_outlined, AppColors.ask)
-        : !s.alive || s.status == 'done'
-        ? (Icons.stop_circle_outlined, scheme.onSurfaceVariant)
-        : state.hasFinishedReply(s)
-        ? (Icons.check_circle_outline, AppColors.done)
-        : switch (s.status) {
-            'ask' => (Icons.help_outline, AppColors.ask),
-            'busy' => (Icons.autorenew, AppColors.busy),
-            _ => (Icons.radio_button_unchecked, scheme.onSurfaceVariant),
-          };
+    final (icon, color) = sessionLook(context, state, s);
     final agent = state.agent(s.agent)?.name;
     final title =
         label ??

@@ -1,4 +1,5 @@
 import 'package:auto_route/auto_route.dart';
+import 'package:jarwo_terminal_mobile/presentation/work/work_item_screen.dart';
 import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 
 /// Every page of the app. `make runner-build` writes `route.gr.dart` from the
@@ -34,6 +35,8 @@ class AppRouter extends RootStackRouter {
           ),
       ],
     ),
+    // Above a page that covers the tabs, so Back returns to it.
+    ...tabPages(),
     ...fullScreenPages(),
   ];
 
@@ -60,6 +63,7 @@ class AppRouter extends RootStackRouter {
     AutoRoute(page: ReviewRoute.page),
     AutoRoute(page: TaskRoute.page),
     AutoRoute(page: CardTestRoute.page),
+    AutoRoute(page: TestsRoute.page),
     AutoRoute(page: PullRoute.page),
     AutoRoute(page: CommitRoute.page),
     AutoRoute(page: PatchRoute.page),
@@ -74,6 +78,12 @@ class AppRouter extends RootStackRouter {
   static List<AutoRoute> fullScreenPages() => [
     AutoRoute(page: PairRoute.page),
     AutoRoute(page: QrScannerRoute.page),
+    CustomRoute<void>(
+      page: WorkItemRoute.page,
+      transitionsBuilder: WorkItemScreen.transition,
+      duration: WorkItemScreen.opens,
+      reverseDuration: WorkItemScreen.closes,
+    ),
     AutoRoute(page: DesignPreviewRoute.page, fullscreenDialog: true),
     AutoRoute(page: DesignCompareRoute.page, fullscreenDialog: true),
   ];

@@ -4,7 +4,6 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
-import 'package:jarwo_terminal_mobile/bloc/shell/shell_state.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
 import 'package:jarwo_terminal_mobile/core/components/empty/empty_message.dart';
@@ -19,20 +18,20 @@ import 'package:jarwo_terminal_mobile/presentation/work/widgets/test_list.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/file_card.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/qa_feed.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/test_feed.dart';
-import 'package:jarwo_terminal_mobile/presentation/work/widgets/work_switch.dart';
 import 'package:jarwo_terminal_mobile/routing/app_navigation.dart';
 import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 
 /// Every test of the chosen workspace, whoever asked for it: what runs now
 /// with its screens, then what came out.
-class QaView extends StatefulWidget {
-  const QaView({super.key});
+@RoutePage()
+class TestsScreen extends StatefulWidget {
+  const TestsScreen({super.key});
 
   @override
-  State<QaView> createState() => _QaViewState();
+  State<TestsScreen> createState() => _TestsScreenState();
 }
 
-class _QaViewState extends State<QaView> {
+class _TestsScreenState extends State<TestsScreen> {
   TestFeed? _feed;
 
   /// Tests that a chat had done in a VM, by that chat.
@@ -119,17 +118,19 @@ class _QaViewState extends State<QaView> {
     });
     final project = workspaceName(context, terminal, root);
     return Scaffold(
-      appBar: shellAppBar(
-        context,
-        title: context.uiText('Pekerjaan', 'Work'),
-        subtitle: root.isEmpty
-            ? connectionText(context, terminal)
-            : '$project / ${connectionText(context, terminal)}',
-        onTitle: terminal.workspaces.length < 2
-            ? null
-            : () => unawaited(pickWorkspace(context)),
-        titleTooltip: context.uiText('Pilih proyek', 'Choose a project'),
-        bottom: workSwitch(context, WorkView.qa),
+      appBar: AppBar(
+        titleSpacing: 0,
+        title: ShellTitle(
+          title: context.uiText('Semua uji', 'All tests'),
+          subtitle: root.isEmpty
+              ? connectionText(context, terminal)
+              : '$project / ${connectionText(context, terminal)}',
+          connected: terminal.connected,
+          onTap: terminal.workspaces.length < 2
+              ? null
+              : () => unawaited(pickWorkspace(context)),
+          tooltip: context.uiText('Pilih proyek', 'Choose a project'),
+        ),
       ),
       body: feed == null
           ? _message(context, terminal, null)

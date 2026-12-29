@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 
+final _waitFor = RegExp(r'^Tunggu (.+) selesai dulu\.$');
+
 /// Local text for known mobile errors. Preserve other details from the PC.
 String uiErrorText(BuildContext context, Object error) {
   if (error is TimeoutException) {
@@ -109,13 +111,36 @@ String uiErrorText(BuildContext context, Object error) {
     'Issue ini tidak ada' => 'There is no such issue',
     'Jawaban GitHub tidak terbaca' => 'The answer from GitHub is not readable',
     'GitHub menolak permintaan ini' => 'GitHub refused this request',
+    // A decision on a task.
+    'Data berubah di PC. Muat ulang lalu coba lagi.' =>
+      'It changed on the PC. Read it again, then decide.',
+    'PC terputus atau belum mendukung tindakan ini.' =>
+      'The PC is disconnected, or does not support this yet.',
+    'Tindakan ini masih dikirim.' => 'This is still being sent.',
+    'Tulis apa yang perlu diubah.' => 'Write what has to change.',
+    'Hanya tugas di Review atau Terblokir yang bisa diminta revisi.' =>
+      'Only a task in Review or Blocked can be sent back.',
+    'kartu tidak ditemukan' => 'This task is gone.',
     'Tunggu kiriman sebelumnya selesai.' =>
       'Wait until the previous one is sent.',
     'Pesan maksimal 64 KB.' => 'The maximum message size is 64 KB.',
     'Urutan tombol tidak valid.' => 'The key sequence is invalid.',
     'Teks belum terlihat di PC. Periksa tab Terminal sebelum kirim ulang.' =>
       'Your text has not appeared on the PC. Check the Terminal tab before resending.',
+    _ when message.startsWith('Tugas dikunci selama dikerjakan agen.') =>
+      'An agent is working on this task. Wait for its report.',
+    _ when message.startsWith('In progress penuh ') =>
+      'In progress is full. Raise the parallel limit under Orchestration on the PC, or wait for a task to finish.',
+    _ when _waitFor.hasMatch(message) => message.replaceFirstMapped(
+      _waitFor,
+      (m) => 'Wait until ${m[1]} is done.',
+    ),
     // These end with what the system said.
+    _ when message.startsWith('Agen tidak bisa dijalankan: ') =>
+      message.replaceFirst(
+        'Agen tidak bisa dijalankan',
+        'The agent could not be started',
+      ),
     _ when message.startsWith('File tidak bisa disimpan: ') =>
       message.replaceFirst('File tidak bisa disimpan', 'Could not save'),
     _ when message.startsWith('File tidak bisa dibaca: ') =>

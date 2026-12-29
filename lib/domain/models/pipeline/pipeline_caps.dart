@@ -12,4 +12,8 @@ abstract final class PipelineCaps {
   /// Archive a blueprint, empty its Kanban (`pipeline_archive`,
   /// `pipeline_cards_clear`).
   static const manage = 'pipeline_manage_v1';
+
+  /// Every task with its story in the list of blueprints, and
+  /// `pipeline_card_revise`.
+  static const inbox = 'work_inbox_v1';
 }

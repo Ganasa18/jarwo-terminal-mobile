@@ -11,6 +11,9 @@ class Decision {
     required this.value,
     this.who = '',
     this.tool = '',
+    this.ref = '',
+    this.root = '',
+    this.session = '',
   });
 
   Decision.fromJson(Json j)
@@ -19,7 +22,10 @@ class Decision {
       subject = text(j, 'subject'),
       value = text(j, 'value'),
       who = text(j, 'who'),
-      tool = text(j, 'tool');
+      tool = text(j, 'tool'),
+      ref = text(j, 'ref'),
+      root = text(j, 'root'),
+      session = text(j, 'session');
 
   final DecisionKind kind;
   final int at;
@@ -34,6 +40,9 @@ class Decision {
   final String who;
   final String tool;
 
+  /// The request it answered, and where that came from.
+  final String ref, root, session;
+
   Json toJson() => {
     'kind': kind.name,
     'at': at,
@@ -41,5 +50,8 @@ class Decision {
     'value': value,
     'who': who,
     'tool': tool,
+    'ref': ref,
+    'root': root,
+    'session': session,
   };
 }
