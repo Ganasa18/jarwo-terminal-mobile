@@ -5,12 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jarwo_terminal_mobile/bloc/github/github_cubit.dart';
-import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/shell/shell_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/presentation/work/widgets/waiting.dart';
+import 'package:jarwo_terminal_mobile/presentation/work/widgets/work_item.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/session_drawer.dart';
 import 'package:jarwo_terminal_mobile/routing/app_navigation.dart';
 import 'package:jarwo_terminal_mobile/routing/route.dart';
@@ -55,12 +54,8 @@ class _MainScreenState extends State<MainScreen> {
     final terminal = context.watch<TerminalCubit>().state;
     final shell = context.watch<ShellCubit>().state;
     _restoreWhenListed(shell.restoreId, terminal);
-    final waiting = waitingFor(
-      context,
-      terminal,
-      context.watch<PipelineCubit>().state,
-      DateTime.now().millisecondsSinceEpoch,
-    ).length;
+    // In every project, whichever one is on screen.
+    final waiting = needsYou(context);
     final pulls = context.select<GithubCubit, int>((g) => g.state.needsYou);
     return BackButtonListener(
       // Before the router, which would pop a page under an open drawer.

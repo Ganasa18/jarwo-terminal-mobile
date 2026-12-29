@@ -41,6 +41,8 @@ class DecisionCubit extends SafeCubit<List<Decision>> {
       value: value,
       who: t.agent(agent)?.name ?? agent,
       tool: p.tool,
+      ref: p.permissionId,
+      session: p.sessionId,
     );
   }
 
@@ -49,13 +51,19 @@ class DecisionCubit extends SafeCubit<List<Decision>> {
     final p = action.params;
     switch (action.type) {
       case 'spec_answer':
-        _add(DecisionKind.answer, subject: question, value: text(p, 'answer'));
+        _add(
+          DecisionKind.answer,
+          subject: question,
+          value: text(p, 'answer'),
+          root: text(p, 'root'),
+        );
       case 'pipeline_review_decide':
         _add(
           DecisionKind.review,
           subject: text(p, 'name'),
           value: text(p, 'verdict'),
           who: text(p, 'stage'),
+          root: text(p, 'root'),
         );
     }
   }
@@ -66,6 +74,9 @@ class DecisionCubit extends SafeCubit<List<Decision>> {
     required String value,
     String who = '',
     String tool = '',
+    String ref = '',
+    String root = '',
+    String session = '',
   }) {
     String short(String s) {
       final line = s.trim().replaceAll(RegExp(r'\s+'), ' ');
@@ -81,6 +92,9 @@ class DecisionCubit extends SafeCubit<List<Decision>> {
           value: short(value),
           who: who,
           tool: tool,
+          ref: ref,
+          root: root,
+          session: session,
         ),
         ...state,
       ].take(_keep).toList(),

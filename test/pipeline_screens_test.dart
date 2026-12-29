@@ -16,7 +16,7 @@ import 'package:jarwo_terminal_mobile/presentation/pipeline/flow_diagram_screen.
 import 'package:jarwo_terminal_mobile/presentation/pipeline/interview_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/new_blueprint_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/review_screen.dart';
-import 'package:jarwo_terminal_mobile/presentation/work/tasks_view.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/task_screen.dart';
 import 'package:jarwo_terminal_mobile/theme/app_theme.dart';
 
 class _NoCredentials implements CredentialRepository {
@@ -110,10 +110,15 @@ void main() {
 
       expect(find.text('Pasangkan PC Anda'), findsOneWidget);
       await tab('Pekerjaan');
-      expect(find.text('Interview · billing-v3'), findsOneWidget);
+      expect(
+        find.text(
+          'Metode pembayaran apa yang harus didukung di rilis pertama?',
+        ),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Tugas'));
       await tester.pumpAndSettle();
-      expect(find.text('Dikerjakan'), findsOneWidget);
+      expect(find.text('Backlog'), findsOneWidget);
       await tab('GitHub');
       expect(find.text('Pull request'), findsOneWidget);
       await tab('Lainnya');
@@ -138,13 +143,7 @@ void main() {
   ) async {
     await pipeline.loadList();
     await pipeline.open('billing-v2');
-    await show(tester, const TasksView());
-    expect(find.textContaining('12 dari'), findsOneWidget);
-    expect(find.text('Jeda'), findsOneWidget);
-    // Finished tasks are folded.
-    expect(find.text('Tugas selesai 1'), findsNothing);
-    await tester.tap(find.text('Rekonsiliasi invoice ganda'));
-    await tester.pumpAndSettle();
+    await show(tester, const TaskScreen(name: 'billing-v2', id: 'BIL-17'));
     expect(find.text('Dikerjakan setelah'), findsOneWidget);
     await tester.tap(find.byTooltip('Pilihan lain'));
     await tester.pumpAndSettle();

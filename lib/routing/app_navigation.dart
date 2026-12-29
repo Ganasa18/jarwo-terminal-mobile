@@ -17,20 +17,32 @@ extension AppNavigation on BuildContext {
   TabsRouter? get _tabs =>
       router.root.innerRouterOf<TabsRouter>(MainRoute.name);
 
-  /// The visible tab's page stack, or null before the tabs are built.
+  /// The page stack the owner looks at, or null before the tabs are built:
+  /// the visible tab's, or the one over the tabs while an item of the inbox is
+  /// open there.
   StackRouter? get _stack {
     final tabs = _tabs;
+    if (tabs != null &&
+        router.root.stack.any((p) => p.name == WorkItemRoute.name)) {
+      return router.root;
+    }
     return tabs?.stackRouterOfIndex(tabs.activeIndex);
   }
 
   void showTab(int tab) {
     read<ShellCubit>().cancelRestore();
+    _uncover();
     if (tab == _tabs?.activeIndex) {
       // A second tap on the current tab goes back to its first page.
       _stack?.popUntilRoot();
     } else {
       _tabs?.setActiveIndex(tab);
     }
+  }
+
+  /// Closes what lies over the tabs.
+  void _uncover() {
+    if (_tabs != null) router.root.popUntilRouteWithName(MainRoute.name);
   }
 
   /// Opens the full-screen chat above the current page, so Back returns to
@@ -45,7 +57,9 @@ extension AppNavigation on BuildContext {
     if (stack == null) return shell.openLater(id);
     // The drawer belongs to the shell's scaffold, the outermost one.
     findRootAncestorStateOfType<ScaffoldState>()?.closeDrawer();
-    final reuse = shell.state.chatOpen;
+    final reuse =
+        shell.state.chatOpen &&
+        stack.stack.any((p) => p.name == OpenChatRoute.name);
     if (reuse) {
       stack.popUntil((route) => route.settings.name == OpenChatRoute.name);
     }
@@ -72,11 +86,15 @@ extension AppNavigation on BuildContext {
     shell.closeSession(id);
   }
 
-  /// The Work tab with this blueprint's tasks.
+  /// The Work tab with the tasks of the project that has this blueprint.
   void showTasks(String name) {
-    unawaited(read<PipelineCubit>().open(name));
+    final pipeline = read<PipelineCubit>();
+    unawaited(pipeline.open(name));
     final shell = read<ShellCubit>()..cancelRestore();
-    shell.showWork(WorkView.tasks);
+    shell
+      ..selectWorkspace(pipeline.state.root)
+      ..showWork(WorkView.tasks);
+    _uncover();
     final tabs = _tabs?..setActiveIndex(workTab);
     tabs?.stackRouterOfIndex(workTab)?.popUntilRoot();
   }

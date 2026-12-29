@@ -40,10 +40,17 @@ Semua gambar memakai data contoh.
 
 ### Di HP
 
-| Sesi | Chat | Tugas | Aktivitas |
+| Sesi | Chat | Inbox | Tugas |
 | --- | --- | --- | --- |
-| ![Daftar sesi](docs/screenshots/hp-sesi.png) | ![Chat dengan agen](docs/screenshots/hp-chat.png) | ![Daftar tugas Pipeline](docs/screenshots/hp-tugas.png) | ![Permintaan yang menunggu keputusan](docs/screenshots/hp-aktivitas.png) |
-| Sesi yang butuh jawaban tampil paling atas. | Baca langkah agen, balas, atau antrekan pesan. | Pantau tugas Pipeline dari backlog sampai QA. | Izin, pertanyaan, dan review yang menunggumu. |
+| ![Daftar sesi](docs/screenshots/hp-sesi.png) | ![Chat dengan agen](docs/screenshots/hp-chat.png) | ![Inbox dengan yang butuh kamu di atas](docs/screenshots/inbox/inbox-id.png) | ![Lane papan Kanban](docs/screenshots/inbox/tasks-id.png) |
+| Sesi yang butuh jawaban tampil paling atas. | Baca langkah agen, balas, atau antrekan pesan. | Yang butuh kamu tebal di atas, lalu kabar terbaru tiap tugas. | Lane yang sama dengan papan di PC, dari Backlog sampai Terblokir. |
+
+#### Setujui atau tolak dengan satu geseran
+
+| Buka tugas | Geser | PC mengerjakan | Tolak |
+| --- | --- | --- | --- |
+| ![Hasil dan riwayat tugas](docs/screenshots/inbox/task-id.png) | ![Cincin terisi mengikuti geseran](docs/screenshots/inbox/swipe-id.png) | ![Menyetujui](docs/screenshots/inbox/approving-id.png) | ![Alasan revisi](docs/screenshots/inbox/reason-id.png) |
+| Hasil, riwayat worker, reviewer, dan QA, lalu file dan chatnya. | Hanya cincin penuh yang memutuskan. Lepas lebih awal, tidak ada yang terkirim. | Halaman tertutup sampai PC menjawab. Kalau PC menolak, cairannya turun lagi. | Pilih alasan atau tulis catatan untuk worker. |
 
 #### Terima atau kembalikan perubahan agen
 
@@ -128,7 +135,7 @@ bawaan template, yang hanya cocok untuk pemakaian sendiri.
 │   │   ├── main/           Tab bar, header, session list
 │   │   ├── home/           Chat tab
 │   │   ├── session/        Conversation, terminal, files, message box
-│   │   ├── work/           Work tab: what waits, tasks, QA
+│   │   ├── work/           Work tab: inbox, tasks, decisions
 │   │   ├── pipeline/       Blueprints and one task
 │   │   ├── github/         GitHub tab: pull requests, issues, reviews
 │   │   ├── more/           More tab

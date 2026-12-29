@@ -269,30 +269,34 @@ class PipelineCubit extends SafeCubit<PipelineState> {
     }
     final operationId = newOperationId();
     final blueprint = text(action.params, 'name', state.openName);
+    final root = text(action.params, 'root', state.root);
+    bool onScreen() => root == state.root && blueprint == state.openName;
     final question = action.type == 'spec_answer'
         ? state.questionFor(blueprint)?.question ?? ''
         : '';
     emit(state.copyWith(busy: {...state.busy, action.key}));
     try {
-      final outcome = await _api.act(
-        PipelineAction(action.type, {
-          'root': state.root,
-          if (state.snapshot != null && state.snapshot!.revision > 0)
-            'expected_revision': state.snapshot!.revision,
-          ...action.params,
-        }, key: action.key),
-        operationId,
-      );
+      final sent = PipelineAction(action.type, {
+        'root': state.root,
+        // A decision on one task names that task's version instead.
+        if (onScreen() &&
+            !action.params.containsKey('expected_updated') &&
+            state.snapshot != null &&
+            state.snapshot!.revision > 0)
+          'expected_revision': state.snapshot!.revision,
+        ...action.params,
+      }, key: action.key);
+      final outcome = await _api.act(sent, operationId);
       if (isClosed) return outcome;
       switch (outcome.kind) {
         case OutcomeKind.done:
-          _decided.add((action, question));
-          if (outcome.opened != null && blueprint == state.openName) {
+          _decided.add((sent, question));
+          if (outcome.opened != null && onScreen()) {
             _applyOpened(outcome.opened!);
           } else {
             unawaited(refreshOpen());
           }
-          unawaited(loadList());
+          unawaited(root == state.root ? loadList() : _loadOther(root));
         case OutcomeKind.unknown:
           emit(
             state.copyWith(
@@ -310,6 +314,7 @@ class PipelineCubit extends SafeCubit<PipelineState> {
         case OutcomeKind.failed:
           // The PC may have changed meanwhile: show its current state.
           unawaited(refreshOpen());
+          unawaited(root == state.root ? loadList() : _loadOther(root));
       }
       return outcome;
     } finally {

@@ -7,6 +7,7 @@ import 'package:jarwo_terminal_mobile/domain/models/terminal/saved_pc.dart';
 import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
 import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/demo_pipeline_repository.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
+import 'package:jarwo_terminal_mobile/presentation/work/tasks_view.dart';
 import 'package:jarwo_terminal_mobile/theme/app_theme.dart';
 
 class _NoCredentials implements CredentialRepository {
@@ -73,15 +74,30 @@ void main() {
 
         await tester.tap(find.text('Pekerjaan'));
         await tester.pumpAndSettle();
-        for (final view in ['QA', 'Tugas']) {
-          await tester.tap(find.text(view).first);
-          await tester.pumpAndSettle();
-          expect(tester.takeException(), isNull, reason: view);
-        }
-        final task = find.text('Keyboard tidak menutupi kolom bayar');
-        await tester.ensureVisible(task);
+        await tester.tap(find.text('Tugas').first);
         await tester.pumpAndSettle();
-        await tester.tap(task);
+        expect(tester.takeException(), isNull);
+        Future<void> openTask(String title) async {
+          final task = find.text(title).hitTestable();
+          await tester.scrollUntilVisible(
+            task,
+            120,
+            scrollable: find.descendant(
+              of: find.byType(TasksView),
+              matching: find.byType(Scrollable),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(task);
+          await tester.pumpAndSettle();
+        }
+
+        await openTask('Keyboard tidak menutupi kolom bayar');
+        expect(tester.takeException(), isNull);
+        final details = find.text('Rincian tugas');
+        await tester.ensureVisible(details);
+        await tester.pumpAndSettle();
+        await tester.tap(details);
         await tester.pumpAndSettle();
         expect(find.text('BIL-16'), findsOneWidget);
         expect(find.text('Sedang diuji'), findsOneWidget);

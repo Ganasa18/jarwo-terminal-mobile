@@ -1,4 +1,5 @@
 import 'package:jarwo_terminal_mobile/core/utils/json.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/work_card.dart';
 
 /// Pipeline data as Jarwo Terminal on the PC reports it (`pipeline::open`
 /// and `spec::open` in apps/jarwo-terminal). The PC owns every rule; these
@@ -454,7 +455,10 @@ class BlueprintSummary {
       reviewers = number(_p(j), 'reviewers'),
       running = _p(j)['orchestrator_running'] == true,
       issueRunning = _p(j)['issue_running'] == true,
-      question = j['question'] == true;
+      question = j['question'] == true,
+      cards = _p(j)['cards'] is List
+          ? List.unmodifiable(objects(_p(j)['cards']).map(WorkCard.fromJson))
+          : null;
   static Json _p(Json j) =>
       j['pipeline'] is Json ? j['pipeline'] as Json : const {};
 
@@ -462,6 +466,9 @@ class BlueprintSummary {
   final int docs, updatedMs, cardsTotal, cardsDone, cardsBlocked, cardsActive;
   final int votesIn, reviewers;
   final bool running, issueRunning, question;
+
+  /// Every task with its story; null from a PC without `work_inbox_v1`.
+  final List<WorkCard>? cards;
 
   String status(String stage) => switch (stage) {
     'prd' => prd,

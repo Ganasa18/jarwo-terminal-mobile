@@ -472,7 +472,7 @@ void main() {
     await tester.tap(find.text('Pekerjaan'));
     await tester.pumpAndSettle();
     Future<void> open() async {
-      await tester.tap(find.text('Jawab'));
+      await tester.tap(find.text('Menunggu jawabanmu'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.byType(NavigationBar), findsNothing);

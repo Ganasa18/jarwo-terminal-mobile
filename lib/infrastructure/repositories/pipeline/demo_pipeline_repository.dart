@@ -238,7 +238,7 @@ class DemoPipelineRepository implements PipelineRepository {
             'dikerjakan',
             session: 'demo-w2',
           ),
-          _card('BIL-11', 'Validasi nomor NPWP di form tagihan', 'review'),
+          _card('BIL-13', 'Validasi nomor NPWP di form tagihan', 'review'),
           {
             ..._card(
               'BIL-16',
@@ -404,6 +404,50 @@ class DemoPipelineRepository implements PipelineRepository {
     };
   }
 
+  /// Every task as the PC lists it, with its story.
+  List<Json> _board(List<Json> cards) {
+    bool open(Json c) => c['status'] != 'selesai';
+    List<String> deps(Json c) => strings(c['deps']);
+    return [
+      for (final c in cards)
+        {
+          ...c,
+          'after': [
+            for (final d in cards)
+              if (open(d) && deps(c).contains(d['id'])) d['title'],
+          ],
+          'unlocks': [
+            for (final x in cards)
+              if (open(x) && deps(x).contains(c['id'])) x['title'],
+          ],
+          'steps': c['steps'] ?? _story(c),
+        },
+    ];
+  }
+
+  List<Json> _story(Json c) {
+    Json step(String who, String what, int minutes, [String text = '']) => {
+      'who': who,
+      'what': what,
+      'text': text,
+      'at': number(c, 'updated') - minutes * 60000,
+    };
+    return switch (c['status']) {
+      'review' => [
+        step('worker', 'done', 54),
+        step('reviewer', 'changes', 33, 'Nomor 15 digit masih ditolak.'),
+        step('worker', 'done', 12),
+        step('reviewer', 'agreed', 0),
+      ],
+      'qa' ||
+      'selesai' => [step('worker', 'done', 30), step('reviewer', 'agreed', 0)],
+      'terblokir' => [
+        step('worker', 'blocked', 0, strings(c['notes']).lastOrNull ?? ''),
+      ],
+      _ => <Json>[],
+    };
+  }
+
   @override
   Future<PipelineList> list(String root) async {
     final rows = <BlueprintSummary>[];
@@ -425,6 +469,7 @@ class DemoPipelineRepository implements PipelineRepository {
           'question': question is Json,
           'pipeline': {
             for (final s in reviewStages) s: text(p[s] as Json, 'status'),
+            'cards': _board(objects(p['cards'])),
             'cards_total': cards.length,
             'cards_done': cards.where((c) => c.status == 'selesai').length,
             'cards_blocked': cards.where((c) => c.status == 'terblokir').length,
@@ -721,9 +766,34 @@ class DemoPipelineRepository implements PipelineRepository {
         if (block != null) throw StateError(block);
         for (final c in (p['cards'] as List).whereType<Json>()) {
           if (c['id'] == card.id) {
+            c['steps'] = [
+              ..._story(c),
+              {
+                'who': 'owner',
+                'what': c['status'] == 'review' ? 'approved' : 'moved',
+                'text': text(a, 'status'),
+                'at': _now,
+              },
+            ];
+            c['updated'] = _now;
             c['status'] = text(a, 'status');
             if (c['status'] == 'backlog') c['session'] = '';
           }
+        }
+      case 'pipeline_card_revise':
+        for (final c in objects(p['cards'])) {
+          if (c['id'] != a['id']) continue;
+          c['steps'] = [
+            ..._story(c),
+            {
+              'who': 'owner',
+              'what': 'changes',
+              'text': text(a, 'notes'),
+              'at': _now,
+            },
+          ];
+          c['updated'] = _now;
+          c['status'] = 'dikerjakan';
         }
       case 'pipeline_orchestrate':
         final orch = p['orch'] as Json;
