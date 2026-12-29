@@ -1,94 +1,58 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-
-/// What a decision looks like while it is carried out: the slider's pill
-/// floods, melts into the page, and the ring in the middle closes to a tick.
 
 const knobRadius = 23.0, ringRadius = 28.0, _ringWidth = 3.5;
 
 /// The dark mark on a light knob.
 const markInk = Color(0xff10171c);
 
-/// The slider's pill that melts into a page of liquid. One shape all the way:
-/// [spread] floods the pill from the knob, [melt] takes its ends and corners
-/// to the edges of the page, [level] is the surface as a part of the height
-/// (the pill's own top at first).
-class LiquidPainter extends CustomPainter {
-  LiquidPainter({
-    required this.pill,
-    required this.knob,
-    required this.spread,
-    required this.melt,
+/// The colour that rises over the page: [level] of the height, with waves on
+/// top that are gone at both ends, so it starts and ends as nothing but the
+/// edge of the screen.
+class RisePainter extends CustomPainter {
+  const RisePainter({
     required this.level,
     required this.phase,
-    required this.start,
     required this.front,
     required this.back,
-    this.swell = 1,
   });
-  final Rect pill;
-  final Offset knob;
-  final double spread, melt, level, phase;
-  final Color start, front, back;
-
-  /// How high the waves are.
-  final double swell;
-
-  Path _shape(Size s, double lift, double length, double shift) {
-    final left = ui.lerpDouble(pill.left, 0, melt)!;
-    final right = ui.lerpDouble(pill.right, s.width, melt)!;
-    final bottom = ui.lerpDouble(pill.bottom, s.height, melt)!;
-    final top = s.height * (1 - level) - lift * melt;
-    final round = pill.height / 2 * (1 - melt);
-    // Waves come up with the melting, so the pill's straight top never snaps.
-    final high =
-        (14 * math.sin(math.pi * level.clamp(0.0, 1.0)) + 4) * melt * swell;
-    double inset(double x) {
-      final d = round - math.min(x - left, right - x);
-      return d <= 0 ? 0 : round - math.sqrt(math.max(0, round * round - d * d));
-    }
-
-    const n = 160;
-    final path = Path();
-    for (var i = 0; i <= n; i++) {
-      final x = ui.lerpDouble(left, right, i / n)!;
-      final wave = math.sin(x / s.width * 2 * math.pi * length + phase + shift);
-      final y = top + inset(x) + wave * high;
-      i == 0 ? path.moveTo(x, y) : path.lineTo(x, y);
-    }
-    for (var i = n; i >= 0; i--) {
-      final x = ui.lerpDouble(left, right, i / n)!;
-      path.lineTo(x, bottom - inset(x));
-    }
-    return path..close();
-  }
+  final double level, phase;
+  final Color front, back;
 
   @override
   void paint(Canvas canvas, Size s) {
-    if (spread < 1) {
-      canvas
-        ..save()
-        ..clipRRect(
-          RRect.fromRectAndRadius(pill, Radius.circular(pill.height / 2)),
-        )
-        ..drawCircle(
-          knob,
-          ui.lerpDouble(knobRadius, pill.width, spread)!,
-          Paint()..color = Color.lerp(start, front, spread)!,
-        )
-        ..restore();
+    if (level <= 0) return;
+    if (level >= 1) {
+      canvas.drawRect(Offset.zero & s, Paint()..color = front);
       return;
     }
+    final high = 15 * math.sin(math.pi * level);
+    Path wave(double lift, double length, double shift) {
+      final top = s.height * (1 - level) - lift;
+      final path = Path()..moveTo(0, s.height);
+      for (var i = 0; i <= 80; i++) {
+        final x = s.width * i / 80;
+        final turn = i / 80 * 2 * math.pi * length + phase + shift;
+        path.lineTo(x, top + math.sin(turn) * high);
+      }
+      return path
+        ..lineTo(s.width, s.height)
+        ..close();
+    }
+
     canvas
-      ..drawPath(_shape(s, 12 * swell, 1.1, 1.7), Paint()..color = back)
-      ..drawPath(_shape(s, 0, .9, 0), Paint()..color = front);
+      ..drawPath(wave(high * .7, 1.1, 1.7), Paint()..color = back)
+      ..drawPath(wave(0, .9, 0), Paint()..color = front);
   }
 
   @override
-  bool shouldRepaint(LiquidPainter old) => true;
+  bool shouldRepaint(RisePainter old) =>
+      old.level != level || old.phase != phase || old.front != front;
 }
+
+/// The ring in the middle of the page stands this far above its centre.
+const markUp = 33.0;
 
 /// The ring and the mark in it: how far the swipe is, then that it is being
 /// carried out, then the finished tick. [sweep] below 0 runs the other way
@@ -159,16 +123,6 @@ class RingPainter extends CustomPainter {
   @override
   bool shouldRepaint(RingPainter old) => true;
 }
-
-/// The colours of an answer: the knob, the liquid and the wave behind it.
-class Tone {
-  const Tone(this.knob, this.front, this.back);
-  final Color knob, front, back;
-}
-
-/// The ring in the middle of the page stands this far above its centre, in
-/// the page and in the flight back to the list.
-const markUp = 33.0;
 
 /// Under the ring: what the PC is doing, then what came of it. The heights
 /// are fixed, so nothing moves when one text takes the place of the other.

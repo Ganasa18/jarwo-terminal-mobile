@@ -11,6 +11,48 @@ import 'package:jarwo_terminal_mobile/presentation/session/widgets/diff_widgets.
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/turn_reviews.dart';
 import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 
+/// The files a turn has touched so far, before the PC has its review.
+class LiveChangesLine extends StatelessWidget {
+  const LiveChangesLine({super.key, required this.files, this.onOpen});
+  final int files;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    const bold = TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500);
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onOpen,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Row(
+          children: [
+            Icon(Icons.edit_note, size: 20, color: muted),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                context.uiText(
+                  '$files file diubah',
+                  files == 1 ? '1 file changed' : '$files files changed',
+                ),
+                style: bold,
+              ),
+            ),
+            if (onOpen != null) ...[
+              Text(
+                context.uiText('Tinjau', 'Review'),
+                style: bold.copyWith(fontWeight: FontWeight.w600),
+              ),
+              Icon(Icons.chevron_right, size: 20, color: muted),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// What a turn changed, under its answer in the chat: one quiet line. The
 /// files themselves are a tap away.
 class TurnChangesLine extends StatelessWidget {

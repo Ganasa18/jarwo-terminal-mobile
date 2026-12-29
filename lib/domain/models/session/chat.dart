@@ -486,3 +486,105 @@ List<String> mentionedImages(String text, String cwd) {
   }
   return found.toSet().take(4).toList();
 }
+
+/// Activity only. Never infer a reversible edit from tool input.
+/// The first visible turn may start partway through a truncated transcript.
+Map<ChatItem, List<String>> liveChanges(List<ChatItem> items) {
+  final rows = <ChatItem, List<String>>{};
+  final paths = <String>{};
+  ChatItem? tail;
+  var reviewed = false;
+  void finish() {
+    final last = tail;
+    if (last != null && !reviewed && paths.isNotEmpty) {
+      rows[last] = paths.toList();
+    }
+    paths.clear();
+    reviewed = false;
+    tail = null;
+  }
+
+  for (final item in items) {
+    if (item.kind == ChatKind.user) {
+      finish();
+      continue;
+    }
+    if (item.review != null) {
+      reviewed = true;
+      continue;
+    }
+    if (item.kind == ChatKind.tool || item.text.trim().isNotEmpty) tail = item;
+    if (item.kind != ChatKind.tool || reviewed) continue;
+    final tool = item.name.toLowerCase();
+    if (!const {
+      'write',
+      'write_file',
+      'edit',
+      'edit_file',
+      'multiedit',
+      'notebookedit',
+      'apply_patch',
+      'patch',
+      'file_change',
+      'create',
+      'str_replace',
+    }.contains(tool)) {
+      continue;
+    }
+    final raw = item.text.trim();
+    if (RegExp(
+      r'^(error:|failed to |apply_patch verification failed|<tool_use_error>)',
+      caseSensitive: false,
+    ).hasMatch(item.result.trimLeft())) {
+      continue;
+    }
+    Json args = const {};
+    if (raw.startsWith('{')) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Json) args = decoded;
+      } on FormatException {
+        // Long tool input can be cut off after the path.
+        final part = RegExp(
+          r'"(?:file_path|filePath|path|notebook_path|file)"\s*:\s*("(?:[^"\\]|\\.)+")',
+        ).firstMatch(raw)?[1];
+        if (part != null) {
+          try {
+            args = {'path': jsonDecode(part)};
+          } on FormatException {
+            continue;
+          }
+        }
+      }
+    }
+    if (tool == 'apply_patch' || tool == 'patch') {
+      final body = args['input'] ?? args['patch'] ?? raw;
+      if (body is String) {
+        for (final hit in RegExp(
+          r'\*\*\* (?:Update|Add|Delete) File: ([^\r\n]+)',
+        ).allMatches(body)) {
+          final path = hit[1]!.split(r'\n').first.trim();
+          if (path.isNotEmpty) paths.add(path);
+        }
+      }
+    } else {
+      final file =
+          args['file_path'] ??
+          args['filePath'] ??
+          args['path'] ??
+          args['notebook_path'] ??
+          args['file'];
+      if (file is String && file.trim().isNotEmpty) {
+        paths.add(file.trim());
+      } else if (raw.isNotEmpty &&
+          !raw.startsWith('{') &&
+          !raw.startsWith('[') &&
+          !raw.contains('\n') &&
+          raw.length < 512) {
+        paths.add(raw);
+      }
+    }
+  }
+  finish();
+  return rows;
+}

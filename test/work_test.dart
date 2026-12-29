@@ -11,9 +11,11 @@ import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_action.dar
 import 'package:jarwo_terminal_mobile/domain/models/terminal/workspace.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/session_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/work/decision/decision_slider.dart';
+import 'package:jarwo_terminal_mobile/presentation/work/decision/liquid.dart';
 import 'package:jarwo_terminal_mobile/presentation/work/decision/reasons.dart';
 import 'package:jarwo_terminal_mobile/presentation/work/widgets/work_row.dart';
 import 'package:jarwo_terminal_mobile/presentation/work/work_item_screen.dart';
+import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 import 'package:jarwo_terminal_mobile/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -211,6 +213,23 @@ void main() {
     expect(params['id'], 'BIL-13');
     expect(params['expected_updated'], greaterThan(0));
     expect(params, isNot(contains('expected_revision')));
+    // One movement from the bottom edge to the top, then what the PC does.
+    double level() =>
+        (tester
+                    .widget<CustomPaint>(find.byKey(const Key('decisionCover')))
+                    .painter!
+                as RisePainter)
+            .level;
+    var last = level();
+    expect(last, inExclusiveRange(0, .5));
+    for (var i = 0; i < 6; i++) {
+      await run(tester, 60);
+      expect(level(), greaterThan(last));
+      last = level();
+    }
+    await run(tester, 400);
+    expect(level(), 1);
+    expect(find.text('Menyetujui'), findsOneWidget);
     // The page stays covered until the PC has answered.
     await run(tester, 6000);
     expect(find.byType(WorkItemScreen), findsOneWidget);
@@ -219,6 +238,33 @@ void main() {
     expect(find.byType(WorkItemScreen), findsNothing);
     expect(find.text('Disetujui'), findsOneWidget);
     expect(find.text('Siap disetujui'), findsNothing);
+  });
+
+  testWidgets('a swipe has one colour, never mixed with the one at rest', (
+    tester,
+  ) async {
+    await show(tester, WorkPc());
+    await tap(tester, find.text(review));
+    Color? knob() =>
+        (tester
+                    .widget<Container>(
+                      find.descendant(
+                        of: find.byKey(const Key('knob')),
+                        matching: find.byType(Container),
+                      ),
+                    )
+                    .decoration!
+                as BoxDecoration)
+            .color;
+    for (final (side, color) in [(-1, AppColors.qa), (1, AppColors.done)]) {
+      for (final part in [.15, .45, .7]) {
+        final g = await grab(tester, side * part);
+        expect(knob(), color, reason: '$side at $part');
+        await g.up();
+        await run(tester, 600);
+      }
+    }
+    expect(api.sent, isEmpty);
   });
 
   testWidgets('a rejected task goes back with the reason', (tester) async {
@@ -238,12 +284,31 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Totalnya kurang');
     await run(tester, 300);
     await tester.tap(find.text('Kirim ke worker'));
-    await run(tester, 2500);
+    await run(tester, 3200);
     final (type, params) = api.sent.single;
     expect(type, 'pipeline_card_revise');
     expect(params['notes'], 'Hasilnya salah. Totalnya kurang');
     expect(find.byType(WorkItemScreen), findsNothing);
     expect(find.text('Revisi dikirim ke worker'), findsOneWidget);
+  });
+
+  testWidgets('a failed revision keeps the draft after the cover recedes', (
+    tester,
+  ) async {
+    await show(tester, WorkPc());
+    api
+      ..gate!.complete()
+      ..refusal = 'Data berubah di PC. Muat ulang lalu coba lagi.';
+    await tap(tester, find.text(review));
+    await decide(tester, yes: false);
+    await tester.enterText(find.byType(TextField), 'Cek pembulatan');
+    await run(tester, 300);
+    await tester.tap(find.text('Kirim ke worker'));
+    await run(tester, 700);
+    expect(find.byKey(const Key('decisionCover')), findsOneWidget);
+    await run(tester, 1500);
+    expect(find.byKey(const Key('decisionCover')), findsNothing);
+    expect(find.text('Cek pembulatan'), findsOneWidget);
   });
 
   testWidgets('a refusal of the PC lets the liquid down and says why', (
@@ -282,7 +347,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Pakai tabel yang lama');
     await run(tester, 300);
     await tester.tap(find.text('Kirim ke worker'));
-    await run(tester, 2500);
+    await run(tester, 3200);
     expect(api.sent.last.$2['notes'], 'Pakai tabel yang lama');
     expect(find.byType(WorkItemScreen), findsNothing);
   });
@@ -340,9 +405,13 @@ void main() {
     // What waits its turn and what is finished are folded.
     expect(find.text('Tugas selesai 1'), findsNothing);
     expect(find.text('Pengingat jatuh tempo'), findsNothing);
-    expect(find.text('butuh kamu'), findsWidgets);
+    expect(find.textContaining('Butuh kamu'), findsWidgets);
+    expect(find.textContaining('BIL-13'), findsOneWidget);
     await tap(tester, find.text('Backlog'));
     expect(find.text('Pengingat jatuh tempo'), findsOneWidget);
+    // A task that waits names the code of what it waits for.
+    expect(find.textContaining(RegExp(r'Menunggu BIL-\d+')), findsWidgets);
+    expect(find.byIcon(Icons.schedule), findsWidgets);
     await tester.drag(find.text('Backlog'), const Offset(0, 600));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Jeda'));

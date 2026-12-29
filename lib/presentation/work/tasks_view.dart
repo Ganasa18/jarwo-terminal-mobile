@@ -40,9 +40,12 @@ class _TasksViewState extends State<TasksView> {
     final l = context.interfaceLanguage;
     final scope = widget.scope, pipeline = widget.scope.pipeline;
     final lanes = {for (final lane in _lanes) lane: <WorkItem>[]};
+    // The PC names what a task waits for by title; the rows show codes.
+    final codes = <(String, String, String), String>{};
     for (final (root, b) in blueprintsOf(pipeline)) {
       for (final c in b.cards ?? const <WorkCard>[]) {
         final item = cardItem(l, root, b.name, c);
+        codes[(root, b.name, c.title)] = c.id;
         if (scope.shows(root, item.sessions)) lanes[c.status]?.add(item);
       }
     }
@@ -60,9 +63,11 @@ class _TasksViewState extends State<TasksView> {
       else
         for (final lane in _lanes) ...[
           () => _lane(context, lane, lanes[lane]!.length),
+          () => const Divider(height: 1),
           if (!_folded.contains(lane))
-            for (final item in lanes[lane]!) () => _task(context, item),
-          () => const Divider(height: 1, indent: 16, endIndent: 16),
+            for (final item in lanes[lane]!)
+              () =>
+                  _task(context, item, codes, last: item == lanes[lane]!.last),
         ],
     ];
     return ListView.builder(
@@ -75,13 +80,6 @@ class _TasksViewState extends State<TasksView> {
 
   Widget _lane(BuildContext context, String lane, int count) {
     final scheme = Theme.of(context).colorScheme;
-    final color = switch (lane) {
-      'dikerjakan' => AppColors.ink(context, AppColors.busy),
-      'review' || 'qa' => AppColors.ink(context, AppColors.ask),
-      'selesai' => AppColors.ink(context, AppColors.done),
-      'terblokir' => scheme.error,
-      _ => scheme.onSurfaceVariant,
-    };
     final folded = _folded.contains(lane);
     return Semantics(
       button: count > 0,
@@ -96,8 +94,6 @@ class _TasksViewState extends State<TasksView> {
           padding: const EdgeInsets.fromLTRB(20, 13, 16, 13),
           child: Row(
             children: [
-              Dot(color),
-              const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   cardStatusLabel(context, lane),
@@ -132,47 +128,109 @@ class _TasksViewState extends State<TasksView> {
     );
   }
 
-  Widget _task(BuildContext context, WorkItem item) {
+  Widget _task(
+    BuildContext context,
+    WorkItem item,
+    Map<(String, String, String), String> codes, {
+    required bool last,
+  }) {
     final l = context.interfaceLanguage;
+    final scheme = Theme.of(context).colorScheme;
     final c = item.card!;
     final minutes = widget.scope.terminal.session(c.session)?.minutes ?? 0;
-    final note = c.forOwner
-        ? l.text('butuh kamu', 'needs you')
-        : c.status == 'dikerjakan' && minutes > 0
-        ? l.text('$minutes menit', '$minutes min')
-        : c.status != 'selesai' && c.revisions > 0
-        ? l.text('revisi ${c.revisions}', 'changes ${c.revisions}')
-        : '';
+    final after = [
+      for (final title in c.after)
+        codes[(item.root, item.blueprint, title)] ?? title,
+    ].join(', ');
+    // A shape for every state, so it is never the colour alone.
+    final (icon, tone) = switch (c.status) {
+      'dikerjakan' => (Icons.play_circle_outline, AppColors.busy),
+      'review' => (Icons.visibility_outlined, AppColors.ask),
+      'qa' => (Icons.science_outlined, AppColors.ask),
+      'selesai' => (Icons.check_circle_outline, AppColors.done),
+      'terblokir' => (Icons.error_outline, null),
+      _ when after.isNotEmpty => (Icons.schedule, null),
+      _ => (Icons.radio_button_unchecked, null),
+    };
+    final note = switch (c.status) {
+      _ when c.forOwner => l.text('Butuh kamu', 'Needs you'),
+      'backlog' when after.isEmpty => l.text(
+        'Siap dikerjakan',
+        'Ready to start',
+      ),
+      'backlog' => l.text('Menunggu $after', 'Waits for $after'),
+      'dikerjakan' => [
+        c.revisions > 0
+            ? l.text('Revisi ${c.revisions}', 'Changes ${c.revisions}')
+            : 'Worker',
+        if (minutes > 0) l.text('$minutes menit', '$minutes min'),
+      ].join(', '),
+      'selesai' => whenText(context, item.at),
+      _ => item.state,
+    };
+    final small = rowDetail(context).copyWith(fontSize: 14);
     return WorkRow(
       item,
       key: ValueKey(item.key),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(41, 9, 20, 11),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Text(
-                item.title,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 15.5, height: 1.3),
-              ),
-            ),
-            if (note.isNotEmpty) ...[
-              const SizedBox(width: 12),
-              Text(
-                note,
-                style: rowDetail(context).copyWith(
-                  fontSize: 14,
-                  color: c.forOwner
-                      ? AppColors.ink(context, AppColors.ask)
-                      : null,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  icon,
+                  size: 22,
+                  color: tone != null
+                      ? AppColors.ink(context, tone)
+                      : c.blocked
+                      ? scheme.error
+                      : scheme.onSurfaceVariant,
                 ),
-              ),
-            ],
-          ],
-        ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        item.title,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: rowTitle,
+                      ),
+                      const SizedBox(height: 3),
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: c.id,
+                              style: small.copyWith(
+                                fontFamily: 'monospace',
+                                fontSize: 12.5,
+                              ),
+                            ),
+                            TextSpan(
+                              text: '   $note',
+                              style: small.copyWith(
+                                color: c.forOwner
+                                    ? AppColors.ink(context, AppColors.ask)
+                                    : null,
+                              ),
+                            ),
+                          ],
+                        ),
+                        style: small,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          // The last one closes its lane.
+          Divider(height: 1, indent: last ? 0 : 56),
+        ],
       ),
     );
   }

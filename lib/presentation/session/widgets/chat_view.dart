@@ -9,6 +9,7 @@ import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/shared_file.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/chat_images.dart';
+import 'package:jarwo_terminal_mobile/presentation/session/widgets/turn_changes_line.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/chat_tools.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/file_card.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
@@ -29,10 +30,12 @@ class ChatView extends StatefulWidget {
     this.cwd = '',
     this.agentName = '',
     this.special,
+    this.onChanges,
     this.files,
   });
 
   final List<ChatItem> items;
+  final VoidCallback? onChanges;
 
   /// For the documents under messages; null shows them without actions.
   final FileActions? files;
@@ -138,6 +141,7 @@ class _ChatViewState extends State<ChatView> {
   Widget build(BuildContext context) {
     final ChatView(:items, :images, :busy, :status, :elapsed, :empty) = widget;
     final special = widget.special;
+    final changes = liveChanges(items);
     final blocks = ChatView._blocks(
       items,
       (item) => special?.call(item) != null,
@@ -195,7 +199,21 @@ class _ChatViewState extends State<ChatView> {
                     ChatKind.tool => ToolGroup(block, images),
                   },
             );
-            return item;
+            final paths = changes[block.last];
+            if (paths == null) return item;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                item,
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: LiveChangesLine(
+                    files: paths.length,
+                    onOpen: widget.onChanges,
+                  ),
+                ),
+              ],
+            );
           },
         ),
       ),

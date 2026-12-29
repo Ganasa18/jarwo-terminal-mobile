@@ -97,6 +97,12 @@ class DecisionSliderState extends State<DecisionSlider>
     final leaf = AppColors.ink(context, AppColors.done);
     final v = _at.value, far = v.abs();
     final tone = v > 0 ? leaf : rose;
+    final light = v > 0 ? AppColors.done : AppColors.qa;
+    // The whole colour of the answer after the first bit of the swipe: mixed
+    // on the way it would be neither.
+    final own = (far / .08).clamp(0.0, 1.0);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final rest = dark ? const Color(0xffdcdce0) : const Color(0xff5c5c63);
     Widget label(String text, Color color, double strength) => Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -117,16 +123,23 @@ class DecisionSliderState extends State<DecisionSlider>
       height: high,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(high / 2),
-        color: Color.lerp(scheme.surfaceContainerHigh, tone, far * .24),
+        color: Color.lerp(
+          scheme.surfaceContainerHigh,
+          Color.alphaBlend(
+            light.withValues(alpha: .14 + far * .12),
+            scheme.surfaceContainerLow,
+          ),
+          own,
+        ),
       ),
       child: Stack(
         alignment: Alignment.center,
         children: [
           Row(
             children: [
-              Expanded(child: label(widget.no, rose, 1 - far * 3)),
+              Expanded(child: label(widget.no, rose, 1 - own * 2)),
               const SizedBox(width: high),
-              Expanded(child: label(widget.yes, leaf, 1 - far * 3)),
+              Expanded(child: label(widget.yes, leaf, 1 - own * 2)),
             ],
           ),
           // Behind the knob: what letting go at the end will do.
@@ -139,7 +152,7 @@ class DecisionSliderState extends State<DecisionSlider>
               child: label(
                 v > 0 ? widget.yes : widget.no,
                 scheme.onSurface,
-                (far - .5) * 3,
+                own * 2 - 1,
               ),
             ),
           ),
@@ -158,10 +171,10 @@ class DecisionSliderState extends State<DecisionSlider>
                   foregroundPainter: RingPainter(
                     sweep: v,
                     color: tone,
-                    track: far == 0 ? null : scheme.outlineVariant,
-                    mark: (far - .35) / .65,
+                    track: far == 0 ? null : light.withValues(alpha: .28 * own),
+                    mark: far == 0 ? 0 : 1,
                     cross: v < 0,
-                    ink: markInk,
+                    ink: markInk.withValues(alpha: own),
                   ),
                   child: Center(
                     child: Container(
@@ -169,18 +182,14 @@ class DecisionSliderState extends State<DecisionSlider>
                       height: knobRadius * 2,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: Color.lerp(
-                          scheme.primary,
-                          v > 0 ? AppColors.done : AppColors.qa,
-                          far,
-                        ),
+                        color: Color.lerp(rest, light, own),
                       ),
                       child: Opacity(
-                        opacity: (1 - far * 3.2).clamp(0, 1),
+                        opacity: 1 - own,
                         child: Icon(
                           Icons.swap_horiz,
                           size: 24,
-                          color: scheme.onPrimary,
+                          color: dark ? markInk : Colors.white,
                         ),
                       ),
                     ),

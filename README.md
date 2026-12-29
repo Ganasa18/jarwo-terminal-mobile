@@ -42,14 +42,14 @@ Semua gambar memakai data contoh.
 
 | Sesi | Chat | Inbox | Tugas |
 | --- | --- | --- | --- |
-| ![Daftar sesi](docs/screenshots/hp-sesi.png) | ![Chat dengan agen](docs/screenshots/hp-chat.png) | ![Inbox dengan yang butuh kamu di atas](docs/screenshots/inbox/inbox-id.png) | ![Lane papan Kanban](docs/screenshots/run-log/tasks-id.png) |
+| ![Daftar sesi](docs/screenshots/hp-sesi.png) | ![Chat dengan agen](docs/screenshots/hp-chat.png) | ![Inbox dengan yang butuh kamu di atas](docs/screenshots/inbox/inbox-id.png) | ![Lane papan Kanban](docs/screenshots/marks/tasks-id.png) |
 | Sesi yang butuh jawaban tampil paling atas. | Baca langkah agen, balas, atau antrekan pesan. | Yang butuh kamu tebal di atas, lalu kabar terbaru tiap tugas. | Lane yang sama dengan papan di PC, dari Backlog sampai Terblokir. |
 
 #### Setujui atau tolak dengan satu geseran
 
 | Buka tugas | Geser | PC mengerjakan | Tolak |
 | --- | --- | --- | --- |
-| ![Hasil dan riwayat tugas](docs/screenshots/inbox/task-id.png) | ![Cincin terisi mengikuti geseran](docs/screenshots/inbox/swipe-id.png) | ![Menyetujui](docs/screenshots/inbox/approving-id.png) | ![Alasan revisi](docs/screenshots/inbox/reason-id.png) |
+| ![Hasil dan riwayat tugas](docs/screenshots/inbox/task-id.png) | ![Cincin terisi mengikuti geseran](docs/screenshots/marks/swipe-id.png) | ![Warna naik dari bawah](docs/screenshots/marks/rising-id.png) | ![Alasan revisi](docs/screenshots/marks/reason-id.png) |
 | Hasil, riwayat worker, reviewer, dan QA, lalu file dan chatnya. | Hanya cincin penuh yang memutuskan. Lepas lebih awal, tidak ada yang terkirim. | Halaman tertutup sampai PC menjawab. Kalau PC menolak, cairannya turun lagi. | Pilih alasan atau tulis catatan untuk worker. |
 
 #### Jalankan agen, dan lihat apa yang terjadi di baliknya

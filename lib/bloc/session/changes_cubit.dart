@@ -13,19 +13,29 @@ class ChangesCubit extends SafeCubit<ChangesState> {
   final PcClient _pc;
   final String session;
 
-  Future<void> load() async {
-    emit(state.copyWith(loading: true, error: null));
+  bool _reading = false;
+  Future<void> load({bool quiet = false}) async {
+    if (_reading) return;
+    _reading = true;
+    if (!quiet) emit(state.copyWith(loading: true, error: null));
     try {
       final data = await _pc.request('files', {'id': session});
+      if (quiet && state.open.isNotEmpty) return;
       emit(
         state.copyWith(
           loading: false,
+          error: null,
+          open: const {},
           files: ChangedFile.list(data['changes']),
           diffs: const {},
         ),
       );
     } on Object catch (error) {
-      emit(state.copyWith(loading: false, error: error));
+      if (!quiet || state.files.isEmpty) {
+        emit(state.copyWith(loading: false, error: error));
+      }
+    } finally {
+      _reading = false;
     }
   }
 

@@ -76,7 +76,7 @@ The phone has no agent settings. `RunButton` sends `pipeline_orchestrate` with `
 
 | Tasks: one tap runs or pauses | The log of all blueprints | One task, with what its agents ran | A blueprint |
 |---|---|---|---|
-| ![Tasks with a Run button](screenshots/run-log/tasks-en.png) | ![Log as a terminal](screenshots/run-log/log-en.png) | ![Log of one task](screenshots/run-log/log-task-en.png) | ![Progress, agents at work and the last lines](screenshots/run-log/blueprint-en.png) |
+| ![Tasks with a Run button](screenshots/marks/tasks-en.png) | ![Log as a terminal](screenshots/run-log/log-en.png) | ![Log of one task](screenshots/run-log/log-task-en.png) | ![Progress, agents at work and the last lines](screenshots/run-log/blueprint-en.png) |
 
 ## Work: Inbox and Tasks
 
@@ -84,10 +84,26 @@ The phone has no agent settings. `RunButton` sends `pipeline_orchestrate` with `
 
 The project or session chosen in the bar (`WorkScope`) is for both views and is the same workspace the session drawer uses. The number on the tab counts every project, so a filter never hides that something waits.
 
-A row grows into its page (`WorkItemScreen`, a `Hero` over the tabs). The slider decides: `Choice` says what each end does on the PC. The order of the animation is fixed: the ring closes into the knob, the slider floods, and only then the page rises. The liquid stays until the PC has answered and goes back down when the PC refuses. A decision carries the task's `updated`, so the PC refuses it when the task changed meanwhile, but not when another task did. Interview questions, tied votes and agent questions keep their own screens.
+A row grows into its page (`WorkItemScreen`, a `Hero` over the tabs). The slider decides: `Choice` says what each end does on the PC. The knob is neutral at rest and has the whole colour of the answer after the first bit of the swipe; colours are never mixed on the way. After a full swipe one colour rises from the bottom edge to the top (`RisePainter`), 0 to 100% of the screen in one movement; what the PC is doing, and what came of it, is said only then. A no that needs a reason asks for it first, and the same movement follows the send button. The colour stays until the PC has answered. When the PC refuses it goes back down and the note is kept. A decision carries the task's `updated`, so the PC refuses it when the task changed meanwhile, but not when another task did. Interview questions, tied votes and agent questions keep their own screens.
+
+A task in a lane has a line below it, not a card. An icon with its own shape says how it stands, so it is never the colour alone, and under the title are its code and its state. The PC names what a task waits for by title; the row shows the code. A spinner in a button (`BusyMark`) takes the colour of the button's words.
+
+| Swipe | The colour rises | A reason first | Sent |
+| --- | --- | --- | --- |
+| ![The knob in the colour of the answer](screenshots/marks/swipe-en.png) | ![Green covers two thirds of the page](screenshots/marks/rising-en.png) | ![What has to change](screenshots/marks/reason-en.png) | ![The changes were sent to the worker](screenshots/marks/sent-en.png) |
 
 The PC sends the story of a task as kinds (`worker` `changes`), and the phone writes them in the language of its own setting. Only the agents' own notes are shown as they were written. The messages are described in the PC repository, `docs/mobile/work-inbox.md`.
 
 | Inbox | Tasks | A task | Approved |
 | --- | --- | --- | --- |
-| ![What needs the owner is on top](screenshots/inbox/inbox-en.png) | ![The lanes of the board](screenshots/inbox/tasks-en.png) | ![Result, history and slider](screenshots/inbox/task-en.png) | ![Approved, three tasks can start](screenshots/inbox/approved-en.png) |
+| ![What needs the owner is on top](screenshots/inbox/inbox-en.png) | ![The lanes of the board](screenshots/marks/tasks-en.png) | ![Result, history and slider](screenshots/inbox/task-en.png) | ![Approved, three tasks can start](screenshots/marks/approved-en.png) |
+
+## Pictures and changes in the chat
+
+An agent often names a picture before it is made. `ChatImages` tells three cases apart by the answer of the PC. A file that is not there yet shows a waiting box and is asked for again every three seconds; after two minutes the box says it is not on the PC, and the phone still looks every 30 seconds while it is in view. Any other failure shows a button to try again. A picture that arrives takes the place of the box by itself.
+
+A turn that is still running, or that stopped halfway, has no review from the PC yet. `liveChanges` reads the files from its edit steps, and the chat shows the same quiet line as under a finished turn. It goes away once the PC sends the review. The changes page opens the Git changes when the agent's own list is empty, and reads them again every five seconds.
+
+| Pictures that are not there |
+| --- |
+| ![Not on the PC, could not load, and one that is being made](screenshots/marks/pictures-en.png) |
