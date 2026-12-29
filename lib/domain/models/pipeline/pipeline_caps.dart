@@ -16,4 +16,8 @@ abstract final class PipelineCaps {
   /// Every task with its story in the list of blueprints, and
   /// `pipeline_card_revise`.
   static const inbox = 'work_inbox_v1';
+
+  /// What happened as lines (`pipeline_log`), and how the agents are set up
+  /// on the PC in the list of blueprints.
+  static const log = 'work_log_v1';
 }

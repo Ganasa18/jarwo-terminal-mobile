@@ -58,7 +58,6 @@ class AppRouter extends RootStackRouter {
     AutoRoute(page: BlueprintListRoute.page),
     AutoRoute(page: NewBlueprintRoute.page),
     AutoRoute(page: BlueprintRoute.page),
-    AutoRoute(page: AgentSettingsRoute.page),
     AutoRoute(page: InterviewRoute.page),
     AutoRoute(page: ReviewRoute.page),
     AutoRoute(page: TaskRoute.page),

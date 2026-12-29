@@ -68,6 +68,16 @@ Text that a cubit needs gets the language passed in.
 | --- | --- | --- |
 | ![One line per turn](screenshots/agent-edits/chat-en.png) | ![Edits that wait for a decision](screenshots/agent-edits/review-en.png) | ![One file accepted](screenshots/agent-edits/partly-decided-id.png) |
 
+## Run and log
+
+The phone has no agent settings. `RunButton` sends `pipeline_orchestrate` with `parallel: 0`, which means the PC's own number, and never an agent. The settings of the PC arrive with the list of blueprints (`AgentSetup`) and are only shown.
+
+`BlueprintListScreen` has two views: the blueprints, and the log of everything behind them. The log is drawn as a terminal (`presentation/pipeline/log/`): `WorkLogCubit` reads the workspaces in view and reads one again when the PC says it changed; `CardLogCubit` reads one task with what its agents ran, also every eight seconds while it is open. The PC sends kinds with values and `log_words.dart` turns them into words, so the log follows the language of the phone. A kind it does not know is shown as it came. New lines are followed until the owner scrolls up. The messages are described in the PC repository, `docs/mobile/work-log.md`.
+
+| Tasks: one tap runs or pauses | The log of all blueprints | One task, with what its agents ran | A blueprint |
+|---|---|---|---|
+| ![Tasks with a Run button](screenshots/run-log/tasks-en.png) | ![Log as a terminal](screenshots/run-log/log-en.png) | ![Log of one task](screenshots/run-log/log-task-en.png) | ![Progress, agents at work and the last lines](screenshots/run-log/blueprint-en.png) |
+
 ## Work: Inbox and Tasks
 
 `WorkScreen` has two views of the same tasks. The Inbox (`inboxItems`) lists what needs the owner first, oldest on top, then the latest news of every task and what was answered from this phone. Tasks shows the lanes of the PC's board. Both read `BlueprintSummary.cards`, which a PC with the capability `work_inbox_v1` sends with its list of blueprints; no blueprint has to be opened. An older PC shows its permissions and questions, and asks to be updated for Tasks.

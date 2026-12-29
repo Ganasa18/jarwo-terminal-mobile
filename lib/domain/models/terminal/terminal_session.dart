@@ -22,6 +22,11 @@ class TerminalSession {
   final int startedMs, lastMs, turns;
   final List<String> chain;
 
+  /// Whole minutes since it started; 0 when the PC did not say.
+  int get minutes => startedMs <= 0
+      ? 0
+      : (DateTime.now().millisecondsSinceEpoch - startedMs) ~/ 60000;
+
   String get projectName {
     final name = workspace.trim();
     if (name.isNotEmpty) return name;

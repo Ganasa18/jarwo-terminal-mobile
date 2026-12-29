@@ -15,6 +15,7 @@ import 'package:jarwo_terminal_mobile/presentation/work/tasks_view.dart';
 import 'package:jarwo_terminal_mobile/presentation/work/widgets/work_item.dart';
 import 'package:jarwo_terminal_mobile/presentation/work/widgets/work_menu.dart';
 import 'package:jarwo_terminal_mobile/presentation/work/widgets/work_scope.dart';
+import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
 /// The agents' work: the inbox with what needs the owner first, and the
@@ -45,7 +46,18 @@ class WorkScreen extends StatelessWidget {
           'Pilih proyek atau sesi',
           'Choose a project or session',
         ),
-        actions: [if (at == WorkView.tasks) WorkMenu(scope)],
+        actions: [
+          if (at == WorkView.tasks) ...[
+            IconButton(
+              tooltip: 'Log',
+              onPressed: () => unawaited(
+                context.router.push<void>(BlueprintListRoute(log: true)),
+              ),
+              icon: const Icon(Icons.terminal),
+            ),
+            WorkMenu(scope),
+          ],
+        ],
         bottom: ViewSwitch(
           views: [
             ('Inbox', waiting == 0 ? null : waiting),

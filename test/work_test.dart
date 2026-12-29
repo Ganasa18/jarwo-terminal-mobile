@@ -326,28 +326,37 @@ void main() {
     expect(find.byType(NavigationBar), findsOneWidget);
   });
 
-  testWidgets('tasks are the lanes of the board; the menu pauses the agents', (
+  testWidgets('tasks are the lanes of the board; one tap pauses and runs', (
     tester,
   ) async {
     await show(tester, WorkPc());
     api.gate!.complete();
     await tap(tester, find.text('Tugas'));
+    expect(find.text('Berjalan'), findsOneWidget);
+    expect(find.text('12 dari 21 selesai'), findsOneWidget);
     for (final lane in ['Backlog', 'Dikerjakan', 'Review']) {
       expect(find.text(lane), findsOneWidget);
     }
-    // Finished tasks are folded.
+    // What waits its turn and what is finished are folded.
     expect(find.text('Tugas selesai 1'), findsNothing);
+    expect(find.text('Pengingat jatuh tempo'), findsNothing);
     expect(find.text('butuh kamu'), findsWidgets);
     await tap(tester, find.text('Backlog'));
-    expect(find.text('Pengingat jatuh tempo'), findsNothing);
-    await tap(tester, find.byTooltip('Pilihan lain'));
-    await tester.tap(find.text('Jeda agen'));
+    expect(find.text('Pengingat jatuh tempo'), findsOneWidget);
+    await tester.drag(find.text('Backlog'), const Offset(0, 600));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jeda'));
     await run(tester, 1500);
     expect(api.sent.single.$2['run'], isFalse);
-    await run(tester, 5000);
-    await tap(tester, find.byTooltip('Pilihan lain'));
-    expect(find.text('Jeda agen'), findsNothing);
-    expect(find.text('Jalankan agen'), findsOneWidget);
+    expect(find.text('Berhenti'), findsOneWidget);
+    // No sheet in between, and nothing about agents: the PC has its settings.
+    await tester.tap(find.text('Jalankan'));
+    await run(tester, 1500);
+    expect(find.byType(BottomSheet), findsNothing);
+    final sent = api.sent.last.$2;
+    expect((sent['run'], sent['parallel']), (true, 0));
+    expect(sent.containsKey('agent'), isFalse);
+    expect(find.text('Berjalan'), findsOneWidget);
   });
 
   Future<void> tests(WidgetTester tester, {bool english = false}) async {

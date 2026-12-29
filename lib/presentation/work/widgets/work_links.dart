@@ -16,42 +16,9 @@ import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 List<WorkLink> workLinks(BuildContext context, WorkItem item, int? files) {
   final l = context.interfaceLanguage;
   final c = item.card;
-  final terminal = context.read<TerminalCubit>().state;
-  bool listed(String id) => id.isNotEmpty && terminal.session(id) != null;
-  final chats = [
-    for (final (id, name) in [
-      if (c == null) (item.permission?.sessionId ?? '', ''),
-      if (c != null) ...[
-        (c.session, 'Worker'),
-        (c.reviewer, 'Reviewer'),
-        (c.tester, 'QA'),
-      ],
-    ])
-      if (listed(id)) (id, name),
-  ];
   return [
-    if (c != null &&
-        files != 0 &&
-        listed(c.session) &&
-        terminal.capabilities.contains('files'))
-      (
-        Icons.edit_note,
-        files == null
-            ? l.text('File yang diubah', 'Changed files')
-            : l.text(
-                '$files file diubah',
-                files == 1 ? '1 file changed' : '$files files changed',
-              ),
-        () => unawaited(
-          context.router.push<void>(ChangesRoute(sessionId: c.session)),
-        ),
-      ),
-    if (chats.isNotEmpty)
-      (
-        Icons.forum_outlined,
-        l.text('Chat lengkap', 'Full chat'),
-        () => unawaited(_openChat(context, chats)),
-      ),
+    ?filesLink(context, item, files),
+    ?chatLink(context, item),
     if (c != null && c.tested)
       (
         Icons.science_outlined,
@@ -80,6 +47,53 @@ List<WorkLink> workLinks(BuildContext context, WorkItem item, int? files) {
         () => _open(context, item, TaskRoute.new),
       ),
   ];
+}
+
+/// What its worker changed; null without such a session or files.
+WorkLink? filesLink(BuildContext context, WorkItem item, int? files) {
+  final l = context.interfaceLanguage;
+  final terminal = context.read<TerminalCubit>().state;
+  final session = item.card?.session ?? '';
+  if (session.isEmpty ||
+      files == 0 ||
+      terminal.session(session) == null ||
+      !terminal.capabilities.contains('files')) {
+    return null;
+  }
+  return (
+    Icons.edit_note,
+    files == null
+        ? l.text('File yang diubah', 'Changed files')
+        : l.text(
+            '$files file diubah',
+            files == 1 ? '1 file changed' : '$files files changed',
+          ),
+    () =>
+        unawaited(context.router.push<void>(ChangesRoute(sessionId: session))),
+  );
+}
+
+/// The conversations of its agents that the PC still lists.
+WorkLink? chatLink(BuildContext context, WorkItem item) {
+  final c = item.card;
+  final terminal = context.read<TerminalCubit>().state;
+  final chats = [
+    for (final (id, name) in [
+      if (c == null) (item.permission?.sessionId ?? '', ''),
+      if (c != null) ...[
+        (c.session, 'Worker'),
+        (c.reviewer, 'Reviewer'),
+        (c.tester, 'QA'),
+      ],
+    ])
+      if (id.isNotEmpty && terminal.session(id) != null) (id, name),
+  ];
+  if (chats.isEmpty) return null;
+  return (
+    Icons.forum_outlined,
+    context.uiText('Chat lengkap', 'Full chat'),
+    () => unawaited(_openChat(context, chats)),
+  );
 }
 
 Future<void> _openChat(

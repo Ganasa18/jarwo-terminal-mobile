@@ -91,8 +91,7 @@ data, `expected_revision`. Balasan sukses berisi payload yang sama dengan
 | `pipeline_issues_start` | `agent` | `pipeline::issues_start` |
 | `pipeline_card_add` | `issue{judul, deskripsi, kriteria[], prioritas, tergantung[]}` | `pipeline::card_add` |
 | `pipeline_card_move` | `id, status` | `pipeline::card_move` |
-| `pipeline_orchestrate` | `run`, plus `agent, parallel` bila `run=true` | `pipeline::orchestrate` |
-| `pipeline_settings_save` | `settings{reviewers{prd,alur,ui}, generator, worker, parallel}` | `pipeline::settings_save` |
+| `pipeline_orchestrate` | `run`, plus `parallel: 0` (the PC's own setting) when `run=true` | `pipeline::orchestrate` |
 
 Catatan:
 - **Prompt kickoff blueprint baru** sekarang ada di UI desktop

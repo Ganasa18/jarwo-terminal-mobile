@@ -1,10 +1,14 @@
 import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/work_log.dart';
 
 class PipelineList {
-  const PipelineList(this.blueprints, this.questions);
+  const PipelineList(this.blueprints, this.questions, [this.setup]);
   final List<BlueprintSummary> blueprints;
   final List<InterviewQuestion> questions;
+
+  /// Null from a PC without `work_log_v1`.
+  final AgentSetup? setup;
 }
 
 class PipelineOpened {

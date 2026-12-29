@@ -10,7 +10,6 @@ import 'package:jarwo_terminal_mobile/domain/models/terminal/saved_pc.dart';
 import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
 import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/demo_pipeline_repository.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
-import 'package:jarwo_terminal_mobile/presentation/pipeline/agent_settings_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/blueprint_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/flow_diagram_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/interview_screen.dart';
@@ -138,7 +137,7 @@ void main() {
     });
   }
 
-  testWidgets('review, interview, tasks, settings and new blueprint render', (
+  testWidgets('review, interview, tasks and new blueprint render', (
     tester,
   ) async {
     await pipeline.loadList();
@@ -150,9 +149,6 @@ void main() {
     await tester.tap(find.text('Pindahkan'));
     await tester.pumpAndSettle();
     expect(find.text('Pindahkan ke'), findsOneWidget);
-
-    await show(tester, const AgentSettingsScreen(name: 'billing-v2'));
-    expect(find.text('Simpan pengaturan'), findsOneWidget);
 
     await pipeline.open('onboarding-flow');
     await show(
