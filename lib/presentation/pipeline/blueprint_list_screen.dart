@@ -4,303 +4,266 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
-import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_state.dart';
+import 'package:jarwo_terminal_mobile/bloc/pipeline/work_log_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
-import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
 import 'package:jarwo_terminal_mobile/core/components/empty/empty_message.dart';
-import 'package:jarwo_terminal_mobile/core/components/motion/motion.dart';
+import 'package:jarwo_terminal_mobile/core/components/list/plain_list.dart';
+import 'package:jarwo_terminal_mobile/core/components/list/view_switch.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_caps.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
+import 'package:jarwo_terminal_mobile/presentation/main/widgets/main_header.dart';
 import 'package:jarwo_terminal_mobile/presentation/main/widgets/workspace_sheet.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/log/log_view.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
+import 'package:jarwo_terminal_mobile/presentation/work/widgets/work_scope.dart';
 import 'package:jarwo_terminal_mobile/routing/app_navigation.dart';
 import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
 
-enum _Filter { all, owner, active, done }
-
-/// The Pipeline tab: the blueprints of one workspace on the PC.
+/// Every blueprint, and beside it the log of what happens in all of them.
+/// The project chosen in the bar is the one of the Work tab.
 @RoutePage()
 class BlueprintListScreen extends StatefulWidget {
-  const BlueprintListScreen({super.key});
+  const BlueprintListScreen({super.key, this.log = false, this.blueprint = ''});
+
+  /// Opened on the log, of this [blueprint] alone when it is named.
+  final bool log;
+  final String blueprint;
 
   @override
   State<BlueprintListScreen> createState() => _BlueprintListScreenState();
 }
 
 class _BlueprintListScreenState extends State<BlueprintListScreen> {
-  _Filter _filter = _Filter.all;
+  late bool _log = widget.log;
 
-  bool _shows(BlueprintSummary b) => switch (_filter) {
-    _Filter.all => true,
-    _Filter.owner => b.needsOwner,
-    _Filter.active => b.active,
-    _Filter.done => b.finished,
-  };
+  @override
+  Widget build(BuildContext context) => BlocProvider(
+    create: (context) => WorkLogCubit(context.read<PipelineCubit>()),
+    child: Builder(builder: _page),
+  );
+
+  Widget _page(BuildContext context) {
+    final l = context.interfaceLanguage;
+    final scope = WorkScope.of(context);
+    final state = scope.pipeline;
+    final boards = [
+      for (final b in blueprintsOf(state))
+        if (scope.root.isEmpty || b.$1 == scope.root) b,
+    ];
+    if (_log) {
+      context.read<WorkLogCubit>().watch({for (final b in boards) b.$1});
+    }
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: 0,
+        title: ShellTitle(
+          title: l.text('Semua blueprint', 'All blueprints'),
+          subtitle:
+              '${scope.name(context)} / '
+              '${connectionText(context, scope.terminal)}',
+          connected: scope.terminal.connected,
+          onTap: () => unawaited(chooseProject(context)),
+          tooltip: l.text(
+            'Pilih proyek atau sesi',
+            'Choose a project or session',
+          ),
+        ),
+        actions: const [SizedBox(width: 16)],
+        bottom: ViewSwitch(
+          views: const [('Blueprint', null), ('Log', null)],
+          at: _log ? 1 : 0,
+          onPick: (i) => setState(() => _log = i == 1),
+        ),
+      ),
+      floatingActionButton: !_log && state.canAct(PipelineCaps.interview)
+          ? FloatingActionButton(
+              tooltip: l.text('Blueprint baru', 'New blueprint'),
+              onPressed: () => unawaited(_new(context, scope)),
+              child: const Icon(Icons.add),
+            )
+          : null,
+      body: _log
+          ? LogView(scope, blueprint: widget.blueprint)
+          : _list(context, scope, boards),
+    );
+  }
+
+  /// With every project shown, first which one it is for.
+  Future<void> _new(BuildContext context, WorkScope scope) async {
+    if (scope.root.isEmpty && scope.terminal.workspaces.length > 1) {
+      if (!await pickWorkspace(context) || !context.mounted) return;
+    }
+    await context.router.push<void>(const NewBlueprintRoute());
+  }
+
+  Widget _list(
+    BuildContext context,
+    WorkScope scope,
+    List<(String, BlueprintSummary)> boards,
+  ) {
+    final l = context.interfaceLanguage;
+    final state = scope.pipeline;
+    boards.sort((a, b) {
+      if (a.$2.needsOwner != b.$2.needsOwner) return a.$2.needsOwner ? -1 : 1;
+      return b.$2.updatedMs.compareTo(a.$2.updatedMs);
+    });
+    return RefreshIndicator(
+      onRefresh: () async {
+        if (state.online) {
+          await context.read<PipelineCubit>().loadEverywhere();
+        } else {
+          await context.read<TerminalCubit>().retryNow();
+        }
+      },
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: 96),
+        children: [
+          const PipelineNotices(),
+          if (boards.isEmpty)
+            if (state.listLoading)
+              const Padding(
+                padding: EdgeInsets.all(48),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (state.can(PipelineCaps.read))
+              Padding(
+                padding: const EdgeInsets.only(top: 40),
+                child: EmptyMessage(
+                  state.listError ??
+                      l.text(
+                        'Belum ada blueprint di sini.',
+                        'No blueprints here yet.',
+                      ),
+                  icon: state.listError == null
+                      ? Icons.account_tree_outlined
+                      : Icons.error_outline,
+                ),
+              ),
+          for (final (root, b) in boards) ...[
+            _Row(
+              b,
+              onTap: () {
+                context.read<PipelineCubit>().selectRoot(root);
+                context.openBlueprint(b.name);
+              },
+            ),
+            const Divider(height: 1, indent: 16, endIndent: 16),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A blueprint: its name, how it stands, how far it is.
+class _Row extends StatelessWidget {
+  const _Row(this.blueprint, {required this.onTap});
+  final BlueprintSummary blueprint;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<PipelineCubit>().state;
-    final terminal = context.watch<TerminalCubit>().state;
-    final cubit = context.read<PipelineCubit>();
-    final rows = state.blueprints.where(_shows).toList()
-      ..sort((a, b) {
-        if (a.needsOwner != b.needsOwner) return a.needsOwner ? -1 : 1;
-        return b.updatedMs.compareTo(a.updatedMs);
-      });
-    final owner = state.blueprints.where((b) => b.needsOwner).length;
-    final active = state.blueprints.where((b) => b.active).length;
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 20,
-        title: const Text('Pipeline', style: TextStyle(fontSize: 20)),
-      ),
-      floatingActionButton: state.canAct(PipelineCaps.interview)
-          ? FloatingActionButton.extended(
-              onPressed: () =>
-                  context.router.push<void>(const NewBlueprintRoute()),
-              icon: const Icon(Icons.add),
-              label: Text(context.uiText('Blueprint baru', 'New blueprint')),
-            )
-          : null,
-      body: RefreshIndicator(
-        onRefresh: () async {
-          if (state.online) {
-            await cubit.loadList();
-          } else {
-            await context.read<TerminalCubit>().retryNow();
-          }
-        },
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.only(bottom: 96),
+    final b = blueprint;
+    final small = rowDetail(context).copyWith(fontSize: 14);
+    final (state, color) = _state(context, b);
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 13, 16, 13),
+        child: Row(
           children: [
-            const PipelineNotices(),
-            if (terminal.workspaces.length > 1 || state.demo)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                child: _WorkspacePicker(state: state, terminal: terminal),
-              ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-              child: Wrap(
-                spacing: 6,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final (filter, label) in [
-                    (_Filter.all, context.uiText('Semua', 'All')),
-                    (
-                      _Filter.owner,
-                      context.uiText(
-                        'Perlu keputusan $owner',
-                        'Needs you $owner',
-                      ),
+                  Text(b.name, style: rowTitle),
+                  Text(
+                    state,
+                    style: small.copyWith(
+                      color: color == null
+                          ? null
+                          : AppColors.ink(context, color),
                     ),
-                    (
-                      _Filter.active,
-                      context.uiText('Berjalan $active', 'Active $active'),
-                    ),
-                    (_Filter.done, context.uiText('Selesai', 'Done')),
-                  ])
-                    ChoiceChip(
-                      label: Text(label),
-                      selected: _filter == filter,
-                      showCheckmark: false,
-                      visualDensity: VisualDensity.compact,
-                      onSelected: (_) => setState(() => _filter = filter),
-                    ),
+                  ),
                 ],
               ),
             ),
-            if (state.listLoading && state.blueprints.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(32),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (state.listError != null && state.blueprints.isEmpty)
-              EmptyMessage(state.listError!, icon: Icons.error_outline)
-            else if (rows.isEmpty)
-              EmptyMessage(
-                state.blueprints.isEmpty
-                    ? context.uiText(
-                        'Belum ada blueprint di workspace ini.',
-                        'No blueprint in this workspace yet.',
-                      )
-                    : context.uiText(
-                        'Tidak ada blueprint untuk filter ini.',
-                        'No blueprint matches this filter.',
-                      ),
-                icon: Icons.account_tree_outlined,
-              ),
-            for (final (i, b) in rows.indexed)
-              Appear(
-                key: ValueKey(b.name),
-                order: i,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: BlueprintTile(b),
+            if (b.cardsTotal > 0) ...[
+              const SizedBox(width: 12),
+              Text(
+                context.uiText(
+                  '${b.cardsDone} dari ${b.cardsTotal}',
+                  '${b.cardsDone} of ${b.cardsTotal}',
                 ),
+                style: small,
               ),
-            if (state.listSyncedMs > 0)
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(
-                  context.uiText(
-                    'Diperbarui ${agoText(context, state.listSyncedMs)}',
-                    'Updated ${agoText(context, state.listSyncedMs)}',
-                  ),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
+            ],
+            const SizedBox(width: 6),
+            Icon(
+              Icons.chevron_right,
+              size: 22,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ],
         ),
       ),
     );
   }
-}
 
-class _WorkspacePicker extends StatelessWidget {
-  const _WorkspacePicker({required this.state, required this.terminal});
-  final PipelineState state;
-  final TerminalState terminal;
-
-  @override
-  Widget build(BuildContext context) {
-    final workspaces = terminal.workspaces;
-    final current = workspaces.where((w) => w.path == state.root).firstOrNull;
-    return Panel(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      onTap: workspaces.length < 2
-          ? null
-          : () => unawaited(pickWorkspace(context)),
-      child: Row(
-        children: [
-          const Icon(Icons.folder_outlined, size: 20),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  context.uiText('Workspace', 'Workspace'),
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                Text(
-                  current?.name ?? (state.demo ? 'demo' : state.root),
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ],
-            ),
-          ),
-          if (workspaces.length > 1) const Icon(Icons.unfold_more, size: 20),
-        ],
-      ),
-    );
-  }
-}
-
-/// One blueprint: where it is, and whether it waits for the owner.
-class BlueprintTile extends StatelessWidget {
-  const BlueprintTile(this.blueprint, {super.key});
-  final BlueprintSummary blueprint;
-
-  @override
-  Widget build(BuildContext context) {
-    final b = blueprint;
-    final scheme = Theme.of(context).colorScheme;
-    final (label, color) = _headline(context, b);
-    return Panel(
-      accent: b.needsOwner ? AppColors.ask : null,
-      onTap: () => context.openBlueprint(b.name),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  b.name,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              Pill(label, color),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            [
-              if (b.platform.isNotEmpty) b.platform,
-              if (b.cardsTotal > 0)
-                context.uiText(
-                  '${b.cardsDone}/${b.cardsTotal} tugas selesai',
-                  '${b.cardsDone}/${b.cardsTotal} tasks done',
-                ),
-              if (b.updatedMs > 0) agoText(context, b.updatedMs),
-            ].join(' · '),
-            style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: 12),
-          GateStrip(b),
-        ],
-      ),
-    );
-  }
-
-  static (String, Color) _headline(BuildContext context, BlueprintSummary b) {
+  static (String, Color?) _state(BuildContext context, BlueprintSummary b) {
+    final l = context.interfaceLanguage;
     if (b.question) {
       return (
-        context.uiText('Pertanyaan menunggu', 'Question waiting'),
+        l.text('Pertanyaan menunggu jawabanmu', 'A question waits for you'),
         AppColors.ask,
       );
     }
     for (final s in reviewStages) {
+      final name = stageLabel(context, s);
       if (b.status(s) == 'seri') {
         return (
-          context.uiText(
-            '${stageLabel(context, s)} seri',
-            '${stageLabel(context, s)} tie',
+          l.text(
+            '$name menunggu keputusanmu',
+            'The ${s == 'alur' ? 'flow' : name} waits for your decision',
           ),
           AppColors.ask,
         );
       }
-    }
-    if (b.cardsBlocked > 0) {
-      return (
-        context.uiText(
-          '${b.cardsBlocked} terblokir',
-          '${b.cardsBlocked} blocked',
-        ),
-        Theme.of(context).colorScheme.error,
-      );
-    }
-    if (b.finished) {
-      return (context.uiText('Selesai', 'Done'), AppColors.done);
-    }
-    if (b.running) return ('Orchestrator', AppColors.busy);
-    for (final s in reviewStages) {
       if (b.status(s) == 'berjalan') {
         return (
-          context.uiText(
-            'Review ${stageLabel(context, s)}',
-            '${stageLabel(context, s)} review',
-          ),
+          l.text('Review $name berjalan', '$name review running'),
           AppColors.busy,
         );
       }
     }
-    if (b.stage != 'selesai' && b.stage.isNotEmpty) {
-      return ('Interview', AppColors.busy);
+    if (b.finished) return (l.text('Selesai', 'Done'), AppColors.done);
+    final blocked = b.cardsBlocked == 0
+        ? ''
+        : l.text(
+            ', ${b.cardsBlocked} terblokir',
+            ', ${b.cardsBlocked} blocked',
+          );
+    if (b.running) {
+      return (l.text('Berjalan', 'Running') + blocked, AppColors.busy);
     }
-    return (context.uiText('Siap lanjut', 'Ready'), AppColors.accent);
+    if (b.issueRunning) {
+      return (l.text('Issue sedang ditulis', 'Writing issues'), AppColors.busy);
+    }
+    if (b.cardsTotal > 0) {
+      return (
+        l.text('Berhenti', 'Stopped') + blocked,
+        blocked.isEmpty ? null : AppColors.ask,
+      );
+    }
+    if (b.stage != 'selesai' && b.stage.isNotEmpty) {
+      return (
+        l.text('Interview berjalan', 'Interview running'),
+        AppColors.busy,
+      );
+    }
+    return (l.text('Siap lanjut', 'Ready to go on'), null);
   }
 }

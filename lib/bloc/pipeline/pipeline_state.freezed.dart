@@ -16,7 +16,8 @@ mixin _$PipelineState {
 
 /// The workspace on the PC (its path), as `workspaces` lists it.
  String get root; List<BlueprintSummary> get blueprints;/// Interview questions waiting in this workspace.
- List<InterviewQuestion> get questions;/// The other workspaces' lists by path, for Activity.
+ List<InterviewQuestion> get questions;/// How this workspace's agents are set up on the PC; null when unknown.
+ AgentSetup? get setup;/// The other workspaces' lists by path, for Activity.
  Map<String, PipelineList> get elsewhere; bool get listLoading; String? get listError; int get listSyncedMs;/// The blueprint on screen; its data stays as a cache while offline.
  String get openName; PipelineSnapshot? get snapshot; BlueprintSpec? get spec; bool get openLoading; String? get openError; int get openSyncedMs;/// Buttons whose action is on its way to the PC.
  Set<String> get busy; List<UncertainAction> get uncertain; bool get online; Set<String> get capabilities; bool get demo;
@@ -32,7 +33,7 @@ $PipelineStateCopyWith<PipelineState> get copyWith => _$PipelineStateCopyWithImp
 
 @override
 String toString() {
-  return 'PipelineState(root: $root, blueprints: $blueprints, questions: $questions, elsewhere: $elsewhere, listLoading: $listLoading, listError: $listError, listSyncedMs: $listSyncedMs, openName: $openName, snapshot: $snapshot, spec: $spec, openLoading: $openLoading, openError: $openError, openSyncedMs: $openSyncedMs, busy: $busy, uncertain: $uncertain, online: $online, capabilities: $capabilities, demo: $demo)';
+  return 'PipelineState(root: $root, blueprints: $blueprints, questions: $questions, setup: $setup, elsewhere: $elsewhere, listLoading: $listLoading, listError: $listError, listSyncedMs: $listSyncedMs, openName: $openName, snapshot: $snapshot, spec: $spec, openLoading: $openLoading, openError: $openError, openSyncedMs: $openSyncedMs, busy: $busy, uncertain: $uncertain, online: $online, capabilities: $capabilities, demo: $demo)';
 }
 
 
@@ -43,7 +44,7 @@ abstract mixin class $PipelineStateCopyWith<$Res>  {
   factory $PipelineStateCopyWith(PipelineState value, $Res Function(PipelineState) _then) = _$PipelineStateCopyWithImpl;
 @useResult
 $Res call({
- String root, List<BlueprintSummary> blueprints, List<InterviewQuestion> questions, Map<String, PipelineList> elsewhere, bool listLoading, String? listError, int listSyncedMs, String openName, PipelineSnapshot? snapshot, BlueprintSpec? spec, bool openLoading, String? openError, int openSyncedMs, Set<String> busy, List<UncertainAction> uncertain, bool online, Set<String> capabilities, bool demo
+ String root, List<BlueprintSummary> blueprints, List<InterviewQuestion> questions, AgentSetup? setup, Map<String, PipelineList> elsewhere, bool listLoading, String? listError, int listSyncedMs, String openName, PipelineSnapshot? snapshot, BlueprintSpec? spec, bool openLoading, String? openError, int openSyncedMs, Set<String> busy, List<UncertainAction> uncertain, bool online, Set<String> capabilities, bool demo
 });
 
 
@@ -60,12 +61,13 @@ class _$PipelineStateCopyWithImpl<$Res>
 
 /// Create a copy of PipelineState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? root = null,Object? blueprints = null,Object? questions = null,Object? elsewhere = null,Object? listLoading = null,Object? listError = freezed,Object? listSyncedMs = null,Object? openName = null,Object? snapshot = freezed,Object? spec = freezed,Object? openLoading = null,Object? openError = freezed,Object? openSyncedMs = null,Object? busy = null,Object? uncertain = null,Object? online = null,Object? capabilities = null,Object? demo = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? root = null,Object? blueprints = null,Object? questions = null,Object? setup = freezed,Object? elsewhere = null,Object? listLoading = null,Object? listError = freezed,Object? listSyncedMs = null,Object? openName = null,Object? snapshot = freezed,Object? spec = freezed,Object? openLoading = null,Object? openError = freezed,Object? openSyncedMs = null,Object? busy = null,Object? uncertain = null,Object? online = null,Object? capabilities = null,Object? demo = null,}) {
   return _then(_self.copyWith(
 root: null == root ? _self.root : root // ignore: cast_nullable_to_non_nullable
 as String,blueprints: null == blueprints ? _self.blueprints : blueprints // ignore: cast_nullable_to_non_nullable
 as List<BlueprintSummary>,questions: null == questions ? _self.questions : questions // ignore: cast_nullable_to_non_nullable
-as List<InterviewQuestion>,elsewhere: null == elsewhere ? _self.elsewhere : elsewhere // ignore: cast_nullable_to_non_nullable
+as List<InterviewQuestion>,setup: freezed == setup ? _self.setup : setup // ignore: cast_nullable_to_non_nullable
+as AgentSetup?,elsewhere: null == elsewhere ? _self.elsewhere : elsewhere // ignore: cast_nullable_to_non_nullable
 as Map<String, PipelineList>,listLoading: null == listLoading ? _self.listLoading : listLoading // ignore: cast_nullable_to_non_nullable
 as bool,listError: freezed == listError ? _self.listError : listError // ignore: cast_nullable_to_non_nullable
 as String?,listSyncedMs: null == listSyncedMs ? _self.listSyncedMs : listSyncedMs // ignore: cast_nullable_to_non_nullable
@@ -165,10 +167,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String root,  List<BlueprintSummary> blueprints,  List<InterviewQuestion> questions,  Map<String, PipelineList> elsewhere,  bool listLoading,  String? listError,  int listSyncedMs,  String openName,  PipelineSnapshot? snapshot,  BlueprintSpec? spec,  bool openLoading,  String? openError,  int openSyncedMs,  Set<String> busy,  List<UncertainAction> uncertain,  bool online,  Set<String> capabilities,  bool demo)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String root,  List<BlueprintSummary> blueprints,  List<InterviewQuestion> questions,  AgentSetup? setup,  Map<String, PipelineList> elsewhere,  bool listLoading,  String? listError,  int listSyncedMs,  String openName,  PipelineSnapshot? snapshot,  BlueprintSpec? spec,  bool openLoading,  String? openError,  int openSyncedMs,  Set<String> busy,  List<UncertainAction> uncertain,  bool online,  Set<String> capabilities,  bool demo)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PipelineState() when $default != null:
-return $default(_that.root,_that.blueprints,_that.questions,_that.elsewhere,_that.listLoading,_that.listError,_that.listSyncedMs,_that.openName,_that.snapshot,_that.spec,_that.openLoading,_that.openError,_that.openSyncedMs,_that.busy,_that.uncertain,_that.online,_that.capabilities,_that.demo);case _:
+return $default(_that.root,_that.blueprints,_that.questions,_that.setup,_that.elsewhere,_that.listLoading,_that.listError,_that.listSyncedMs,_that.openName,_that.snapshot,_that.spec,_that.openLoading,_that.openError,_that.openSyncedMs,_that.busy,_that.uncertain,_that.online,_that.capabilities,_that.demo);case _:
   return orElse();
 
 }
@@ -186,10 +188,10 @@ return $default(_that.root,_that.blueprints,_that.questions,_that.elsewhere,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String root,  List<BlueprintSummary> blueprints,  List<InterviewQuestion> questions,  Map<String, PipelineList> elsewhere,  bool listLoading,  String? listError,  int listSyncedMs,  String openName,  PipelineSnapshot? snapshot,  BlueprintSpec? spec,  bool openLoading,  String? openError,  int openSyncedMs,  Set<String> busy,  List<UncertainAction> uncertain,  bool online,  Set<String> capabilities,  bool demo)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String root,  List<BlueprintSummary> blueprints,  List<InterviewQuestion> questions,  AgentSetup? setup,  Map<String, PipelineList> elsewhere,  bool listLoading,  String? listError,  int listSyncedMs,  String openName,  PipelineSnapshot? snapshot,  BlueprintSpec? spec,  bool openLoading,  String? openError,  int openSyncedMs,  Set<String> busy,  List<UncertainAction> uncertain,  bool online,  Set<String> capabilities,  bool demo)  $default,) {final _that = this;
 switch (_that) {
 case _PipelineState():
-return $default(_that.root,_that.blueprints,_that.questions,_that.elsewhere,_that.listLoading,_that.listError,_that.listSyncedMs,_that.openName,_that.snapshot,_that.spec,_that.openLoading,_that.openError,_that.openSyncedMs,_that.busy,_that.uncertain,_that.online,_that.capabilities,_that.demo);case _:
+return $default(_that.root,_that.blueprints,_that.questions,_that.setup,_that.elsewhere,_that.listLoading,_that.listError,_that.listSyncedMs,_that.openName,_that.snapshot,_that.spec,_that.openLoading,_that.openError,_that.openSyncedMs,_that.busy,_that.uncertain,_that.online,_that.capabilities,_that.demo);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -206,10 +208,10 @@ return $default(_that.root,_that.blueprints,_that.questions,_that.elsewhere,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String root,  List<BlueprintSummary> blueprints,  List<InterviewQuestion> questions,  Map<String, PipelineList> elsewhere,  bool listLoading,  String? listError,  int listSyncedMs,  String openName,  PipelineSnapshot? snapshot,  BlueprintSpec? spec,  bool openLoading,  String? openError,  int openSyncedMs,  Set<String> busy,  List<UncertainAction> uncertain,  bool online,  Set<String> capabilities,  bool demo)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String root,  List<BlueprintSummary> blueprints,  List<InterviewQuestion> questions,  AgentSetup? setup,  Map<String, PipelineList> elsewhere,  bool listLoading,  String? listError,  int listSyncedMs,  String openName,  PipelineSnapshot? snapshot,  BlueprintSpec? spec,  bool openLoading,  String? openError,  int openSyncedMs,  Set<String> busy,  List<UncertainAction> uncertain,  bool online,  Set<String> capabilities,  bool demo)?  $default,) {final _that = this;
 switch (_that) {
 case _PipelineState() when $default != null:
-return $default(_that.root,_that.blueprints,_that.questions,_that.elsewhere,_that.listLoading,_that.listError,_that.listSyncedMs,_that.openName,_that.snapshot,_that.spec,_that.openLoading,_that.openError,_that.openSyncedMs,_that.busy,_that.uncertain,_that.online,_that.capabilities,_that.demo);case _:
+return $default(_that.root,_that.blueprints,_that.questions,_that.setup,_that.elsewhere,_that.listLoading,_that.listError,_that.listSyncedMs,_that.openName,_that.snapshot,_that.spec,_that.openLoading,_that.openError,_that.openSyncedMs,_that.busy,_that.uncertain,_that.online,_that.capabilities,_that.demo);case _:
   return null;
 
 }
@@ -221,7 +223,7 @@ return $default(_that.root,_that.blueprints,_that.questions,_that.elsewhere,_tha
 
 
 class _PipelineState extends PipelineState {
-  const _PipelineState({this.root = '', this.blueprints = const <BlueprintSummary>[], this.questions = const <InterviewQuestion>[], this.elsewhere = const <String, PipelineList>{}, this.listLoading = false, this.listError, this.listSyncedMs = 0, this.openName = '', this.snapshot, this.spec, this.openLoading = false, this.openError, this.openSyncedMs = 0, this.busy = const <String>{}, this.uncertain = const <UncertainAction>[], this.online = false, this.capabilities = const <String>{}, this.demo = false}): super._();
+  const _PipelineState({this.root = '', this.blueprints = const <BlueprintSummary>[], this.questions = const <InterviewQuestion>[], this.setup, this.elsewhere = const <String, PipelineList>{}, this.listLoading = false, this.listError, this.listSyncedMs = 0, this.openName = '', this.snapshot, this.spec, this.openLoading = false, this.openError, this.openSyncedMs = 0, this.busy = const <String>{}, this.uncertain = const <UncertainAction>[], this.online = false, this.capabilities = const <String>{}, this.demo = false}): super._();
   
 
 /// The workspace on the PC (its path), as `workspaces` lists it.
@@ -229,6 +231,8 @@ class _PipelineState extends PipelineState {
 @override@JsonKey() final  List<BlueprintSummary> blueprints;
 /// Interview questions waiting in this workspace.
 @override@JsonKey() final  List<InterviewQuestion> questions;
+/// How this workspace's agents are set up on the PC; null when unknown.
+@override final  AgentSetup? setup;
 /// The other workspaces' lists by path, for Activity.
 @override@JsonKey() final  Map<String, PipelineList> elsewhere;
 @override@JsonKey() final  bool listLoading;
@@ -260,7 +264,7 @@ _$PipelineStateCopyWith<_PipelineState> get copyWith => __$PipelineStateCopyWith
 
 @override
 String toString() {
-  return 'PipelineState(root: $root, blueprints: $blueprints, questions: $questions, elsewhere: $elsewhere, listLoading: $listLoading, listError: $listError, listSyncedMs: $listSyncedMs, openName: $openName, snapshot: $snapshot, spec: $spec, openLoading: $openLoading, openError: $openError, openSyncedMs: $openSyncedMs, busy: $busy, uncertain: $uncertain, online: $online, capabilities: $capabilities, demo: $demo)';
+  return 'PipelineState(root: $root, blueprints: $blueprints, questions: $questions, setup: $setup, elsewhere: $elsewhere, listLoading: $listLoading, listError: $listError, listSyncedMs: $listSyncedMs, openName: $openName, snapshot: $snapshot, spec: $spec, openLoading: $openLoading, openError: $openError, openSyncedMs: $openSyncedMs, busy: $busy, uncertain: $uncertain, online: $online, capabilities: $capabilities, demo: $demo)';
 }
 
 
@@ -271,7 +275,7 @@ abstract mixin class _$PipelineStateCopyWith<$Res> implements $PipelineStateCopy
   factory _$PipelineStateCopyWith(_PipelineState value, $Res Function(_PipelineState) _then) = __$PipelineStateCopyWithImpl;
 @override @useResult
 $Res call({
- String root, List<BlueprintSummary> blueprints, List<InterviewQuestion> questions, Map<String, PipelineList> elsewhere, bool listLoading, String? listError, int listSyncedMs, String openName, PipelineSnapshot? snapshot, BlueprintSpec? spec, bool openLoading, String? openError, int openSyncedMs, Set<String> busy, List<UncertainAction> uncertain, bool online, Set<String> capabilities, bool demo
+ String root, List<BlueprintSummary> blueprints, List<InterviewQuestion> questions, AgentSetup? setup, Map<String, PipelineList> elsewhere, bool listLoading, String? listError, int listSyncedMs, String openName, PipelineSnapshot? snapshot, BlueprintSpec? spec, bool openLoading, String? openError, int openSyncedMs, Set<String> busy, List<UncertainAction> uncertain, bool online, Set<String> capabilities, bool demo
 });
 
 
@@ -288,12 +292,13 @@ class __$PipelineStateCopyWithImpl<$Res>
 
 /// Create a copy of PipelineState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? root = null,Object? blueprints = null,Object? questions = null,Object? elsewhere = null,Object? listLoading = null,Object? listError = freezed,Object? listSyncedMs = null,Object? openName = null,Object? snapshot = freezed,Object? spec = freezed,Object? openLoading = null,Object? openError = freezed,Object? openSyncedMs = null,Object? busy = null,Object? uncertain = null,Object? online = null,Object? capabilities = null,Object? demo = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? root = null,Object? blueprints = null,Object? questions = null,Object? setup = freezed,Object? elsewhere = null,Object? listLoading = null,Object? listError = freezed,Object? listSyncedMs = null,Object? openName = null,Object? snapshot = freezed,Object? spec = freezed,Object? openLoading = null,Object? openError = freezed,Object? openSyncedMs = null,Object? busy = null,Object? uncertain = null,Object? online = null,Object? capabilities = null,Object? demo = null,}) {
   return _then(_PipelineState(
 root: null == root ? _self.root : root // ignore: cast_nullable_to_non_nullable
 as String,blueprints: null == blueprints ? _self.blueprints : blueprints // ignore: cast_nullable_to_non_nullable
 as List<BlueprintSummary>,questions: null == questions ? _self.questions : questions // ignore: cast_nullable_to_non_nullable
-as List<InterviewQuestion>,elsewhere: null == elsewhere ? _self.elsewhere : elsewhere // ignore: cast_nullable_to_non_nullable
+as List<InterviewQuestion>,setup: freezed == setup ? _self.setup : setup // ignore: cast_nullable_to_non_nullable
+as AgentSetup?,elsewhere: null == elsewhere ? _self.elsewhere : elsewhere // ignore: cast_nullable_to_non_nullable
 as Map<String, PipelineList>,listLoading: null == listLoading ? _self.listLoading : listLoading // ignore: cast_nullable_to_non_nullable
 as bool,listError: freezed == listError ? _self.listError : listError // ignore: cast_nullable_to_non_nullable
 as String?,listSyncedMs: null == listSyncedMs ? _self.listSyncedMs : listSyncedMs // ignore: cast_nullable_to_non_nullable

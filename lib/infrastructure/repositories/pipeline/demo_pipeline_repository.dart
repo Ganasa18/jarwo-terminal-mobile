@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:jarwo_terminal_mobile/core/utils/json.dart';
@@ -8,7 +7,9 @@ import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_action.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_opened.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/ui_manifest.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/work_log.dart';
 import 'package:jarwo_terminal_mobile/domain/repositories/pipeline/pipeline_repository.dart';
+import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/demo_log.dart';
 
 /// Sample Pipeline for trying the screens before the PC supports them
 /// (`--dart-define=JARWO_PIPELINE_DEMO=true`). The app labels it as demo
@@ -23,6 +24,7 @@ class DemoPipelineRepository implements PipelineRepository {
   final _events = StreamController<Json>.broadcast();
   final Map<String, Json> _blueprints = {};
   final Map<String, ActionOutcome> _done = {};
+  late final _log = DemoLog(_now);
   int _revision = 1, _questionId = 40;
 
   @override
@@ -193,12 +195,7 @@ class DemoPipelineRepository implements PipelineRepository {
           ],
         ),
         'cards': <Json>[],
-        'orch': {
-          'running': false,
-          'agent': '',
-          'parallel': 2,
-          'log': <String>[],
-        },
+        'orch': {'running': false},
         'settings': {
           'reviewers': {
             'prd': ['codex', 'claude'],
@@ -206,8 +203,6 @@ class DemoPipelineRepository implements PipelineRepository {
             'ui': ['claude', 'codex'],
           },
           'generator': 'codex',
-          'worker': 'claude',
-          'parallel': 3,
         },
       },
     };
@@ -277,22 +272,12 @@ class DemoPipelineRepository implements PipelineRepository {
           _card('BIL-20', 'Ekspor tagihan ke CSV', 'backlog', priority: 'P3'),
           _card('BIL-21', 'Pengingat jatuh tempo', 'backlog'),
         ],
-        'orch': {
-          'running': true,
-          'agent': 'codex',
-          'parallel': 3,
-          'log': [
-            '09:20 Orchestrator mulai: 3 paralel, agen codex',
-            '09:29 BIL-12 → selesai',
-          ],
-        },
+        'orch': {'running': true},
         'settings': {
           'reviewers': {
             'prd': ['codex', 'claude'],
           },
           'generator': 'codex',
-          'worker': 'codex',
-          'parallel': 3,
         },
       },
     };
@@ -312,12 +297,7 @@ class DemoPipelineRepository implements PipelineRepository {
         ),
         'ui': _review(''),
         'cards': <Json>[],
-        'orch': {
-          'running': false,
-          'agent': '',
-          'parallel': 1,
-          'log': <String>[],
-        },
+        'orch': {'running': false},
         'settings': <String, dynamic>{},
       },
     };
@@ -334,12 +314,7 @@ class DemoPipelineRepository implements PipelineRepository {
         'alur': _review(''),
         'ui': _review(''),
         'cards': <Json>[],
-        'orch': {
-          'running': false,
-          'agent': '',
-          'parallel': 1,
-          'log': <String>[],
-        },
+        'orch': {'running': false},
         'settings': <String, dynamic>{},
       },
     };
@@ -484,7 +459,11 @@ class DemoPipelineRepository implements PipelineRepository {
         }),
       );
     }
-    return PipelineList(rows, questions);
+    return PipelineList(
+      rows,
+      questions,
+      AgentSetup.fromJson({'mode': 'dark', 'workers': 2, 'reviewers': 2}),
+    );
   }
 
   @override
@@ -556,6 +535,16 @@ class DemoPipelineRepository implements PipelineRepository {
         {'from': 'E', 'to': 'B', 'end': 'arrow'},
       ],
     });
+  }
+
+  @override
+  Future<List<BoardLog>> logs(String root) async =>
+      _log.all(root, 'billing-v2');
+
+  @override
+  Future<CardLog> cardLog(String root, String name, String id) async {
+    final card = objects(_p(name)['cards']).firstWhere((c) => c['id'] == id);
+    return _log.card(id, text(card, 'title'));
   }
 
   @override
@@ -637,12 +626,7 @@ class DemoPipelineRepository implements PipelineRepository {
           'alur': _review(''),
           'ui': _review(''),
           'cards': <Json>[],
-          'orch': {
-            'running': false,
-            'agent': '',
-            'parallel': 1,
-            'log': <String>[],
-          },
+          'orch': {'running': false},
           'settings': <String, dynamic>{},
         },
       };
@@ -802,10 +786,9 @@ class DemoPipelineRepository implements PipelineRepository {
           if ((p['cards'] as List).isEmpty) {
             throw StateError('Belum ada issue di Kanban.');
           }
-          orch['agent'] = text(a, 'agent');
-          orch['parallel'] = number(a, 'parallel').clamp(1, maxParallel);
         }
         orch['running'] = a['run'] == true;
+        _log.add(_now, '', a['run'] == true ? 'started' : 'stopped', ['2']);
       case 'pipeline_cards_clear':
         final orch = p['orch'] as Json;
         final cards = p['cards'] as List;
@@ -816,10 +799,6 @@ class DemoPipelineRepository implements PipelineRepository {
           );
         }
         cards.clear();
-      case 'pipeline_settings_save':
-        final settings = AgentSettings.fromJson(a['settings'] as Json);
-        if (settings.problem != null) throw StateError(settings.problem!);
-        p['settings'] = jsonDecode(jsonEncode(settings.toJson()));
       default:
         throw StateError('Tindakan tidak dikenal: $type');
     }

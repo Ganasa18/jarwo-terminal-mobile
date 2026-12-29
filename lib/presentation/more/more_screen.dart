@@ -42,7 +42,7 @@ class MoreScreen extends StatelessWidget {
               'Blueprint dan pipeline',
               'Blueprints and pipeline',
             ),
-            onTap: () => push(const BlueprintListRoute()),
+            onTap: () => push(BlueprintListRoute()),
           ),
           if (state.capabilities.contains('files'))
             _Item(

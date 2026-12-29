@@ -11,6 +11,7 @@ import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_caps.dart'
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_opened.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_steps.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/ui_manifest.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/work_log.dart';
 import 'package:jarwo_terminal_mobile/domain/models/terminal/saved_pc.dart';
 import 'package:jarwo_terminal_mobile/domain/repositories/credential/credential_repository.dart';
 import 'package:jarwo_terminal_mobile/domain/repositories/pipeline/pipeline_repository.dart';
@@ -82,7 +83,7 @@ Json _opened({
     'alur': _review('disetujui'),
     'ui': ui ?? _review('belum', mode: ''),
     'cards': cards,
-    'orch': {'running': false, 'parallel': 1, 'log': <String>[]},
+    'orch': {'running': false},
     'settings': <String, Object>{},
   },
   'gates': {'prd': null, 'alur': null, 'ui': null, 'issues': null, ...gates},
@@ -115,6 +116,11 @@ class _FakeApi implements PipelineRepository {
   @override
   Future<FlowDiagram> diagram(String root, String name, String diagram) async =>
       FlowDiagram.fromJson(const {});
+  @override
+  Future<List<BoardLog>> logs(String root) async => const [];
+  @override
+  Future<CardLog> cardLog(String root, String name, String id) async =>
+      CardLog.fromJson(const {});
   @override
   Future<void> subscribe(String root, String name) async {}
   @override
@@ -203,26 +209,6 @@ void main() {
         'chain': ['ISS-001'],
       });
       expect(chain.moveBlock(chain.card('ISS-002')!, 'selesai'), isNull);
-    });
-
-    test('settings need 2–5 reviewers per vote', () {
-      expect(
-        const AgentSettings(
-          reviewers: {
-            'prd': ['codex'],
-          },
-        ).problem,
-        isNotNull,
-      );
-      expect(
-        const AgentSettings(
-          reviewers: {
-            'prd': ['codex', 'claude'],
-          },
-        ).problem,
-        isNull,
-      );
-      expect(const AgentSettings(reviewers: {'prd': []}).problem, isNull);
     });
   });
 

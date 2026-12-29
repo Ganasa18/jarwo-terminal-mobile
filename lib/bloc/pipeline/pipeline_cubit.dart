@@ -134,10 +134,15 @@ class PipelineCubit extends SafeCubit<PipelineState> {
         root: root,
         blueprints: known?.blueprints ?? const [],
         questions: known?.questions ?? const [],
+        setup: known?.setup,
         elsewhere: {
           ...state.elsewhere,
           if (state.root.isNotEmpty)
-            state.root: PipelineList(state.blueprints, state.questions),
+            state.root: PipelineList(
+              state.blueprints,
+              state.questions,
+              state.setup,
+            ),
         }..remove(root),
         openName: '',
         snapshot: null,
@@ -161,6 +166,7 @@ class PipelineCubit extends SafeCubit<PipelineState> {
         state.copyWith(
           blueprints: list.blueprints,
           questions: list.questions,
+          setup: list.setup,
           listLoading: false,
           listSyncedMs: _clock(),
         ),

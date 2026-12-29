@@ -42,7 +42,7 @@ Semua gambar memakai data contoh.
 
 | Sesi | Chat | Inbox | Tugas |
 | --- | --- | --- | --- |
-| ![Daftar sesi](docs/screenshots/hp-sesi.png) | ![Chat dengan agen](docs/screenshots/hp-chat.png) | ![Inbox dengan yang butuh kamu di atas](docs/screenshots/inbox/inbox-id.png) | ![Lane papan Kanban](docs/screenshots/inbox/tasks-id.png) |
+| ![Daftar sesi](docs/screenshots/hp-sesi.png) | ![Chat dengan agen](docs/screenshots/hp-chat.png) | ![Inbox dengan yang butuh kamu di atas](docs/screenshots/inbox/inbox-id.png) | ![Lane papan Kanban](docs/screenshots/run-log/tasks-id.png) |
 | Sesi yang butuh jawaban tampil paling atas. | Baca langkah agen, balas, atau antrekan pesan. | Yang butuh kamu tebal di atas, lalu kabar terbaru tiap tugas. | Lane yang sama dengan papan di PC, dari Backlog sampai Terblokir. |
 
 #### Setujui atau tolak dengan satu geseran
@@ -51,6 +51,13 @@ Semua gambar memakai data contoh.
 | --- | --- | --- | --- |
 | ![Hasil dan riwayat tugas](docs/screenshots/inbox/task-id.png) | ![Cincin terisi mengikuti geseran](docs/screenshots/inbox/swipe-id.png) | ![Menyetujui](docs/screenshots/inbox/approving-id.png) | ![Alasan revisi](docs/screenshots/inbox/reason-id.png) |
 | Hasil, riwayat worker, reviewer, dan QA, lalu file dan chatnya. | Hanya cincin penuh yang memutuskan. Lepas lebih awal, tidak ada yang terkirim. | Halaman tertutup sampai PC menjawab. Kalau PC menolak, cairannya turun lagi. | Pilih alasan atau tulis catatan untuk worker. |
+
+#### Jalankan agen, dan lihat apa yang terjadi di baliknya
+
+| Blueprint | Semua log | Log satu tugas |
+| --- | --- | --- |
+| ![Blueprint berjalan dengan tombol Jeda](docs/screenshots/run-log/blueprint-id.png) | ![Log semua blueprint seperti terminal](docs/screenshots/run-log/log-id.png) | ![Log satu tugas dengan perintah agennya](docs/screenshots/run-log/log-task-id.png) |
+| Satu tap untuk menjalankan atau menjeda. Setelannya dari PC. | Baris terbaru di bawah, lalu agen yang sedang bekerja. | Tap kode tugas: perintah, tes, file, lama, dan token. |
 
 #### Terima atau kembalikan perubahan agen
 

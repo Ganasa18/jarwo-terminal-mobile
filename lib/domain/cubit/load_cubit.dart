@@ -21,14 +21,18 @@ abstract class LoadCubit<T> extends SafeCubit<LoadState<T>> {
   Future<T> fetch();
 
   /// Asks again. Only the newest question's answer counts.
-  Future<void> load() async {
+  /// [quiet]: what is there stays while the PC answers, also when it fails.
+  Future<void> load({bool quiet = false}) async {
     final generation = ++_generation;
-    emit(LoadState<T>.loading());
+    final keep = quiet && state is Ready<T>;
+    if (!keep) emit(LoadState<T>.loading());
     try {
       final data = await fetch();
       if (generation == _generation) emit(LoadState<T>.ready(data));
     } on Object catch (error) {
-      if (generation == _generation) emit(LoadState<T>.failed(error));
+      if (generation == _generation && !keep) {
+        emit(LoadState<T>.failed(error));
+      }
     }
   }
 }

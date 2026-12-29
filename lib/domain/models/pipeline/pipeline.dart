@@ -24,7 +24,7 @@ const cardStatuses = [
 const cardPriorities = ['P0', 'P1', 'P2', 'P3'];
 const verdicts = ['setuju', 'revisi', 'tolak'];
 const owner = 'pemilik';
-const maxCards = 80, maxParallel = 4, minReviewers = 2, maxReviewers = 5;
+const maxCards = 80, minReviewers = 2, maxReviewers = 5;
 
 class PipelineVote {
   PipelineVote.fromJson(Json j)
@@ -155,84 +155,21 @@ class PipelineCard {
 }
 
 class Orchestrator {
-  Orchestrator.fromJson(Json j)
-    : running = j['running'] == true,
-      agent = text(j, 'agent'),
-      parallel = number(j, 'parallel'),
-      log = strings(j['log']);
+  Orchestrator.fromJson(Json j) : running = j['running'] == true;
   final bool running;
-  final String agent;
-  final int parallel;
-  final List<String> log;
 }
 
+/// The agents the PC suggests for a review and the Issue Generator. How the
+/// tasks run is set on the PC alone ([AgentSetup]).
 class AgentSettings {
-  const AgentSettings({
-    this.reviewers = const {},
-    this.generator = '',
-    this.worker = '',
-    this.parallel = 1,
-  });
+  AgentSettings.fromJson(Json j)
+    : _reviewers = j['reviewers'] is Json ? j['reviewers'] as Json : const {},
+      generator = text(j, 'generator');
 
-  factory AgentSettings.fromJson(Json j) => AgentSettings(
-    reviewers: {
-      for (final stage in reviewStages)
-        if (j['reviewers'] is Json)
-          stage: strings((j['reviewers'] as Json)[stage]),
-    },
-    generator: text(j, 'generator'),
-    worker: text(j, 'worker'),
-    parallel: number(j, 'parallel').clamp(1, maxParallel),
-  );
+  final Json _reviewers;
+  final String generator;
 
-  final Map<String, List<String>> reviewers;
-  final String generator, worker;
-  final int parallel;
-
-  List<String> reviewersFor(String stage) => reviewers[stage] ?? const [];
-
-  AgentSettings copy({
-    Map<String, List<String>>? reviewers,
-    String? generator,
-    String? worker,
-    int? parallel,
-  }) => AgentSettings(
-    reviewers: reviewers ?? this.reviewers,
-    generator: generator ?? this.generator,
-    worker: worker ?? this.worker,
-    parallel: parallel ?? this.parallel,
-  );
-
-  Json toJson() => {
-    'reviewers': reviewers,
-    'generator': generator,
-    'worker': worker,
-    'parallel': parallel,
-  };
-
-  /// The same check the PC makes (`settings_save`).
-  String? get problem {
-    for (final list in reviewers.values) {
-      if (list.isNotEmpty &&
-          (list.length < minReviewers || list.length > maxReviewers)) {
-        return 'Setiap voting memerlukan 2–5 reviewer.';
-      }
-    }
-    return null;
-  }
-
-  @override
-  bool operator ==(Object other) =>
-      other is AgentSettings &&
-      other.generator == generator &&
-      other.worker == worker &&
-      other.parallel == parallel &&
-      reviewStages.every(
-        (s) => reviewersFor(s).join(',') == other.reviewersFor(s).join(','),
-      );
-
-  @override
-  int get hashCode => Object.hash(generator, worker, parallel);
+  List<String> reviewersFor(String stage) => strings(_reviewers[stage]);
 }
 
 class UserFlow {

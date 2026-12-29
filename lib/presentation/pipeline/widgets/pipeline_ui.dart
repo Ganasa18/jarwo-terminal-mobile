@@ -4,7 +4,6 @@ import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
 import 'package:jarwo_terminal_mobile/core/components/badge/agent_badge.dart';
-import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_action.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_caps.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_steps.dart';
@@ -211,55 +210,6 @@ class StepBadge extends StatelessWidget {
           ),
         ),
       },
-    );
-  }
-}
-
-/// PRD · Alur · UI · Issues as four short bars, for the blueprint list.
-class GateStrip extends StatelessWidget {
-  const GateStrip(this.blueprint, {super.key});
-  final BlueprintSummary blueprint;
-
-  @override
-  Widget build(BuildContext context) {
-    final issues = blueprint.cardsTotal > 0
-        ? (blueprint.finished ? 'disetujui' : 'berjalan')
-        : '';
-    final parts = [
-      for (final s in reviewStages)
-        (stageLabel(context, s), blueprint.status(s)),
-      ('Issues', issues),
-    ];
-    return Row(
-      children: [
-        for (final (i, (label, status)) in parts.indexed) ...[
-          if (i > 0) const SizedBox(width: 6),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: status.isEmpty || status == 'belum'
-                        ? Theme.of(context).colorScheme.outlineVariant
-                        : reviewColor(context, status),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ],
     );
   }
 }

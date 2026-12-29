@@ -2,6 +2,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_opened.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/uncertain_action.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/work_log.dart';
 
 part 'pipeline_state.freezed.dart';
 
@@ -16,6 +17,9 @@ abstract class PipelineState with _$PipelineState {
 
     /// Interview questions waiting in this workspace.
     @Default(<InterviewQuestion>[]) List<InterviewQuestion> questions,
+
+    /// How this workspace's agents are set up on the PC; null when unknown.
+    AgentSetup? setup,
 
     /// The other workspaces' lists by path, for Activity.
     @Default(<String, PipelineList>{}) Map<String, PipelineList> elsewhere,

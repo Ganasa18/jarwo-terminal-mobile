@@ -8,6 +8,7 @@ import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_action.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_opened.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/ui_manifest.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/work_log.dart';
 import 'package:jarwo_terminal_mobile/domain/repositories/pc/pc_client.dart';
 import 'package:jarwo_terminal_mobile/domain/repositories/pipeline/pipeline_repository.dart';
 
@@ -28,6 +29,9 @@ class PipelineRepositoryImpl implements PipelineRepository {
     return PipelineList(
       objects(frame['blueprints']).map(BlueprintSummary.fromJson).toList(),
       objects(frame['questions']).map(InterviewQuestion.fromJson).toList(),
+      frame['setup'] is Json
+          ? AgentSetup.fromJson(frame['setup'] as Json)
+          : null,
     );
   }
 
@@ -77,6 +81,24 @@ class PipelineRepositoryImpl implements PipelineRepository {
     final doc = frame['diagram'];
     return FlowDiagram.fromJson(doc is Json ? doc : const {});
   }
+
+  @override
+  Future<List<BoardLog>> logs(String root) async {
+    final frame = await _client.request('pipeline_log', {'root': root});
+    return [
+      for (final b in objects(frame['boards'])) BoardLog.fromJson(root, b),
+    ];
+  }
+
+  @override
+  Future<CardLog> cardLog(String root, String name, String id) async =>
+      CardLog.fromJson(
+        await _client.request('pipeline_log', {
+          'root': root,
+          'name': name,
+          'id': id,
+        }),
+      );
 
   @override
   Future<void> subscribe(String root, String name) =>

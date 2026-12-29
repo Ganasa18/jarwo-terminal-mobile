@@ -4,8 +4,8 @@ import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 
 /// The workspaces of the PC. The picked one is what Tasks, QA and the
-/// blueprints are about from then on.
-Future<void> pickWorkspace(BuildContext context) async {
+/// blueprints are about from then on. False when none was picked.
+Future<bool> pickWorkspace(BuildContext context) async {
   final pipeline = context.read<PipelineCubit>();
   final picked = await showModalBottomSheet<String>(
     context: context,
@@ -20,6 +20,7 @@ Future<void> pickWorkspace(BuildContext context) async {
     ),
   );
   if (picked != null) pipeline.selectRoot(picked);
+  return picked != null;
 }
 
 List<Widget> workspaceRows(BuildContext context, ValueChanged<String> onPick) {

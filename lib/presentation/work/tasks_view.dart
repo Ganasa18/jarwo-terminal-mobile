@@ -5,7 +5,9 @@ import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_caps.dart'
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/work_card.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/run_agents.dart';
 import 'package:jarwo_terminal_mobile/presentation/work/widgets/work_item.dart';
+import 'package:jarwo_terminal_mobile/presentation/work/widgets/work_menu.dart';
 import 'package:jarwo_terminal_mobile/presentation/work/widgets/work_row.dart';
 import 'package:jarwo_terminal_mobile/presentation/work/widgets/work_scope.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
@@ -30,7 +32,8 @@ class TasksView extends StatefulWidget {
 }
 
 class _TasksViewState extends State<TasksView> {
-  final _folded = {'selesai'};
+  /// What is worked on or waits for the owner comes first.
+  final _folded = {'backlog', 'selesai'};
 
   @override
   Widget build(BuildContext context) {
@@ -50,6 +53,8 @@ class _TasksViewState extends State<TasksView> {
     final empty = lanes.values.every((v) => v.isEmpty);
     final rows = <Widget Function()>[
       () => const PipelineNotices(),
+      if (boardsOf(scope) case final boards when boards.isNotEmpty)
+        () => _Agents(scope, boards),
       if (empty)
         () => _nothing(context)
       else
@@ -130,8 +135,11 @@ class _TasksViewState extends State<TasksView> {
   Widget _task(BuildContext context, WorkItem item) {
     final l = context.interfaceLanguage;
     final c = item.card!;
+    final minutes = widget.scope.terminal.session(c.session)?.minutes ?? 0;
     final note = c.forOwner
         ? l.text('butuh kamu', 'needs you')
+        : c.status == 'dikerjakan' && minutes > 0
+        ? l.text('$minutes menit', '$minutes min')
         : c.status != 'selesai' && c.revisions > 0
         ? l.text('revisi ${c.revisions}', 'changes ${c.revisions}')
         : '';
@@ -208,4 +216,66 @@ class _TasksViewState extends State<TasksView> {
     padding: const EdgeInsets.only(top: 40),
     child: EmptyMessage(text, icon: icon),
   );
+}
+
+/// Whether the agents run, how far they are, and one tap to change it.
+class _Agents extends StatelessWidget {
+  const _Agents(this.scope, this.boards);
+  final WorkScope scope;
+  final List<Board> boards;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.interfaceLanguage;
+    final running = boards.where((b) => b.$2.running).toList();
+    final idle = boards.where((b) => !b.$2.finished).toList();
+    final done = boards.fold(0, (n, b) => n + b.$2.cardsDone);
+    final all = boards.fold(0, (n, b) => n + b.$2.cardsTotal);
+    final on = running.isEmpty ? idle : running;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 10, 16, 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      running.isNotEmpty
+                          ? l.text('Berjalan', 'Running')
+                          : idle.isEmpty
+                          ? l.text('Selesai', 'Done')
+                          : l.text('Berhenti', 'Stopped'),
+                      style: rowTitle.copyWith(
+                        color: running.isEmpty
+                            ? null
+                            : AppColors.ink(context, AppColors.busy),
+                      ),
+                    ),
+                    Text(
+                      l.text('$done dari $all selesai', '$done of $all done'),
+                      style: rowDetail(context).copyWith(fontSize: 14),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              if (on.isNotEmpty)
+                RunButton(
+                  running: running.isNotEmpty,
+                  on: [for (final b in on) (b.$1, b.$2.name)],
+                  pick: (context) async {
+                    final b = await pickBoard(context, scope, on);
+                    return b == null ? null : (b.$1, b.$2.name);
+                  },
+                ),
+            ],
+          ),
+        ),
+        const Divider(height: 1, indent: 16, endIndent: 16),
+      ],
+    );
+  }
 }
