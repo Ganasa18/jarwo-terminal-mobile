@@ -225,6 +225,9 @@ class _SessionScreenState extends State<SessionScreen> {
     final frame = await _client.request('image', {
       'path': path,
     }, const Duration(minutes: 1));
+    if (text(frame, 'message') == 'gambar tidak ditemukan di PC') {
+      throw const MissingChatImage();
+    }
     final data = text(frame, 'data');
     return data.isEmpty ? null : base64Decode(data);
   }
@@ -539,6 +542,7 @@ class _SessionScreenState extends State<SessionScreen> {
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 760),
                       child: ChatView(
+                        onChanges: _reviews.openChanges,
                         items: _designs.items(
                           _tests.items(_qa.items(view.items)),
                           transcript: view.transcript != null,

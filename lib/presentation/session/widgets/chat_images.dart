@@ -6,11 +6,21 @@ import 'package:flutter/material.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/chat.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 
+/// The PC has no such file: not made yet, or gone.
+class MissingChatImage implements Exception {
+  const MissingChatImage();
+}
+
 /// Session cache of encoded originals. Evicted uploads can be read from PC.
 class ChatImages {
-  ChatImages(this._fetch, {this.maxBytes = 24 * 1024 * 1024});
+  ChatImages(
+    this._fetch, {
+    this.maxBytes = 24 * 1024 * 1024,
+    DateTime Function() now = DateTime.now,
+  }) : _now = now;
 
   final int maxBytes;
+  final DateTime Function() _now;
   int _size = 0;
   final Future<Uint8List?> Function(String path) _fetch;
   final _bytes = <String, Uint8List>{};
@@ -31,6 +41,18 @@ class ChatImages {
       _picked.remove(first);
       _checked.remove(first);
     }
+  }
+
+  /// Since when the PC says it has no such file.
+  final _missing = <String, DateTime>{};
+  bool missing(String path) => _missing.containsKey(path);
+
+  /// An agent often names a picture before it is made. After a while it is
+  /// taken for gone.
+  static const patience = Duration(minutes: 2);
+  bool awaited(String path) {
+    final since = _missing[path];
+    return since != null && _now().difference(since) < patience;
   }
 
   final _picked = <String>{};
@@ -55,13 +77,25 @@ class ChatImages {
     if (last != null && DateTime.now().difference(last).inSeconds < 15) {
       return Future.value(null);
     }
-    if (_checked.length >= 128) _checked.remove(_checked.keys.first);
+    if (_checked.length >= 128) {
+      _missing.remove(_checked.keys.first);
+      _checked.remove(_checked.keys.first);
+    }
     _checked[path] = DateTime.now();
     return _loads[path] = _fetch(path)
-        .then((bytes) {
-          if (bytes != null) _store(path, bytes);
-          return bytes;
-        }, onError: (Object _) => null)
+        .then(
+          (bytes) {
+            _missing.remove(path);
+            if (bytes != null) _store(path, bytes);
+            return bytes;
+          },
+          onError: (Object error) {
+            error is MissingChatImage
+                ? _missing.putIfAbsent(path, _now)
+                : _missing.remove(path);
+            return null;
+          },
+        )
         .whenComplete(() {
           _loads.remove(path);
         });
@@ -125,8 +159,42 @@ class _ChatAttachmentState extends State<ChatAttachment> {
   @override
   void initState() {
     super.initState();
-    _future = images.load(path);
+    _future = _load();
     _revalidate();
+  }
+
+  void _ask() {
+    final next = _load(retry: true);
+    setState(() {
+      _future = next;
+    });
+  }
+
+  Timer? _again;
+
+  /// Asks again by itself while the PC does not have the file yet; the
+  /// longer it takes, the less often.
+  Future<Uint8List?> _load({bool retry = false}) {
+    _again?.cancel();
+    final file = path, cache = images;
+    final future = retry ? cache.retry(file) : cache.load(file);
+    unawaited(
+      future.then((bytes) {
+        final still = mounted && path == file && images == cache;
+        if (!still || bytes != null || !cache.missing(file)) return;
+        _again?.cancel();
+        _again = Timer(Duration(seconds: cache.awaited(file) ? 3 : 30), () {
+          if (mounted) _ask();
+        });
+      }),
+    );
+    return future;
+  }
+
+  @override
+  void dispose() {
+    _again?.cancel();
+    super.dispose();
   }
 
   void _revalidate() {
@@ -140,7 +208,7 @@ class _ChatAttachmentState extends State<ChatAttachment> {
   @override
   void didUpdateWidget(ChatAttachment old) {
     super.didUpdateWidget(old);
-    if (old.path != path || old.images != images) _future = images.load(path);
+    if (old.path != path || old.images != images) _future = _load();
   }
 
   @override
@@ -153,12 +221,13 @@ class _ChatAttachmentState extends State<ChatAttachment> {
       builder: (context, snap) => snap.data != null
           ? _thumb(context, snap.data!)
           : InkWell(
-              onTap: snap.connectionState == ConnectionState.done
-                  ? () => setState(() => _future = images.retry(path))
-                  : null,
+              onTap: snap.connectionState == ConnectionState.done ? _ask : null,
               child: _placeholder(
                 context,
-                loading: snap.connectionState != ConnectionState.done,
+                loading:
+                    images.awaited(path) ||
+                    !images.missing(path) &&
+                        snap.connectionState != ConnectionState.done,
               ),
             ),
     );
@@ -191,41 +260,90 @@ class _ChatAttachmentState extends State<ChatAttachment> {
   Widget _placeholder(BuildContext context, {required bool loading}) {
     final scheme = Theme.of(context).colorScheme;
     final name = path.split(RegExp(r'[\\/]')).last;
+    final late = images.missing(path);
+    // A small thumbnail has no room for words.
+    final roomy = width >= 200;
+    const bold = TextStyle(fontSize: 14, fontWeight: FontWeight.w600);
+    final small = TextStyle(
+      fontSize: 13.5,
+      height: 1.35,
+      color: scheme.onSurfaceVariant,
+    );
     return Container(
-      width: loading ? width : null,
+      width: loading || roomy ? width : null,
       height: loading ? _height : null,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
+        color: scheme.surfaceContainerLow,
         border: Border.all(color: scheme.outlineVariant),
         borderRadius: BorderRadius.circular(12),
       ),
       child: loading
-          ? const Center(
-              child: SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
+          ? Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.4,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    if (late && roomy) ...[
+                      const SizedBox(height: 10),
+                      Text(name, style: bold),
+                      Text(
+                        context.uiText(
+                          'Muncul sendiri begitu jadi',
+                          'Appears when it is ready',
+                        ),
+                        style: small,
+                      ),
+                    ],
+                  ],
+                ),
               ),
             )
           : Row(
-              mainAxisSize: MainAxisSize.min,
+              mainAxisSize: roomy ? MainAxisSize.max : MainAxisSize.min,
               children: [
                 Icon(
-                  Icons.image_outlined,
-                  size: 16,
+                  late ? Icons.hide_image_outlined : Icons.image_outlined,
+                  size: 21,
                   color: scheme.onSurfaceVariant,
                 ),
-                const SizedBox(width: 6),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 180),
-                  child: Text(
-                    context.uiText('$name · Coba lagi', '$name · Try again'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12.5),
+                const SizedBox(width: 12),
+                Flexible(
+                  fit: roomy ? FlexFit.tight : FlexFit.loose,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: bold,
+                      ),
+                      Text(
+                        late
+                            ? context.uiText('Tidak ada di PC', 'Not on the PC')
+                            : context.uiText('Gagal dimuat', 'Could not load'),
+                        style: small,
+                      ),
+                    ],
                   ),
                 ),
+                if (!late) ...[
+                  const SizedBox(width: 10),
+                  Text(
+                    context.uiText('Coba lagi', 'Try again'),
+                    style: bold.copyWith(color: scheme.onSurface),
+                  ),
+                ],
               ],
             ),
     );

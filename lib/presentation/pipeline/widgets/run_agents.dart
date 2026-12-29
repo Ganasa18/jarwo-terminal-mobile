@@ -63,11 +63,7 @@ class RunButton extends StatelessWidget {
           : context.uiText('Jalankan', 'Run'),
     );
     final icon = busy
-        ? const SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          )
+        ? const BusyMark()
         : Icon(running ? Icons.pause : Icons.play_arrow, size: 20);
     return running
         ? FilledButton.tonalIcon(onPressed: press, icon: icon, label: label)

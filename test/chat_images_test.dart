@@ -8,6 +8,116 @@ import 'package:jarwo_terminal_mobile/presentation/session/widgets/chat_images.d
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/chat_view.dart';
 
 void main() {
+  testWidgets(
+    'unfinished edits appear in chat without a prompt and yield to a review',
+    (tester) async {
+      final items = [
+        ChatItem(
+          ChatKind.tool,
+          '{"file_path":"a.dart","content":"cut',
+          name: 'Write',
+        ),
+        ChatItem(
+          ChatKind.tool,
+          '*** Update File: a.dart\n*** Add File: b.dart',
+          name: 'apply_patch',
+        ),
+        ChatItem(ChatKind.agent, 'Working'),
+      ];
+      expect(liveChanges(items).values.single, ['a.dart', 'b.dart']);
+      var opened = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ChatView(
+              items: items,
+              images: ChatImages((_) async => null),
+              busy: true,
+              status: '',
+              elapsed: '',
+              empty: '',
+              onChanges: () => opened = true,
+            ),
+          ),
+        ),
+      );
+      expect(find.text('2 file diubah'), findsOneWidget);
+      await tester.tap(find.text('Tinjau'));
+      expect(opened, isTrue);
+      items.add(
+        ChatItem(
+          ChatKind.tool,
+          '',
+          review: {
+            'turn': 't',
+            'files': [
+              {'path': 'a.dart'},
+            ],
+          },
+        ),
+      );
+      expect(liveChanges(items), isEmpty);
+      items.addAll([
+        ChatItem(ChatKind.user, 'next'),
+        ChatItem(ChatKind.tool, 'c.dart', name: 'edit_file'),
+      ]);
+      expect(liveChanges(items).values.single, ['c.dart']);
+    },
+  );
+
+  testWidgets(
+    'a missing image retries while visible and stops on a connection error',
+    (tester) async {
+      var calls = 0;
+      final images = ChatImages((_) async {
+        if (++calls == 1) throw const MissingChatImage();
+        throw StateError('offline');
+      });
+      await tester.pumpWidget(
+        MaterialApp(home: Scaffold(body: ChatAttachment('late.png', images))),
+      );
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump();
+      expect(calls, 2);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      await tester.pump(const Duration(seconds: 30));
+      expect(calls, 2);
+    },
+  );
+
+  testWidgets('a picture that is not made yet comes by itself', (tester) async {
+    var now = DateTime(2026);
+    Uint8List? made;
+    final images = ChatImages((_) async {
+      if (made == null) throw const MissingChatImage();
+      return made;
+    }, now: () => now);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ChatAttachment('out/late.png', images, width: 280, whole: true),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('late.png'), findsOneWidget);
+    expect(find.text('Muncul sendiri begitu jadi'), findsOneWidget);
+    // Nobody waits for ever: then it says so, and still looks now and then.
+    now = now.add(const Duration(minutes: 3));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    expect(find.text('Tidak ada di PC'), findsOneWidget);
+    expect(find.text('Coba lagi'), findsNothing);
+    made = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    );
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pump();
+    expect(find.byType(Image), findsOneWidget);
+  });
+
   const pc = r'C:\Users\Tester\AppData\Local\JarwoTerminal\pasted\123.png';
   const temp = r'C:\Temp Folder\codex-clipboard-72ZO7V.png';
   const hp = r'C:\work\app\.jarwo\attachments\1-photo.jpg';

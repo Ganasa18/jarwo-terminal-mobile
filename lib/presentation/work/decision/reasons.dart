@@ -23,6 +23,12 @@ class Reasons extends StatefulWidget {
   final VoidCallback onCancel;
   final ValueChanged<String> onSend;
 
+  /// What it stands on, in the colour of a no.
+  static Color ground(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xff33212a)
+      : const Color(0xfffbeaee);
+
   @override
   State<Reasons> createState() => _ReasonsState();
 }
@@ -46,7 +52,30 @@ class _ReasonsState extends State<Reasons> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final edge = Color.alphaBlend(
+      AppColors.qa.withValues(alpha: .45),
+      Reasons.ground(context),
+    );
+    final scheme = theme.colorScheme.copyWith(
+      primary: AppColors.ink(context, AppColors.qa),
+      outline: edge,
+      outlineVariant: edge,
+    );
+    return Theme(
+      data: theme.copyWith(
+        colorScheme: scheme,
+        textSelectionTheme: TextSelectionThemeData(
+          cursorColor: scheme.primary,
+          selectionColor: scheme.primary.withValues(alpha: .35),
+          selectionHandleColor: scheme.primary,
+        ),
+      ),
+      child: _question(context, scheme),
+    );
+  }
+
+  Widget _question(BuildContext context, ColorScheme scheme) {
     final l = context.interfaceLanguage;
     final ready = _answer.isNotEmpty && !widget.busy;
     final edge = OutlineInputBorder(
@@ -54,7 +83,7 @@ class _ReasonsState extends State<Reasons> {
       borderSide: BorderSide(color: scheme.outlineVariant),
     );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 44, 20, 18),
+      padding: const EdgeInsets.fromLTRB(20, 28, 20, 18),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -91,7 +120,7 @@ class _ReasonsState extends State<Reasons> {
                       'Add a note (optional)',
                     ),
               filled: true,
-              fillColor: scheme.surface.withValues(alpha: .55),
+              fillColor: Colors.transparent,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 15,
                 vertical: 14,

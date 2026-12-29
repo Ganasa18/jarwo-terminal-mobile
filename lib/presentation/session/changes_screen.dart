@@ -50,17 +50,32 @@ class _ChangesScreenState extends State<ChangesScreen> {
     _changes = ChangesCubit(pc, widget.sessionId);
     _edits = AgentEditsCubit(pc, widget.sessionId);
     _decides = pc.state.capabilities.contains(AgentEditsCubit.capability);
-    if (!_decides) {
-      unawaited(_changes.load());
-      return;
-    }
-    unawaited(_edits.load(code: true));
-    // The agent may go on, and the PC's window decides on the same list.
+    unawaited(_initialLoad());
     _again = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (_agent && !_edits.state.deciding && _connected) {
-        unawaited(_edits.load(code: true));
+      if (!_connected) return;
+      if (_agent) {
+        if (!_edits.state.deciding && !_edits.state.loading) {
+          unawaited(_edits.load(code: true));
+        }
+      } else if (!_changes.state.loading && _changes.state.open.isEmpty) {
+        unawaited(_changes.load(quiet: true));
       }
     });
+  }
+
+  bool _tabChosen = false;
+  Future<void> _initialLoad() async {
+    if (_decides) {
+      await _edits.load(code: true);
+      if (!mounted ||
+          _tabChosen ||
+          _edits.state.error != null ||
+          _edits.state.files.isNotEmpty) {
+        return;
+      }
+      setState(() => _agent = false);
+    }
+    await _changes.load();
   }
 
   bool get _connected => context.read<TerminalCubit>().state.connected;
@@ -74,6 +89,7 @@ class _ChangesScreenState extends State<ChangesScreen> {
   }
 
   void _show({required bool agent}) {
+    _tabChosen = true;
     if (_agent == agent) return;
     setState(() => _agent = agent);
     unawaited(agent ? _edits.load(code: true) : _changes.load());

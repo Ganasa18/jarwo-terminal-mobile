@@ -41,6 +41,12 @@ Future<void> _tap(WidgetTester t, Finder target) async {
 }
 
 void main() {
+  testWidgets('an empty agent list opens Git changes automatically', (t) async {
+    final pc = EditsPc()..files.clear();
+    await _open(t, pc);
+    expect(find.textContaining('pubspec.lock'), findsOneWidget);
+  });
+
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets('A part is put back, undone, and a file accepted', (t) async {

@@ -264,13 +264,22 @@ class BusyLabel extends StatelessWidget {
   final bool busy;
 
   @override
-  Widget build(BuildContext context) => busy
-      ? const SizedBox(
-          width: 18,
-          height: 18,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        )
-      : Text(label);
+  Widget build(BuildContext context) => busy ? const BusyMark() : Text(label);
+}
+
+/// Work on its way, in the colour of the words it stands for.
+class BusyMark extends StatelessWidget {
+  const BusyMark({super.key});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 18,
+    height: 18,
+    child: CircularProgressIndicator(
+      strokeWidth: 2,
+      color: DefaultTextStyle.of(context).style.color,
+    ),
+  );
 }
 
 /// What the owner sees above a Pipeline screen: offline with cached data,
