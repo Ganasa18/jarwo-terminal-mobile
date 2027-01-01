@@ -45,18 +45,25 @@ Semua gambar memakai data contoh.
 | ![Daftar sesi](docs/screenshots/hp-sesi.png) | ![Chat dengan agen](docs/screenshots/hp-chat.png) | ![Inbox dengan yang butuh kamu di atas](docs/screenshots/inbox/inbox-id.png) | ![Lane papan Kanban](docs/screenshots/marks/tasks-id.png) |
 | Sesi yang butuh jawaban tampil paling atas. | Baca langkah agen, balas, atau antrekan pesan. | Yang butuh kamu tebal di atas, lalu kabar terbaru tiap tugas. | Lane yang sama dengan papan di PC, dari Backlog sampai Terblokir. |
 
+#### Lihat sudah sampai mana
+
+| Dari halaman tugas | Jalur | Langkah | Setelah revisi |
+| --- | --- | --- | --- |
+| ![Baris Pipeline di halaman tugas](docs/screenshots/road/first-task-id.png) | ![Jalur dari Antre sampai Selesai](docs/screenshots/road/first-road-id.png) | ![Langkah di dalam Dikerjakan](docs/screenshots/road/first-stage-id.png) | ![Isi tugas yang berubah](docs/screenshots/road/details-id.png) |
+| Satu baris, satu batang per status. | Berapa langkah lagi ke status berikutnya. | Baru tampil setelah statusnya dibuka. | Yang diubah, di revisi berapa, oleh siapa. |
+
 #### Setujui atau tolak dengan satu geseran
 
 | Buka tugas | Geser | PC mengerjakan | Tolak |
 | --- | --- | --- | --- |
-| ![Hasil dan riwayat tugas](docs/screenshots/inbox/task-id.png) | ![Cincin terisi mengikuti geseran](docs/screenshots/marks/swipe-id.png) | ![Warna naik dari bawah](docs/screenshots/marks/rising-id.png) | ![Alasan revisi](docs/screenshots/marks/reason-id.png) |
+| ![Tugas yang menunggu keputusanmu](docs/screenshots/road/approve-task-id.png) | ![Cincin terisi mengikuti geseran](docs/screenshots/marks/swipe-id.png) | ![Warna naik dari bawah](docs/screenshots/marks/rising-id.png) | ![Alasan revisi](docs/screenshots/marks/reason-id.png) |
 | Hasil, riwayat worker, reviewer, dan QA, lalu file dan chatnya. | Hanya cincin penuh yang memutuskan. Lepas lebih awal, tidak ada yang terkirim. | Halaman tertutup sampai PC menjawab. Kalau PC menolak, cairannya turun lagi. | Pilih alasan atau tulis catatan untuk worker. |
 
 #### Jalankan agen, dan lihat apa yang terjadi di baliknya
 
 | Blueprint | Semua log | Log satu tugas |
 | --- | --- | --- |
-| ![Blueprint berjalan dengan tombol Jeda](docs/screenshots/run-log/blueprint-id.png) | ![Log semua blueprint seperti terminal](docs/screenshots/run-log/log-id.png) | ![Log satu tugas dengan perintah agennya](docs/screenshots/run-log/log-task-id.png) |
+| ![Blueprint berjalan dengan tombol Jeda](docs/screenshots/road/blueprint-id.png) | ![Log semua blueprint seperti terminal](docs/screenshots/run-log/log-id.png) | ![Log satu tugas dengan perintah agennya](docs/screenshots/run-log/log-task-id.png) |
 | Satu tap untuk menjalankan atau menjeda. Setelannya dari PC. | Baris terbaru di bawah, lalu agen yang sedang bekerja. | Tap kode tugas: perintah, tes, file, lama, dan token. |
 
 #### Terima atau kembalikan perubahan agen

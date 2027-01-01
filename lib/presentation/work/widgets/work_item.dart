@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
@@ -10,6 +11,7 @@ import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_state.dart';
 import 'package:jarwo_terminal_mobile/domain/models/activity/decision.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/road.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/work_card.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/agent_permission.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
@@ -30,6 +32,8 @@ class WorkItem {
     this.blueprint = '',
     this.sessions = const {},
     this.card,
+    this.road,
+    this.cards = const [],
     this.permission,
     this.open,
   });
@@ -48,6 +52,11 @@ class WorkItem {
 
   /// What its page shows; without either it [open]s a screen of its own.
   final WorkCard? card;
+
+  /// How far it is, and its issues when they are worked as one; null from an
+  /// older PC.
+  final Road? road;
+  final List<WorkCard> cards;
   final AgentPermission? permission;
   final void Function(BuildContext context)? open;
 
@@ -63,6 +72,8 @@ class WorkItem {
     blueprint: blueprint,
     sessions: sessions,
     card: card,
+    road: road,
+    cards: cards,
     permission: permission,
     open: open,
   );
@@ -122,25 +133,73 @@ String cardState(InterfaceLanguage l, WorkCard c) {
   return 'Backlog';
 }
 
-WorkItem cardItem(
+/// The tasks of a blueprint as its board shows them: issues worked as one
+/// package are one.
+List<WorkItem> cardItems(
+  InterfaceLanguage l,
+  String root,
+  BlueprintSummary blueprint,
+) {
+  final cards = {
+    for (final c in blueprint.cards ?? const <WorkCard>[]) c.id: c,
+  };
+  final roads = blueprint.roads;
+  if (roads == null || roads.isEmpty) {
+    return [
+      for (final c in cards.values)
+        _cardItem(l, root, blueprint.name, [c], null),
+    ];
+  }
+  return [
+    for (final road in roads)
+      if ([for (final id in road.cards) ?cards[id]] case final own
+          when own.isNotEmpty)
+        _cardItem(l, root, blueprint.name, own, road),
+  ];
+}
+
+/// The item that issue [id] is shown as.
+WorkItem? itemOf(
+  InterfaceLanguage l,
+  String root,
+  BlueprintSummary blueprint,
+  String id,
+) => cardItems(
+  l,
+  root,
+  blueprint,
+).where((i) => i.cards.any((c) => c.id == id)).firstOrNull;
+
+WorkItem _cardItem(
   InterfaceLanguage l,
   String root,
   String blueprint,
-  WorkCard c,
-) => WorkItem(
-  key: 'card:$root:$blueprint:${c.id}',
-  title: c.title,
-  state: cardState(l, c),
-  at: c.updated,
-  needsYou: c.forOwner,
-  root: root,
-  blueprint: blueprint,
-  sessions: {
-    for (final s in [c.session, c.reviewer, c.tester])
-      if (s.isNotEmpty) s,
-  },
-  card: c,
-);
+  List<WorkCard> cards,
+  Road? road,
+) {
+  // The issue that needs the owner speaks for its package.
+  final c =
+      cards.where((c) => c.forOwner).firstOrNull ??
+      cards.where((c) => c.id == road?.lead).firstOrNull ??
+      cards.first;
+  return WorkItem(
+    key: 'card:$root:$blueprint:${cards.first.id}',
+    title: road != null && road.merged ? road.name : c.title,
+    state: cardState(l, c),
+    at: cards.map((c) => c.updated).reduce(math.max),
+    needsYou: c.forOwner,
+    root: root,
+    blueprint: blueprint,
+    sessions: {
+      for (final c in cards)
+        for (final s in [c.session, c.reviewer, c.tester])
+          if (s.isNotEmpty) s,
+    },
+    card: c,
+    road: road,
+    cards: cards,
+  );
+}
 
 /// What is older than this many lines is in Tasks.
 const _latest = 60;
@@ -158,8 +217,8 @@ List<WorkItem> inboxItems(
   final permissions = _permissions(l, terminal, now);
   final cards = [
     for (final (root, blueprint) in blueprintsOf(pipeline))
-      for (final c in blueprint.cards ?? const <WorkCard>[])
-        if (c.status != 'backlog') cardItem(l, root, blueprint.name, c),
+      for (final item in cardItems(l, root, blueprint))
+        if (item.card!.status != 'backlog') item,
   ];
   final waiting = [
     ..._questions(context, terminal, pipeline),

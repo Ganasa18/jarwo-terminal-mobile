@@ -24,6 +24,7 @@ import 'helpers/work_pc.dart';
 
 /// A PC that answers a decision when [gate] opens, or refuses it.
 class _Api extends DemoPipelineRepository {
+  _Api({super.roads});
   final sent = <(String, Json)>[];
   Completer<void>? gate = Completer<void>();
   String refusal = '';
@@ -56,10 +57,11 @@ void main() {
     WidgetTester tester,
     WorkPc on, {
     Locale locale = const Locale('id'),
+    bool roads = true,
   }) async {
     SharedPreferences.setMockInitialValues({});
     pc = on;
-    pipeline = PipelineCubit(api = _Api(), pc);
+    pipeline = PipelineCubit(api = _Api(roads: roads), pc);
     addTearDown(() async {
       await pipeline.close();
       await pc.close();
@@ -196,9 +198,8 @@ void main() {
   testWidgets('a full swipe approves the task as it was shown', (tester) async {
     await show(tester, WorkPc());
     await tap(tester, find.text(review));
-    expect(find.text('Riwayat'), findsOneWidget);
-    expect(find.text('Revisi: Nomor 15 digit masih ditolak'), findsOneWidget);
-    expect(find.text('Revisi selesai'), findsOneWidget);
+    expect(find.text('Tinjau, langkah 2 dari 3'), findsOneWidget);
+    expect(find.text('Menunggu kamu'), findsOneWidget);
     // Let go early: nothing is decided.
     var g = await grab(tester, .7);
     await g.up();
@@ -238,6 +239,15 @@ void main() {
     expect(find.byType(WorkItemScreen), findsNothing);
     expect(find.text('Disetujui'), findsOneWidget);
     expect(find.text('Siap disetujui'), findsNothing);
+  });
+
+  testWidgets('a PC without roads tells the raw story', (tester) async {
+    await show(tester, WorkPc(), roads: false);
+    await tap(tester, find.text(review));
+    expect(find.text('Pipeline'), findsNothing);
+    expect(find.text('Riwayat'), findsOneWidget);
+    expect(find.text('Revisi: Nomor 15 digit masih ditolak'), findsOneWidget);
+    expect(find.text('Revisi selesai'), findsOneWidget);
   });
 
   testWidgets('a swipe has one colour, never mixed with the one at rest', (
@@ -319,7 +329,7 @@ void main() {
       ..gate!.complete()
       ..refusal = 'Data berubah di PC. Muat ulang lalu coba lagi.';
     await tap(tester, find.text(review));
-    expect(find.text('Changes finished'), findsOneWidget);
+    expect(find.text('You check it'), findsOneWidget);
     await decide(tester, yes: true);
     expect(find.byType(WorkItemScreen), findsOneWidget);
     expect(find.byKey(const Key('knob')).hitTestable(), findsOneWidget);

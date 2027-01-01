@@ -43,8 +43,8 @@ List<WorkLink> workLinks(BuildContext context, WorkItem item, int? files) {
     if (c != null)
       (
         Icons.article_outlined,
-        l.text('Rincian tugas', 'Task details'),
-        () => _open(context, item, TaskRoute.new),
+        l.text('Detail tugas', 'Task details'),
+        () => unawaited(_details(context, item)),
       ),
   ];
 }
@@ -108,6 +108,17 @@ Future<void> _openChat(
   if (id != null && context.mounted) context.openSession(id);
 }
 
+/// Each issue of a package has details of its own.
+Future<void> _details(BuildContext context, WorkItem item) async {
+  final id = item.cards.length < 2
+      ? item.card!.id
+      : await _pick(context, [
+          for (final c in item.cards) (Icons.article_outlined, c.title, c.id),
+        ]);
+  if (id == null || !context.mounted) return;
+  _open(context, item, TaskRoute.new, id: id);
+}
+
 /// A short list from the bottom; a row without a value only informs.
 Future<String?> _pick(
   BuildContext context,
@@ -141,14 +152,15 @@ void _open(
   BuildContext context,
   WorkItem item,
   PageRouteInfo Function({Key? key, required String name, required String id})
-  page,
-) {
+  page, {
+  String? id,
+}) {
   final pipeline = context.read<PipelineCubit>()..selectRoot(item.root);
   final before = pipeline.state.openName;
   unawaited(pipeline.open(item.blueprint));
   unawaited(
     context.router
-        .push<void>(page(name: item.blueprint, id: item.card!.id))
+        .push<void>(page(name: item.blueprint, id: id ?? item.card!.id))
         .then((_) {
           if (before != item.blueprint) pipeline.leave(item.blueprint);
         }),

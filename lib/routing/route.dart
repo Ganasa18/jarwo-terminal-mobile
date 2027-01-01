@@ -1,4 +1,5 @@
 import 'package:auto_route/auto_route.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/road_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/work/work_item_screen.dart';
 import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 
@@ -61,6 +62,13 @@ class AppRouter extends RootStackRouter {
     AutoRoute(page: InterviewRoute.page),
     AutoRoute(page: ReviewRoute.page),
     AutoRoute(page: TaskRoute.page),
+    CustomRoute<void>(
+      page: RoadRoute.page,
+      transitionsBuilder: RoadScreen.transition,
+      duration: const Duration(milliseconds: 320),
+      reverseDuration: const Duration(milliseconds: 220),
+    ),
+    AutoRoute(page: StageRoute.page),
     AutoRoute(page: CardTestRoute.page),
     AutoRoute(page: TestsRoute.page),
     AutoRoute(page: PullRoute.page),

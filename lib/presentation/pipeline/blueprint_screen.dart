@@ -4,9 +4,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
-import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_state.dart';
 import 'package:jarwo_terminal_mobile/core/components/empty/empty_message.dart';
-import 'package:jarwo_terminal_mobile/core/components/list/plain_list.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_action.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_caps.dart';
@@ -16,7 +14,6 @@ import 'package:jarwo_terminal_mobile/presentation/pipeline/document_screen.dart
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/blueprint_progress.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/issue_sheet.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
-import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/run_agents.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/step_row.dart';
 import 'package:jarwo_terminal_mobile/routing/app_navigation.dart';
 import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
@@ -139,7 +136,8 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
     final focus = focusStep(steps);
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.name),
+        // With tasks the page begins with the name itself.
+        title: p != null && p.cards.isNotEmpty ? null : Text(widget.name),
         actions: [
           if (state.can(PipelineCaps.manage))
             PopupMenuButton<String>(
@@ -164,9 +162,7 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
             ),
         ],
       ),
-      bottomNavigationBar: p == null
-          ? null
-          : _bar(context, state, p, spec, focus),
+      bottomNavigationBar: p == null ? null : _bar(context, p, spec, focus),
       body: RefreshIndicator(
         onRefresh: _cubit.refreshOpen,
         child: ListView(
@@ -218,6 +214,7 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
               ] else
                 BlueprintProgress(
                   root: state.root,
+                  setup: state.setup,
                   p: p,
                   spec: spec,
                   steps: steps,
@@ -233,7 +230,6 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
   /// What the owner does next: a step that waits for them, else the agents.
   Widget? _bar(
     BuildContext context,
-    PipelineState state,
     PipelineSnapshot p,
     BlueprintSpec? spec,
     PipelineStep? focus,
@@ -250,24 +246,7 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
               ],
             );
     }
-    if (p.count('selesai') == p.cards.length && !p.orchestrator.running) {
-      return null;
-    }
-    final setup = state.setup;
-    return StickyBar(
-      children: [
-        if (setup != null)
-          Text(
-            setupText(context, setup),
-            textAlign: TextAlign.center,
-            style: rowDetail(context),
-          ),
-        RunButton(
-          running: p.orchestrator.running,
-          on: [(state.root, widget.name)],
-        ),
-      ],
-    );
+    return null;
   }
 
   /// The list may know of a question before `open` returns it.

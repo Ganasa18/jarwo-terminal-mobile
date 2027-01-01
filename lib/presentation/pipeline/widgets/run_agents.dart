@@ -46,7 +46,11 @@ class RunButton extends StatelessWidget {
     required this.running,
     required this.on,
     this.pick,
+    this.small = false,
   });
+
+  /// The icon alone.
+  final bool small;
   final bool running;
   final List<(String root, String name)> on;
   final Future<(String, String)?> Function(BuildContext context)? pick;
@@ -65,6 +69,17 @@ class RunButton extends StatelessWidget {
     final icon = busy
         ? const BusyMark()
         : Icon(running ? Icons.pause : Icons.play_arrow, size: 20);
+    if (small) {
+      return IconButton.filledTonal(
+        tooltip: label.data,
+        iconSize: 26,
+        padding: const EdgeInsets.all(13),
+        onPressed: press,
+        icon: busy
+            ? const BusyMark()
+            : Icon(running ? Icons.pause_rounded : Icons.play_arrow_rounded),
+      );
+    }
     return running
         ? FilledButton.tonalIcon(onPressed: press, icon: icon, label: label)
         : FilledButton.icon(onPressed: press, icon: icon, label: label);

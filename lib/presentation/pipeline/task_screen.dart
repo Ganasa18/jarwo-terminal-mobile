@@ -8,7 +8,9 @@ import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/core/components/list/plain_list.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/road_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/task_asks.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/task_sheets.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/task_stages.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/task_state.dart';
@@ -47,6 +49,8 @@ class TaskScreen extends StatelessWidget {
       );
     }
     final l = context.interfaceLanguage;
+    // With a road the story is there, and this page is what the task asks for.
+    final road = roadOf(context, state.root, name, id) != null;
     final terminal = context.watch<TerminalCubit>().state;
     final sessions = [
       for (final (session, label) in [
@@ -102,9 +106,13 @@ class TaskScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
           children: [
             Text(c.title, style: pageTitle),
-            const SizedBox(height: 18),
-            TaskStages(name: name, p: p, card: c),
-            ..._about(context, p, c),
+            if (road)
+              TaskAsks(p, c)
+            else ...[
+              const SizedBox(height: 18),
+              TaskStages(name: name, p: p, card: c),
+              ..._about(context, p, c),
+            ],
           ],
         ),
       ),

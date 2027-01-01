@@ -76,7 +76,7 @@ The phone has no agent settings. `RunButton` sends `pipeline_orchestrate` with `
 
 | Tasks: one tap runs or pauses | The log of all blueprints | One task, with what its agents ran | A blueprint |
 |---|---|---|---|
-| ![Tasks with a Run button](screenshots/marks/tasks-en.png) | ![Log as a terminal](screenshots/run-log/log-en.png) | ![Log of one task](screenshots/run-log/log-task-en.png) | ![Progress, agents at work and the last lines](screenshots/run-log/blueprint-en.png) |
+| ![Tasks with a Run button](screenshots/marks/tasks-en.png) | ![Log as a terminal](screenshots/run-log/log-en.png) | ![Log of one task](screenshots/run-log/log-task-en.png) | ![Progress, agents at work and the last lines](screenshots/road/blueprint-en.png) |
 
 ## Work: Inbox and Tasks
 
@@ -96,7 +96,25 @@ The PC sends the story of a task as kinds (`worker` `changes`), and the phone wr
 
 | Inbox | Tasks | A task | Approved |
 | --- | --- | --- | --- |
-| ![What needs the owner is on top](screenshots/inbox/inbox-en.png) | ![The lanes of the board](screenshots/marks/tasks-en.png) | ![Result, history and slider](screenshots/inbox/task-en.png) | ![Approved, three tasks can start](screenshots/marks/approved-en.png) |
+| ![What needs the owner is on top](screenshots/inbox/inbox-en.png) | ![The lanes of the board](screenshots/marks/tasks-en.png) | ![Where it is, the result and the slider](screenshots/road/approve-task-en.png) | ![Approved, three tasks can start](screenshots/marks/approved-en.png) |
+
+## How far a task is
+
+A PC with `pipeline_road_v1` sends a `Road` for every card of its board; issues worked as one package are one road, and one row in the Inbox and in Tasks (`cardItems`). The page of a task has one line for it instead of the raw story. `RoadScreen` shows the stations, `StageScreen` the steps of one of them, or of an earlier round of the work. A blueprint uses the same `RoadView` with its tasks counted per station. An older PC sends no roads, and these pages keep what they showed before.
+
+It is information only: the phone draws what the PC lists anyway and asks for nothing more. The PC sends kinds, `road_words.dart` turns them into words.
+
+`RoadView` draws its line once, when it opens, up to the station that is current; the ring around it grows when the line arrives. After that it only moves on when the PC reports progress. Nothing moves while it waits, and with reduced motion it is simply there.
+
+`TaskAsks` shows what a task asks for now: the generator's criteria, what the owner changed in them, and apart from them what a reviewer or QA had fixed. Criteria only get a tick when the merged version meets all of them, as the PC knows the number and not which. The messages are described in the PC repository, `docs/mobile/pipeline-road.md`.
+
+| The way in | The road | Steps of a station | After a revision |
+| --- | --- | --- | --- |
+| ![Task page with the pipeline line](screenshots/road/first-task-en.png) | ![Five stations, two reached](screenshots/road/first-road-en.png) | ![The issues of the package as steps](screenshots/road/first-stage-en.png) | ![What was asked for, and earlier rounds](screenshots/road/revised-stage-en.png) |
+
+| It stopped | What changed in a task | A blueprint |
+| --- | --- | --- |
+| ![The station where it stopped](screenshots/road/stopped-road-en.png) | ![Criteria with who changed them](screenshots/road/details-en.png) | ![Tasks per station](screenshots/road/blueprint-en.png) |
 
 ## Pictures and changes in the chat
 
