@@ -6,7 +6,6 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
-import 'package:jarwo_terminal_mobile/core/components/list/plain_list.dart';
 import 'package:jarwo_terminal_mobile/core/utils/json.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/permission_details.dart';
@@ -19,6 +18,7 @@ import 'package:jarwo_terminal_mobile/presentation/work/widgets/work_item.dart';
 import 'package:jarwo_terminal_mobile/presentation/work/widgets/work_links.dart';
 import 'package:jarwo_terminal_mobile/presentation/work/widgets/work_row.dart';
 import 'package:jarwo_terminal_mobile/presentation/work/widgets/work_scope.dart';
+import 'package:jarwo_terminal_mobile/theme/app_text.dart';
 
 /// Where the page stands: the slider waits, the PC carries the answer out, it
 /// is done, a reason is asked for, or the reason was sent.
@@ -327,7 +327,7 @@ class _WorkItemScreenState extends State<WorkItemScreen>
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.end,
-                          style: rowDetail(context),
+                          style: AppText.sub(context),
                         ),
                       ),
                     ],
@@ -376,7 +376,7 @@ class _WorkItemScreenState extends State<WorkItemScreen>
         child: Text(
           text,
           textAlign: TextAlign.center,
-          style: rowDetail(context).copyWith(fontSize: 14.5),
+          style: AppText.sub(context),
         ),
       ),
     );

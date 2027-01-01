@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:jarwo_terminal_mobile/core/components/list/plain_list.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/road.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
+import 'package:jarwo_terminal_mobile/theme/app_text.dart';
 
 const _ink = Color(0xff10161a);
 
@@ -155,8 +155,8 @@ class _RoadViewState extends State<RoadView> with TickerProviderStateMixin {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 16.5,
-            height: 1.25,
+            fontSize: AppText.name.fontSize,
+            height: 1.35,
             fontWeight: later ? FontWeight.w500 : FontWeight.w700,
             color: later ? scheme.onSurfaceVariant : null,
           ),
@@ -166,7 +166,7 @@ class _RoadViewState extends State<RoadView> with TickerProviderStateMixin {
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           textAlign: left ? TextAlign.start : TextAlign.end,
-          style: rowDetail(context).copyWith(
+          style: AppText.sub(context).copyWith(
             color: s.state.here
                 ? AppColors.ink(context, roadTone(context, s.state))
                 : null,

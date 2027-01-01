@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:jarwo_terminal_mobile/core/components/list/plain_list.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/road.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
+import 'package:jarwo_terminal_mobile/theme/app_text.dart';
 
-const _body = TextStyle(fontSize: 15.5, height: 1.45);
+const _body = AppText.body;
 
 /// What a task asks for now: the words of the issue generator, with what its
 /// revisions changed.
@@ -37,7 +37,7 @@ class TaskAsks extends StatelessWidget {
               'Berubah sampai revisi $last',
               'Changed up to revision $last',
             ),
-            style: rowDetail(context).copyWith(fontSize: 14.5),
+            style: AppText.sub(context),
           ),
         ],
         if (c.body.isNotEmpty) ...[
@@ -92,7 +92,7 @@ class TaskAsks extends StatelessWidget {
             if (c.estimate.isNotEmpty)
               l.text('perkiraan ${c.estimate}', 'estimate ${c.estimate}'),
           ].join(', '),
-          style: rowDetail(context),
+          style: AppText.sub(context),
         ),
         if (last > 0) ...[
           const SizedBox(height: 16),
@@ -111,7 +111,7 @@ class TaskAsks extends StatelessWidget {
                         'Isi awal dari generator',
                         'As the generator wrote it',
                       ),
-                      style: const TextStyle(fontSize: 15.5),
+                      style: AppText.body,
                     ),
                   ),
                   Icon(Icons.chevron_right, size: 22, color: muted),
@@ -134,10 +134,7 @@ class TaskAsks extends StatelessWidget {
 
   static Widget _title(String text) => Padding(
     padding: const EdgeInsets.only(top: 26, bottom: 4),
-    child: Text(
-      text,
-      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-    ),
+    child: Text(text, style: AppText.heading),
   );
 
   Widget _line(
@@ -188,7 +185,7 @@ class TaskAsks extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 2),
                     child: Text(
                       why,
-                      style: rowDetail(
+                      style: AppText.sub(
                         context,
                       ).copyWith(color: AppColors.ink(context, AppColors.busy)),
                     ),
@@ -217,7 +214,7 @@ class TaskAsks extends StatelessWidget {
               'Isi awal dari generator',
               'As the generator wrote it',
             ),
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            style: AppText.heading,
           ),
           if (c.body.isNotEmpty) ...[
             const SizedBox(height: 12),

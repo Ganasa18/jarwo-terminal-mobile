@@ -9,6 +9,7 @@ import 'package:jarwo_terminal_mobile/presentation/pipeline/road/road_words.dart
 import 'package:jarwo_terminal_mobile/presentation/work/widgets/work_item.dart';
 import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
+import 'package:jarwo_terminal_mobile/theme/app_text.dart';
 
 /// An item between its row ([page] 0) and the top of its page ([page] 1): the
 /// same title and state grow, so the row turns into the page.
@@ -48,11 +49,14 @@ class WorkHead extends StatelessWidget {
                   maxLines: 4,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: mix(15.5, 23),
+                    fontSize: mix(15.5, AppText.title.fontSize!),
                     height: 1.3,
-                    fontWeight: item.needsYou
-                        ? FontWeight.w700
-                        : FontWeight.w400,
+                    // A title on its page, like mail in the list.
+                    fontWeight: FontWeight.lerp(
+                      item.needsYou ? FontWeight.w700 : FontWeight.w400,
+                      FontWeight.w700,
+                      page,
+                    ),
                     color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
@@ -66,7 +70,7 @@ class WorkHead extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: small.copyWith(
-                          fontSize: mix(14, 15.5),
+                          fontSize: mix(14, 13),
                           color: item.needsYou
                               ? AppColors.ink(context, AppColors.ask)
                               : null,
@@ -79,7 +83,7 @@ class WorkHead extends StatelessWidget {
                         child: Text(
                           what,
                           maxLines: 2,
-                          style: small.copyWith(fontSize: mix(14, 15.5)),
+                          style: small.copyWith(fontSize: mix(14, 13)),
                         ),
                       ),
                   ],

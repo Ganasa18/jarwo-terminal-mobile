@@ -50,6 +50,21 @@ gets a view inside a tab, not a fifth tab.
 Interface text is written in place as `context.uiText('Indonesian', 'English')`.
 Text that a cubit needs gets the language passed in.
 
+### Sizes
+
+Pages that are read (a task, its road and steps, its details, a blueprint) take their type from `AppText` in `lib/theme/app_text.dart` and set no size of their own.
+
+| Style | Size | Weight | For |
+| --- | --- | --- | --- |
+| `title` | 20 | 700 | What the page is about, once per page |
+| `heading` | 14.5 | 700 | Opens a part of the page |
+| `name` | 14.5 | 600 | The name of a row or a step |
+| `body` | 14.5, line height 1.5 | 400 | Text to read |
+| `sub` | 13, muted | 400 | Under a title or a name: state, who, how long |
+| `code` | 12, monospace | 400 | A code such as ISS-014 |
+
+The size says what a text is, and inside the content the weight does. A colour may be added for a state, a size may not. The sizes grow with the text size set on the phone.
+
 ## Not taken from my_japan_tools
 
 - Its `HttpOverrides` accepts any TLS certificate. Here certificates are checked.

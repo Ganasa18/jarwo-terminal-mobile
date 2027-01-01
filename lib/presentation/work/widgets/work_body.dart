@@ -14,6 +14,7 @@ import 'package:jarwo_terminal_mobile/presentation/session/widgets/permission_de
 import 'package:jarwo_terminal_mobile/presentation/work/widgets/work_item.dart';
 import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
+import 'package:jarwo_terminal_mobile/theme/app_text.dart';
 
 /// A line at the end of a page that leads to more.
 typedef WorkLink = (IconData icon, String name, VoidCallback open);
@@ -83,12 +84,7 @@ class WorkBody extends StatelessWidget {
                     children: [
                       Icon(icon, size: 21, color: scheme.onSurfaceVariant),
                       const SizedBox(width: 13),
-                      Expanded(
-                        child: Text(
-                          name,
-                          style: const TextStyle(fontSize: 15.5),
-                        ),
-                      ),
+                      Expanded(child: Text(name, style: AppText.body)),
                       Icon(
                         Icons.chevron_right,
                         size: 22,
@@ -131,19 +127,16 @@ class WorkBody extends StatelessWidget {
                 ),
           style: _text,
         ),
-        Text(under, style: rowDetail(context).copyWith(fontSize: 14.5)),
+        Text(under, style: AppText.sub(context)),
       ],
     );
   }
 
-  static const _text = TextStyle(fontSize: 15.5, height: 1.45);
+  static const _text = AppText.body;
 
   static Widget _title(String text) => Padding(
     padding: const EdgeInsets.only(top: 22, bottom: 10),
-    child: Text(
-      text,
-      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-    ),
+    child: Text(text, style: AppText.heading),
   );
 }
 
@@ -185,12 +178,11 @@ class RoadLine extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text('Pipeline', style: rowTitle),
+                      const Text('Pipeline', style: AppText.name),
                       const SizedBox(height: 2),
                       Text(
                         roadText(l, road),
-                        style: rowDetail(context).copyWith(
-                          fontSize: 14,
+                        style: AppText.sub(context).copyWith(
                           color: AppColors.ink(
                             context,
                             roadTone(context, state),
@@ -274,7 +266,7 @@ class _StepLineState extends State<_StepLine> {
   Widget build(BuildContext context) {
     final l = context.interfaceLanguage;
     final step = widget.card.steps[widget.at];
-    final small = rowDetail(context).copyWith(fontSize: 14.5);
+    final small = AppText.sub(context);
     final note = plainNote(step.note), short = shortNote(step.note);
     // A finished step's text is the result above.
     final reason = const ['changes', 'blocked'].contains(step.what);
@@ -307,9 +299,8 @@ class _StepLineState extends State<_StepLine> {
             Expanded(
               child: Text(
                 text,
-                style: TextStyle(
-                  fontSize: 15.5,
-                  height: 1.3,
+                style: AppText.body.copyWith(
+                  height: 1.35,
                   color: color == null ? null : AppColors.ink(context, color),
                 ),
               ),
@@ -395,10 +386,9 @@ class _ExpiresState extends State<_Expires> {
                 'Berakhir dalam ${left ~/ 60} mnt ${left % 60} dtk',
                 'Expires in ${left ~/ 60} min ${left % 60} sec',
               ),
-        style: TextStyle(
-          fontSize: 14.5,
-          color: AppColors.ink(context, AppColors.ask),
-        ),
+        style: AppText.sub(
+          context,
+        ).copyWith(color: AppColors.ink(context, AppColors.ask)),
       ),
     );
   }

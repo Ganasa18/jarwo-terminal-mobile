@@ -4,20 +4,13 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
-import 'package:jarwo_terminal_mobile/core/components/list/plain_list.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/road.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/road/road_view.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/road/road_words.dart';
 import 'package:jarwo_terminal_mobile/presentation/work/widgets/work_scope.dart';
 import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
-
-const roadTitle = TextStyle(
-  fontSize: 25,
-  height: 1.2,
-  fontWeight: FontWeight.w700,
-  letterSpacing: -.3,
-);
+import 'package:jarwo_terminal_mobile/theme/app_text.dart';
 
 /// The road that issue [id] is on, as the PC listed it last.
 Road? roadOf(BuildContext context, String root, String name, String id) {
@@ -67,10 +60,7 @@ class RoadScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        title: Text(
-          'Pipeline',
-          style: rowDetail(context).copyWith(fontSize: 15),
-        ),
+        title: Text('Pipeline', style: AppText.sub(context)),
       ),
       body: road == null || road.stops.isEmpty
           ? RoadGone(name: name)
@@ -82,11 +72,11 @@ class RoadScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(road.name, style: roadTitle),
+                      Text(road.name, style: AppText.title),
                       const SizedBox(height: 4),
                       Text(
                         left.isEmpty ? roadText(l, road) : left,
-                        style: rowDetail(context).copyWith(fontSize: 14.5),
+                        style: AppText.sub(context),
                       ),
                     ],
                   ),
@@ -132,7 +122,7 @@ class RoadGone extends StatelessWidget {
           'This task is no longer in $name.',
         ),
         textAlign: TextAlign.center,
-        style: rowDetail(context).copyWith(fontSize: 14.5),
+        style: AppText.sub(context),
       ),
     ),
   );

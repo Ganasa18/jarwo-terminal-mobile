@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
-import 'package:jarwo_terminal_mobile/core/components/list/plain_list.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_steps.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/road.dart';
@@ -12,13 +11,13 @@ import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/log/log_box.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/road/road_view.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/road/road_words.dart';
-import 'package:jarwo_terminal_mobile/presentation/pipeline/road_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/run_agents.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/step_row.dart';
 import 'package:jarwo_terminal_mobile/presentation/work/widgets/work_scope.dart';
 import 'package:jarwo_terminal_mobile/routing/app_navigation.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
+import 'package:jarwo_terminal_mobile/theme/app_text.dart';
 
 /// A blueprint with tasks: how far it is and whether its agents run, how many
 /// tasks stand at each station, and the last lines of the log.
@@ -134,7 +133,7 @@ class BlueprintProgress extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(p.name, style: roadTitle),
+                    Text(p.name, style: AppText.title),
                     const SizedBox(height: 4),
                     Text(
                       finished
@@ -145,7 +144,7 @@ class BlueprintProgress extends StatelessWidget {
                               'Berhenti, $share% selesai',
                               'Stopped, $share% done',
                             ),
-                      style: rowDetail(context).copyWith(fontSize: 14.5),
+                      style: AppText.sub(context),
                     ),
                   ],
                 ),
@@ -179,7 +178,7 @@ class BlueprintProgress extends StatelessWidget {
         if (setup case final s?)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-            child: Text(setupText(context, s), style: rowDetail(context)),
+            child: Text(setupText(context, s), style: AppText.sub(context)),
           ),
       ],
     );
@@ -238,13 +237,12 @@ class _Open extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(title, style: rowTitle),
+                Text(title, style: AppText.name),
                 Text(
                   under,
-                  style: rowDetail(context).copyWith(
-                    fontSize: 14,
-                    color: AppColors.ink(context, AppColors.ask),
-                  ),
+                  style: AppText.sub(
+                    context,
+                  ).copyWith(color: AppColors.ink(context, AppColors.ask)),
                 ),
               ],
             ),

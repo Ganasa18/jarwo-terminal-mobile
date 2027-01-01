@@ -16,6 +16,7 @@ import 'package:jarwo_terminal_mobile/presentation/work/widgets/work_scope.dart'
 import 'package:jarwo_terminal_mobile/routing/app_navigation.dart';
 import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
+import 'package:jarwo_terminal_mobile/theme/app_text.dart';
 
 /// One station entered: its steps, numbered. With a [round] the steps of an
 /// earlier round of the work.
@@ -46,7 +47,7 @@ class StageScreen extends StatelessWidget {
         road?.name ?? '',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: rowDetail(context).copyWith(fontSize: 15),
+        style: AppText.sub(context),
       ),
     );
     if (road == null || station == null || (round != null && old == null)) {
@@ -83,12 +84,12 @@ class StageScreen extends StatelessWidget {
               children: [
                 Text(
                   old == null ? stopName(l, stop) : roundName(l, old.round),
-                  style: roadTitle,
+                  style: AppText.title,
                 ),
                 const SizedBox(height: 4),
                 Text(
                   old == null ? _under(l, road, station) : roundText(l, old),
-                  style: rowDetail(context).copyWith(fontSize: 14.5),
+                  style: AppText.sub(context),
                 ),
                 if (old == null && station.state.here) ...[
                   const SizedBox(height: 16),
@@ -106,10 +107,7 @@ class StageScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 26, 20, 2),
               child: Text(
                 l.text('Sebelumnya', 'Before'),
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
+                style: AppText.heading,
               ),
             ),
             for (final r in road.before.reversed) _round(context, r),
@@ -149,8 +147,8 @@ class StageScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(roundName(l, r.round), style: rowTitle),
-                  Text(roundText(l, r), style: rowDetail(context)),
+                  Text(roundName(l, r.round), style: AppText.name),
+                  Text(roundText(l, r), style: AppText.sub(context)),
                 ],
               ),
             ),
@@ -232,7 +230,7 @@ class _StepRow extends StatelessWidget {
                     '$number',
                     textScaler: TextScaler.noScaling,
                     style: TextStyle(
-                      fontSize: 15.5,
+                      fontSize: 14.5,
                       fontWeight: FontWeight.w700,
                       color: later ? scheme.onSurfaceVariant : ink,
                     ),
@@ -245,7 +243,7 @@ class _StepRow extends StatelessWidget {
               children: [
                 Text(
                   stepName(l, step),
-                  style: rowTitle.copyWith(
+                  style: AppText.name.copyWith(
                     color: later ? scheme.onSurfaceVariant : null,
                     fontWeight: later ? FontWeight.w500 : null,
                   ),
@@ -253,7 +251,7 @@ class _StepRow extends StatelessWidget {
                 if (under.isNotEmpty)
                   Text(
                     under,
-                    style: rowDetail(context).copyWith(
+                    style: AppText.sub(context).copyWith(
                       color: here ? AppColors.ink(context, tone) : null,
                     ),
                   ),
@@ -263,12 +261,7 @@ class _StepRow extends StatelessWidget {
           if (step.id.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(left: 10),
-              child: Text(
-                step.id,
-                style: rowDetail(
-                  context,
-                ).copyWith(fontFamily: 'monospace', fontSize: 12),
-              ),
+              child: Text(step.id, style: AppText.code(context)),
             ),
         ],
       ),
