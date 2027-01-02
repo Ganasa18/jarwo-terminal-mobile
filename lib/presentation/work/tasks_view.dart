@@ -44,9 +44,12 @@ class _TasksViewState extends State<TasksView> {
     final codes = <(String, String, String), String>{};
     for (final (root, b) in blueprintsOf(pipeline)) {
       for (final c in b.cards ?? const <WorkCard>[]) {
-        final item = cardItem(l, root, b.name, c);
         codes[(root, b.name, c.title)] = c.id;
-        if (scope.shows(root, item.sessions)) lanes[c.status]?.add(item);
+      }
+      for (final item in cardItems(l, root, b)) {
+        if (scope.shows(root, item.sessions)) {
+          lanes[item.card!.status]?.add(item);
+        }
       }
     }
     for (final MapEntry(:key, :value) in lanes.entries) {
@@ -136,10 +139,11 @@ class _TasksViewState extends State<TasksView> {
   }) {
     final l = context.interfaceLanguage;
     final scheme = Theme.of(context).colorScheme;
-    final c = item.card!;
+    final c = item.card!, road = item.road;
+    final merged = road != null && road.merged;
     final minutes = widget.scope.terminal.session(c.session)?.minutes ?? 0;
     final after = [
-      for (final title in c.after)
+      for (final title in road?.after ?? c.after)
         codes[(item.root, item.blueprint, title)] ?? title,
     ].join(', ');
     // A shape for every state, so it is never the colour alone.
@@ -160,9 +164,10 @@ class _TasksViewState extends State<TasksView> {
       ),
       'backlog' => l.text('Menunggu $after', 'Waits for $after'),
       'dikerjakan' => [
-        c.revisions > 0
-            ? l.text('Revisi ${c.revisions}', 'Changes ${c.revisions}')
-            : 'Worker',
+        switch (road?.round ?? c.revisions) {
+          0 => 'Worker',
+          final n => l.text('Revisi $n', 'Changes $n'),
+        },
         if (minutes > 0) l.text('$minutes menit', '$minutes min'),
       ].join(', '),
       'selesai' => whenText(context, item.at),
@@ -204,11 +209,18 @@ class _TasksViewState extends State<TasksView> {
                         TextSpan(
                           children: [
                             TextSpan(
-                              text: c.id,
-                              style: small.copyWith(
-                                fontFamily: 'monospace',
-                                fontSize: 12.5,
-                              ),
+                              text: merged
+                                  ? l.text(
+                                      '${road.cards.length} issue',
+                                      '${road.cards.length} issues',
+                                    )
+                                  : c.id,
+                              style: merged
+                                  ? small
+                                  : small.copyWith(
+                                      fontFamily: 'monospace',
+                                      fontSize: 12.5,
+                                    ),
                             ),
                             TextSpan(
                               text: '   $note',

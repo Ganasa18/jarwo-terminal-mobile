@@ -1,17 +1,10 @@
 import 'package:jarwo_terminal_mobile/core/utils/json.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/road.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/work_card.dart';
 
 /// Pipeline data as Jarwo Terminal on the PC reports it (`pipeline::open`
 /// and `spec::open` in apps/jarwo-terminal). The PC owns every rule; these
 /// types only read what it sends and explain it to the owner.
-
-List<String> strings(Object? value) => value is List
-    ? value
-          .whereType<String>()
-          .map((s) => s.trim())
-          .where((s) => s.isNotEmpty)
-          .toList(growable: false)
-    : const [];
 
 const reviewStages = ['prd', 'alur', 'ui'];
 const cardStatuses = [
@@ -120,7 +113,19 @@ class PipelineCard {
       retries = number(j, 'retries'),
       qaFails = number(j, 'qa_fails'),
       holdUntil = number(j, 'hold_until'),
-      recordings = strings(j['recordings']);
+      recordings = strings(j['recordings']),
+      asked = List.unmodifiable(objects(j['asked']).map(CardAsk.fromJson)),
+      allMet = _allMet(j);
+
+  /// The version that was merged meets every criterion.
+  static bool _allMet(Json j) {
+    final versions = objects(j['versions']);
+    final used = j['used'] is num ? number(j, 'used') : -1;
+    if (used < 0 || used >= versions.length) return false;
+    final v = versions[used];
+    return number(v, 'of') > 0 && number(v, 'met') == number(v, 'of');
+  }
+
   final String id, title, body, priority, estimate, status, session;
   final List<String> criteria, deps, labels, notes;
 
@@ -138,6 +143,11 @@ class PipelineCard {
 
   /// QA recordings on the PC, relative to the workspace.
   final List<String> recordings;
+
+  /// What its revisions asked for. [criteria] and [body] stay as the issue
+  /// generator wrote them.
+  final List<CardAsk> asked;
+  final bool allMet;
 
   bool get inQa => status == 'qa';
 
@@ -395,6 +405,9 @@ class BlueprintSummary {
       question = j['question'] == true,
       cards = _p(j)['cards'] is List
           ? List.unmodifiable(objects(_p(j)['cards']).map(WorkCard.fromJson))
+          : null,
+      roads = _p(j)['roads'] is List
+          ? List.unmodifiable(objects(_p(j)['roads']).map(Road.fromJson))
           : null;
   static Json _p(Json j) =>
       j['pipeline'] is Json ? j['pipeline'] as Json : const {};
@@ -406,6 +419,12 @@ class BlueprintSummary {
 
   /// Every task with its story; null from a PC without `work_inbox_v1`.
   final List<WorkCard>? cards;
+
+  /// How far each card of the board is, packages as one; null from a PC
+  /// without `pipeline_road_v1`.
+  final List<Road>? roads;
+  Road? roadOf(String id) =>
+      roads?.where((r) => r.cards.contains(id)).firstOrNull;
 
   String status(String stage) => switch (stage) {
     'prd' => prd,

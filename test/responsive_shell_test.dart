@@ -94,13 +94,26 @@ void main() {
 
         await openTask('Keyboard tidak menutupi kolom bayar');
         expect(tester.takeException(), isNull);
-        final details = find.text('Rincian tugas');
+        // Its road and the steps of a station fit every width and text size.
+        await tester.tap(find.text('Pipeline'));
+        await tester.pumpAndSettle();
+        expect(find.text('Langkah 2 dari 2'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.text('QA'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Dicoba di aplikasi'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        for (var i = 0; i < 2; i++) {
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+        }
+        final details = find.text('Detail tugas');
         await tester.ensureVisible(details);
         await tester.pumpAndSettle();
         await tester.tap(details);
         await tester.pumpAndSettle();
         expect(find.text('BIL-16'), findsOneWidget);
-        expect(find.text('Sedang diuji'), findsOneWidget);
+        expect(find.textContaining('Prioritas'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }

@@ -8,7 +8,6 @@ import 'package:jarwo_terminal_mobile/bloc/pipeline/work_log_cubit.dart';
 import 'package:jarwo_terminal_mobile/core/utils/error_text.dart';
 import 'package:jarwo_terminal_mobile/domain/cubit/load_cubit.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_caps.dart';
-import 'package:jarwo_terminal_mobile/domain/models/pipeline/work_card.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/work_log.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/log/log_rows.dart';
@@ -173,12 +172,11 @@ class _LogViewState extends State<LogView> {
 
   Widget _one(InterfaceLanguage l, (String, String, String) at) {
     final (root, blueprint, id) = at;
-    final card = blueprintsOf(widget.scope.pipeline)
-        .where((b) => b.$1 == root && b.$2.name == blueprint)
-        .expand((b) => b.$2.cards ?? const <WorkCard>[])
-        .where((c) => c.id == id)
-        .firstOrNull;
-    final item = card == null ? null : cardItem(l, root, blueprint, card);
+    final board = blueprintsOf(
+      widget.scope.pipeline,
+    ).where((b) => b.$1 == root && b.$2.name == blueprint).firstOrNull;
+    final item = board == null ? null : itemOf(l, root, board.$2, id);
+    final title = item?.cards.where((c) => c.id == id).firstOrNull?.title;
     return BlocProvider(
       key: ValueKey(at),
       create: (context) => CardLogCubit(
@@ -220,7 +218,7 @@ class _LogViewState extends State<LogView> {
                     _tool(icon, name, open),
             ],
             head:
-                '${log?.title ?? card?.title ?? id}, '
+                '${log?.title ?? title ?? id}, '
                 '${shortNames([(root, blueprint)]).values.first}',
             say: _state(l, state),
           );

@@ -8,16 +8,19 @@ import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/core/components/list/plain_list.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/road_screen.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/task_asks.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/task_sheets.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/task_stages.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/task_state.dart';
 import 'package:jarwo_terminal_mobile/routing/app_navigation.dart';
 import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
+import 'package:jarwo_terminal_mobile/theme/app_text.dart';
 
-const _body = TextStyle(fontSize: 15, height: 1.4);
-const _head = TextStyle(fontSize: 16, fontWeight: FontWeight.w700);
+const _body = AppText.body;
+const _head = AppText.heading;
 
 /// One task: how far it is, when it counts as done, and the agent that works
 /// on it. What is needed less often is in the menu.
@@ -47,6 +50,8 @@ class TaskScreen extends StatelessWidget {
       );
     }
     final l = context.interfaceLanguage;
+    // With a road the story is there, and this page is what the task asks for.
+    final road = roadOf(context, state.root, name, id) != null;
     final terminal = context.watch<TerminalCubit>().state;
     final sessions = [
       for (final (session, label) in [
@@ -101,10 +106,14 @@ class TaskScreen extends StatelessWidget {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
           children: [
-            Text(c.title, style: pageTitle),
-            const SizedBox(height: 18),
-            TaskStages(name: name, p: p, card: c),
-            ..._about(context, p, c),
+            Text(c.title, style: AppText.title),
+            if (road)
+              TaskAsks(p, c)
+            else ...[
+              const SizedBox(height: 18),
+              TaskStages(name: name, p: p, card: c),
+              ..._about(context, p, c),
+            ],
           ],
         ),
       ),
@@ -178,7 +187,7 @@ class TaskScreen extends StatelessWidget {
           if (c.estimate.isNotEmpty)
             l.text('Perkiraan ${c.estimate}', 'Estimate ${c.estimate}'),
         ].join(' · '),
-        style: rowDetail(context),
+        style: AppText.sub(context),
       ),
       if (c.notes.isNotEmpty)
         Padding(

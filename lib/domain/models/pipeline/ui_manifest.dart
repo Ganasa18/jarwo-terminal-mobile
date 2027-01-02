@@ -1,5 +1,4 @@
 import 'package:jarwo_terminal_mobile/core/utils/json.dart';
-import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
 
 class UiScreen {
   UiScreen.fromJson(Json j)

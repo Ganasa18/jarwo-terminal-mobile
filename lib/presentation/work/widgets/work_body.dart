@@ -1,14 +1,20 @@
 import 'dart:async';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:jarwo_terminal_mobile/core/components/list/plain_list.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/road.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/work_card.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/agent_permission.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/road/road_view.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/road/road_words.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
 import 'package:jarwo_terminal_mobile/presentation/session/widgets/permission_details.dart';
 import 'package:jarwo_terminal_mobile/presentation/work/widgets/work_item.dart';
+import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
+import 'package:jarwo_terminal_mobile/theme/app_text.dart';
 
 /// A line at the end of a page that leads to more.
 typedef WorkLink = (IconData icon, String name, VoidCallback open);
@@ -24,7 +30,7 @@ class WorkBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.interfaceLanguage;
     final scheme = Theme.of(context).colorScheme;
-    final c = item.card, p = item.permission;
+    final c = item.card, p = item.permission, road = item.road;
     final stop = c != null && c.blocked
         ? c.steps.where((s) => s.what == 'blocked').lastOrNull?.note ?? ''
         : '';
@@ -38,6 +44,11 @@ class WorkBody extends StatelessWidget {
             PermissionDetails(p),
             _Expires(p),
           ],
+          if (road != null && road.stops.isNotEmpty) ...[
+            const SizedBox(height: 11),
+            RoadLine(item, road),
+            ?_now(context, road),
+          ],
           if (stop.isNotEmpty) ...[
             _title(l.text('Kenapa berhenti', 'Why it stopped')),
             Text(plainNote(stop), style: _text),
@@ -46,15 +57,17 @@ class WorkBody extends StatelessWidget {
             _title(l.text('Hasil', 'Result')),
             Text(plainNote(c.result), style: _text),
           ],
-          if (c != null && c.after.isNotEmpty) ...[
+          if (road?.after ?? c?.after ?? const <String>[] case final after
+              when after.isNotEmpty) ...[
             _title(l.text('Dikerjakan setelah', 'Comes after')),
-            for (final title in c.after)
+            for (final title in after)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Text(title, style: _text),
               ),
           ],
-          if (c != null && c.steps.isNotEmpty) ...[
+          // The raw story, from a PC that does not send roads.
+          if (road == null && c != null && c.steps.isNotEmpty) ...[
             _title(l.text('Riwayat', 'History')),
             for (final (i, _) in c.steps.indexed)
               _StepLine(c, i, key: ValueKey(i)),
@@ -71,12 +84,7 @@ class WorkBody extends StatelessWidget {
                     children: [
                       Icon(icon, size: 21, color: scheme.onSurfaceVariant),
                       const SizedBox(width: 13),
-                      Expanded(
-                        child: Text(
-                          name,
-                          style: const TextStyle(fontSize: 15.5),
-                        ),
-                      ),
+                      Expanded(child: Text(name, style: AppText.body)),
                       Icon(
                         Icons.chevron_right,
                         size: 22,
@@ -94,15 +102,132 @@ class WorkBody extends StatelessWidget {
     );
   }
 
-  static const _text = TextStyle(fontSize: 15.5, height: 1.45);
+  /// What is being done right now, and by whom; null while nothing is.
+  Widget? _now(BuildContext context, Road road) {
+    final steps = road.here.steps.where((s) => s.state == RoadState.now);
+    if (steps.isEmpty) return null;
+    final l = context.interfaceLanguage, step = steps.first;
+    final time = lasted(
+      l,
+      step.since == 0 ? 0 : DateTime.now().millisecondsSinceEpoch - step.since,
+    );
+    final under = road.here.key == 'work'
+        ? ['Worker', if (time.isNotEmpty) time].join(', ')
+        : stepText(l, step);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _title(l.text('Sekarang', 'Now')),
+        Text(
+          steps.length == 1
+              ? stepName(l, step)
+              : l.text(
+                  'Memperbaiki ${steps.length} hal',
+                  'Fixing ${steps.length} things',
+                ),
+          style: _text,
+        ),
+        Text(under, style: AppText.sub(context)),
+      ],
+    );
+  }
+
+  static const _text = AppText.body;
 
   static Widget _title(String text) => Padding(
     padding: const EdgeInsets.only(top: 22, bottom: 10),
-    child: Text(
-      text,
-      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-    ),
+    child: Text(text, style: AppText.heading),
   );
+}
+
+/// The way into the pipeline of a task: where it is, and a bar per station.
+class RoadLine extends StatelessWidget {
+  const RoadLine(this.item, this.road, {super.key});
+  final WorkItem item;
+  final Road road;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.interfaceLanguage;
+    final scheme = Theme.of(context).colorScheme;
+    final rule = Divider(height: 1, color: scheme.outlineVariant);
+    final state = road.finished
+        ? RoadState.done
+        : item.needsYou
+        ? RoadState.stop
+        : road.here.state;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        rule,
+        InkWell(
+          onTap: () => unawaited(
+            context.router.push<void>(
+              RoadRoute(
+                root: item.root,
+                name: item.blueprint,
+                id: road.cards.first,
+              ),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 17),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text('Pipeline', style: AppText.name),
+                      const SizedBox(height: 2),
+                      Text(
+                        roadText(l, road),
+                        style: AppText.sub(context).copyWith(
+                          color: AppColors.ink(
+                            context,
+                            roadTone(context, state),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 13),
+                      Row(
+                        children: [
+                          for (final (i, s) in road.stops.indexed) ...[
+                            if (i > 0) const SizedBox(width: 5),
+                            Expanded(
+                              child: Container(
+                                height: 5,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(3),
+                                  color: switch (s.state) {
+                                    RoadState.later =>
+                                      scheme.surfaceContainerHighest,
+                                    RoadState.done => AppColors.done,
+                                    _ => roadTone(context, state),
+                                  },
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Icon(
+                  Icons.chevron_right,
+                  size: 22,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+        ),
+        rule,
+      ],
+    );
+  }
 }
 
 /// Agents write notes in Markdown; a line of the story shows it plainly.
@@ -141,7 +266,7 @@ class _StepLineState extends State<_StepLine> {
   Widget build(BuildContext context) {
     final l = context.interfaceLanguage;
     final step = widget.card.steps[widget.at];
-    final small = rowDetail(context).copyWith(fontSize: 14.5);
+    final small = AppText.sub(context);
     final note = plainNote(step.note), short = shortNote(step.note);
     // A finished step's text is the result above.
     final reason = const ['changes', 'blocked'].contains(step.what);
@@ -174,9 +299,8 @@ class _StepLineState extends State<_StepLine> {
             Expanded(
               child: Text(
                 text,
-                style: TextStyle(
-                  fontSize: 15.5,
-                  height: 1.3,
+                style: AppText.body.copyWith(
+                  height: 1.35,
                   color: color == null ? null : AppColors.ink(context, color),
                 ),
               ),
@@ -262,10 +386,9 @@ class _ExpiresState extends State<_Expires> {
                 'Berakhir dalam ${left ~/ 60} mnt ${left % 60} dtk',
                 'Expires in ${left ~/ 60} min ${left % 60} sec',
               ),
-        style: TextStyle(
-          fontSize: 14.5,
-          color: AppColors.ink(context, AppColors.ask),
-        ),
+        style: AppText.sub(
+          context,
+        ).copyWith(color: AppColors.ink(context, AppColors.ask)),
       ),
     );
   }

@@ -10,15 +10,19 @@ import 'package:jarwo_terminal_mobile/domain/models/pipeline/ui_manifest.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/work_log.dart';
 import 'package:jarwo_terminal_mobile/domain/repositories/pipeline/pipeline_repository.dart';
 import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/demo_log.dart';
+import 'package:jarwo_terminal_mobile/infrastructure/repositories/pipeline/demo_roads.dart';
 
 /// Sample Pipeline for trying the screens before the PC supports them
 /// (`--dart-define=JARWO_PIPELINE_DEMO=true`). The app labels it as demo
 /// data; it follows the PC's rules closely enough to walk every step.
 class DemoPipelineRepository implements PipelineRepository {
-  DemoPipelineRepository({int Function()? clock})
+  DemoPipelineRepository({int Function()? clock, this.roads = true})
     : _clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch) {
     _seed();
   }
+
+  /// A PC with `pipeline_road_v1`.
+  final bool roads;
 
   final int Function() _clock;
   final _events = StreamController<Json>.broadcast();
@@ -445,6 +449,7 @@ class DemoPipelineRepository implements PipelineRepository {
           'pipeline': {
             for (final s in reviewStages) s: text(p[s] as Json, 'status'),
             'cards': _board(objects(p['cards'])),
+            if (roads) 'roads': demoRoads(objects(p['cards']), _now),
             'cards_total': cards.length,
             'cards_done': cards.where((c) => c.status == 'selesai').length,
             'cards_blocked': cards.where((c) => c.status == 'terblokir').length,

@@ -315,26 +315,28 @@ void main() {
           const BlueprintScreen(name: 'billing-v2'),
           locale: const Locale('en'),
         );
-        expect(find.text('Running'), findsOneWidget);
-        expect(find.text('12 of 21'), findsOneWidget);
-        expect(find.text('Worker, 12 minutes'), findsOneWidget);
+        expect(find.text('57% done'), findsOneWidget);
+        expect(find.text('12 of 21 tasks'), findsOneWidget);
+        expect(find.text('3 tasks, 1 stopped, 4 queued'), findsOneWidget);
         expect(
           find.text('PC settings: Dark factory, 2 workers, 2 reviewers'),
           findsOneWidget,
         );
         expect(find.byIcon(Icons.tune), findsNothing);
         // Reviews and documents stay one tap away.
-        await tester.ensureVisible(find.text('Documents and reviews'));
-        await tester.tap(find.text('Documents and reviews'));
+        await tester.ensureVisible(find.text('Plan'));
+        await tester.tap(find.text('Plan'));
         await tester.pumpAndSettle();
         expect(find.text('PRD review'), findsOneWidget);
         await tester.tapAt(const Offset(200, 40));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Pause'));
+        await tester.ensureVisible(find.byTooltip('Pause'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Pause'));
         await tester.pump(const Duration(seconds: 1));
         await tester.pumpAndSettle();
-        expect(find.text('Stopped'), findsOneWidget);
-        expect(find.text('Run'), findsOneWidget);
+        expect(find.text('Stopped, 57% done'), findsOneWidget);
+        expect(find.byTooltip('Run'), findsOneWidget);
         // The box with the last lines opens the log of this blueprint alone.
         await tester.ensureVisible(find.text('Log'));
         await tester.tap(find.text('Log'));

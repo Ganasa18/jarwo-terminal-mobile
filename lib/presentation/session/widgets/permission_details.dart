@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
 import 'package:jarwo_terminal_mobile/domain/models/session/agent_permission.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
+import 'package:jarwo_terminal_mobile/theme/app_text.dart';
 
 /// A command that can delete or publish work is asked about once more.
 Future<bool> confirmRisky(BuildContext context, String command) async {
@@ -67,7 +68,7 @@ class PermissionDetails extends StatelessWidget {
         const SizedBox(height: 16),
         Text(
           context.uiText('Yang bisa berubah', 'What could change'),
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          style: AppText.heading,
         ),
         const SizedBox(height: 6),
         Text(
@@ -159,14 +160,14 @@ class _CommandBlock extends StatelessWidget {
             const SizedBox(height: 10),
             SelectableText(
               p.command,
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
             ),
           ],
           if (p.cwd.isNotEmpty) ...[
             const Divider(height: 24),
             Text(
               p.cwd,
-              style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
+              style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
             ),
           ],
         ],

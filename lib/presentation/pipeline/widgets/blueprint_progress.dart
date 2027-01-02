@@ -1,23 +1,26 @@
 import 'dart:async';
 
-import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:jarwo_terminal_mobile/bloc/terminal/terminal_cubit.dart';
-import 'package:jarwo_terminal_mobile/core/components/list/plain_list.dart';
+import 'package:jarwo_terminal_mobile/bloc/pipeline/pipeline_cubit.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline.dart';
 import 'package:jarwo_terminal_mobile/domain/models/pipeline/pipeline_steps.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/road.dart';
+import 'package:jarwo_terminal_mobile/domain/models/pipeline/work_log.dart';
 import 'package:jarwo_terminal_mobile/l10n/interface_language.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/log/log_box.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/road/road_view.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/road/road_words.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/pipeline_ui.dart';
+import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/run_agents.dart';
 import 'package:jarwo_terminal_mobile/presentation/pipeline/widgets/step_row.dart';
-import 'package:jarwo_terminal_mobile/presentation/work/widgets/work_row.dart';
+import 'package:jarwo_terminal_mobile/presentation/work/widgets/work_scope.dart';
 import 'package:jarwo_terminal_mobile/routing/app_navigation.dart';
-import 'package:jarwo_terminal_mobile/routing/route.gr.dart';
 import 'package:jarwo_terminal_mobile/theme/app_colors.dart';
+import 'package:jarwo_terminal_mobile/theme/app_text.dart';
 
-/// A blueprint with tasks: whether its agents run and how far they are, what
-/// waits for the owner, who works on what, and the last lines of the log.
+/// A blueprint with tasks: how far it is and whether its agents run, how many
+/// tasks stand at each station, and the last lines of the log.
 class BlueprintProgress extends StatelessWidget {
   const BlueprintProgress({
     super.key,
@@ -26,161 +29,158 @@ class BlueprintProgress extends StatelessWidget {
     required this.spec,
     required this.steps,
     required this.onStep,
+    this.setup,
   });
   final String root;
   final PipelineSnapshot p;
   final BlueprintSpec? spec;
+  final AgentSetup? setup;
   final List<PipelineStep> steps;
   final ValueChanged<PipelineStep> onStep;
+
+  /// Where each task of the board stands, and whether it stopped there.
+  List<(String, bool)> _tasks(BuildContext context) {
+    for (final (r, b) in blueprintsOf(context.watch<PipelineCubit>().state)) {
+      if (r != root || b.name != p.name) continue;
+      if (b.roads case final roads? when roads.isNotEmpty) {
+        return [
+          for (final road in roads)
+            road.finished
+                ? ('done', false)
+                : (road.here.key, road.here.state == RoadState.stop),
+        ];
+      }
+    }
+    return [
+      for (final c in p.cards)
+        switch (c.status) {
+          'terblokir' => ('work', true),
+          'dikerjakan' => ('work', false),
+          'review' => ('review', false),
+          'qa' => ('qa', false),
+          'selesai' => ('done', false),
+          _ => ('queue', false),
+        },
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
     final l = context.interfaceLanguage;
-    final scheme = Theme.of(context).colorScheme;
     final done = p.count('selesai'), all = p.cards.length;
-    final running = p.orchestrator.running;
+    final running = p.orchestrator.running, finished = done == all;
     final before = [
       for (final s in steps)
         if (s.key != StepKey.tasks) s,
     ];
-    final passed = before.where((s) => s.state == StepStatus.done).length;
-    final cards = p.cards.where((c) => _now(context, c) != null).toList()
-      ..sort((a, b) => _rank(a) - _rank(b));
-    final queued = p.count('backlog');
+    final tasks = _tasks(context);
+    int count(String key) => tasks.where((t) => t.$1 == key).length;
+    String many(int n) => l.text('$n tugas', n == 1 ? '1 task' : '$n tasks');
+    final queued = count('queue'), share = count('done') * 100 ~/ tasks.length;
+
+    RoadSign station(String key) {
+      final n = count(key);
+      final stopped = tasks.where((t) => t.$1 == key && t.$2).length;
+      return RoadSign(
+        stopLook(l, key).$1,
+        stopLook(l, key).$2,
+        key == 'done'
+            ? l.text(
+                '${count(key)} dari ${many(tasks.length)}',
+                '${count(key)} of ${many(tasks.length)}',
+              )
+            : [
+                if (n > 0) many(n),
+                if (stopped > 0)
+                  l.text('$stopped berhenti', '$stopped stopped'),
+                if (key == 'work' && queued > 0)
+                  l.text('$queued antre', '$queued queued'),
+                if (n == 0 && (key != 'work' || queued == 0))
+                  l.text('Kosong', 'Empty'),
+              ].join(', '),
+        finished
+            ? RoadState.done
+            : key == 'done' || n == 0
+            ? RoadState.later
+            : stopped > 0
+            ? RoadState.stop
+            : RoadState.now,
+        onTap: () => context.showTasks(p.name),
+      );
+    }
+
+    final signs = [
+      RoadSign(
+        Icons.description_outlined,
+        l.text('Rencana', 'Plan'),
+        l.text(
+          '${before.where((s) => s.state == StepStatus.done).length} langkah selesai',
+          '${stepsText(l, before.where((s) => s.state == StepStatus.done).length)} done',
+        ),
+        RoadState.done,
+        onTap: () => unawaited(_steps(context, before)),
+      ),
+      for (final key in ['work', 'review', 'qa', 'done']) station(key),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          padding: const EdgeInsets.fromLTRB(20, 0, 16, 20),
+          child: Row(
             children: [
-              Row(
-                children: [
-                  Dot(
-                    running
-                        ? AppColors.busy
-                        : done == all
-                        ? AppColors.done
-                        : scheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      running
-                          ? l.text('Berjalan', 'Running')
-                          : done == all
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(p.name, style: AppText.title),
+                    const SizedBox(height: 4),
+                    Text(
+                      finished
                           ? l.text('Selesai', 'Done')
-                          : l.text('Berhenti', 'Stopped'),
-                      style: const TextStyle(
-                        fontSize: 23,
-                        fontWeight: FontWeight.w700,
-                      ),
+                          : running
+                          ? l.text('$share% selesai', '$share% done')
+                          : l.text(
+                              'Berhenti, $share% selesai',
+                              'Stopped, $share% done',
+                            ),
+                      style: AppText.sub(context),
                     ),
-                  ),
-                  Text(
-                    l.text('$done dari $all', '$done of $all'),
-                    style: const TextStyle(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(9),
-                child: LinearProgressIndicator(
-                  value: done / all,
-                  minHeight: 6,
-                  color: AppColors.ink(context, AppColors.done),
-                  backgroundColor: scheme.surfaceContainerHighest,
+                  ],
                 ),
               ),
+              if (!finished || running) ...[
+                const SizedBox(width: 12),
+                RunButton(small: true, running: running, on: [(root, p.name)]),
+              ],
             ],
           ),
         ),
-        const _Line(),
+        RoadView(
+          signs,
+          // As far as any task has come.
+          reach: signs
+              .lastIndexWhere((s) => s.state != RoadState.later)
+              .clamp(0, signs.length - 1),
+        ),
+        const SizedBox(height: 12),
         for (final s in before)
           if (s.state == StepStatus.owner) ...[
+            const _Line(),
             _Open(
               stepTitle(context, s.key),
               l.text('Menunggu keputusanmu', 'Waits for your decision'),
-              color: AppColors.ask,
               onTap: () => onStep(s),
             ),
-            const _Line(),
           ],
-        for (final c in cards)
-          if (_now(context, c) case (final under, final color)) ...[
-            _Open(
-              c.title,
-              under,
-              color: color,
-              onTap: () => unawaited(
-                context.router.push<void>(TaskRoute(name: p.name, id: c.id)),
-              ),
-            ),
-            const _Line(),
-          ],
-        _Open(
-          l.text('Semua tugas', 'All tasks'),
-          queued == 0
-              ? l.text('$all tugas', all == 1 ? '1 task' : '$all tasks')
-              : l.text(
-                  '$queued menunggu giliran',
-                  '$queued waiting their turn',
-                ),
-          onTap: () => context.showTasks(p.name),
-        ),
-        const _Line(),
-        _Open(
-          l.text('Dokumen dan review', 'Documents and reviews'),
-          l.text('$passed tahap selesai', '$passed steps done'),
-          onTap: () => unawaited(_steps(context, before)),
-        ),
         const _Line(),
         LogBox(root: root, blueprint: p.name),
+        if (setup case final s?)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+            child: Text(setupText(context, s), style: AppText.sub(context)),
+          ),
       ],
-    );
-  }
-
-  static int _rank(PipelineCard c) => c.status == 'terblokir'
-      ? 0
-      : c.forOwner
-      ? 1
-      : 2;
-
-  /// Who works on [c] and for how long, or that it waits for the owner; null
-  /// when neither.
-  (String, Color)? _now(BuildContext context, PipelineCard c) {
-    final l = context.interfaceLanguage;
-    if (c.status == 'terblokir') {
-      return (l.text('Terblokir', 'Blocked'), AppColors.ask);
-    }
-    if (c.forOwner) {
-      return (
-        l.text('Menunggu keputusanmu', 'Waits for your decision'),
-        AppColors.ask,
-      );
-    }
-    final (who, session) = switch (c.status) {
-      'dikerjakan' => ('Worker', c.session),
-      'review' when c.reviewer.isNotEmpty => ('Reviewer', c.reviewer),
-      'qa' when c.tester.isNotEmpty => ('QA', c.tester),
-      _ => ('', ''),
-    };
-    if (who.isEmpty) return null;
-    final m =
-        context.watch<TerminalCubit>().state.session(session)?.minutes ?? 0;
-    return (
-      m < 1
-          ? who
-          : l.text(
-              '$who, $m menit',
-              '$who, $m ${m == 1 ? 'minute' : 'minutes'}',
-            ),
-      AppColors.busy,
     );
   }
 
@@ -220,11 +220,10 @@ class _Line extends StatelessWidget {
       const Divider(height: 1, indent: 20, endIndent: 20);
 }
 
-/// One thing to open: what it is and how it stands.
+/// A step that waits for the owner.
 class _Open extends StatelessWidget {
-  const _Open(this.title, this.under, {required this.onTap, this.color});
+  const _Open(this.title, this.under, {required this.onTap});
   final String title, under;
-  final Color? color;
   final VoidCallback onTap;
 
   @override
@@ -238,15 +237,12 @@ class _Open extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(title, style: rowTitle),
+                Text(title, style: AppText.name),
                 Text(
                   under,
-                  style: rowDetail(context).copyWith(
-                    fontSize: 14,
-                    color: color == null
-                        ? null
-                        : AppColors.ink(context, color!),
-                  ),
+                  style: AppText.sub(
+                    context,
+                  ).copyWith(color: AppColors.ink(context, AppColors.ask)),
                 ),
               ],
             ),
